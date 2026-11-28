@@ -7,8 +7,8 @@
  * requestAnimationFrame loop, a vertical bob, and a respawn fully off-screen
  * (so nothing ever "teleports" into view).
  */
-import {useEffect, useMemo, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, Easing, StyleSheet, View} from 'react-native';
 import {useAppActive} from '../../hooks/useAppActive';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {useTheme, type Theme} from '../../theme';
@@ -16,7 +16,6 @@ import {useTheme, type Theme} from '../../theme';
 /** Timers never start under Jest: they would keep the test process alive. */
 const ANIMATIONS_ENABLED = process.env.NODE_ENV !== 'test';
 const BAND_COUNT = 24;
-const CLOUD_FRAME_MS = 50;
 const STAR_COUNT = 28;
 const STAR_TICK_MS = 120;
 const STAR_FADE_MS = 900;
@@ -179,6 +178,19 @@ function HomeStars({
   );
 
   useEffect(() => {
+    if (!ANIMATIONS_ENABLED || animated) {
+      return;
+    }
+
+    // Static stars: the animation was what faded them in from age 0.
+    setStars(
+      Array.from({length: STAR_COUNT}, (_, index) =>
+        createStar(index, width, height),
+      ),
+    );
+  }, [animated, width, height]);
+
+  useEffect(() => {
     if (!ANIMATIONS_ENABLED || !animated) {
       return;
     }
@@ -232,7 +244,9 @@ function HomeStars({
           0.75 + 0.25 * Math.sin(star.phase + star.age * 0.001 * star.twinkleSpeed);
         const fadeIn = Math.min(1, star.age / STAR_FADE_MS);
         const fadeOut = Math.min(1, (star.life - star.age) / STAR_FADE_MS);
-        const envelope = Math.max(0, Math.min(fadeIn, fadeOut));
+        const envelope = animated
+          ? Math.max(0, Math.min(fadeIn, fadeOut))
+          : 1;
         const opacity =
           star.respawnAt > 0 ? 0 : star.baseOpacity * twinkle * envelope;
 
@@ -299,6 +313,104 @@ function createClouds(
   });
 }
 
+function Cloud({
+  particle,
+  width,
+  color,
+  animated,
+}: {
+  particle: CloudParticle;
+  width: number;
+  color: string;
+  animated: boolean;
+}) {
+  const distance = width + particle.size * 2;
+  const start = (particle.x + particle.size) / distance;
+  const progress = useRef(new Animated.Value(start)).current;
+
+  useEffect(() => {
+    progress.setValue(start);
+  }, [progress, start]);
+
+  useEffect(() => {
+    if (!ANIMATIONS_ENABLED || !animated) {
+      return;
+    }
+
+    const duration = Math.max(1000, (distance / particle.speed) * 1000);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(progress, {
+          toValue: 1,
+          duration,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+        Animated.timing(progress, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+      {resetBeforeIteration: false},
+    );
+
+    loop.start();
+    return () => loop.stop();
+  }, [animated, distance, particle.speed, progress]);
+
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-particle.size, width + particle.size],
+  });
+  const bobY = Math.sin(particle.bob) * particle.bobAmount;
+
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        opacity: particle.opacity,
+        transform: [
+          {translateX},
+          {translateY: particle.y + bobY},
+        ],
+      }}>
+      <View
+        style={{
+          width: particle.size,
+          height: particle.cloudHeight,
+          borderRadius: particle.cloudHeight / 2,
+          backgroundColor: color,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: -particle.cloudHeight * 0.55,
+          left: particle.size * 0.16,
+          width: particle.cloudHeight * 1.25,
+          height: particle.cloudHeight * 1.25,
+          borderRadius: particle.cloudHeight * 0.625,
+          backgroundColor: color,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: -particle.cloudHeight * 0.3,
+          left: particle.size * 0.5,
+          width: particle.cloudHeight,
+          height: particle.cloudHeight,
+          borderRadius: particle.cloudHeight / 2,
+          backgroundColor: color,
+        }}
+      />
+    </Animated.View>
+  );
+}
+
 function Clouds({
   width,
   height,
@@ -312,109 +424,22 @@ function Clouds({
   variant: 'login' | 'home';
   animated: boolean;
 }) {
-  const [particles, setParticles] = useState<CloudParticle[]>(() =>
-    createClouds(width, height, variant),
+  const particles = useMemo(
+    () => createClouds(width, height, variant),
+    [width, height, variant],
   );
-
-  useEffect(() => {
-    if (!ANIMATIONS_ENABLED || !animated) {
-      return;
-    }
-
-    const login = variant === 'login';
-    const yMax = login ? 0.5 : 0.3;
-    const opacityMin = login ? 0.6 : 0.55;
-    const opacityMax = login ? 1 : 0.95;
-
-    let raf = 0;
-    let last = Date.now();
-
-    const step = () => {
-      const now = Date.now();
-      const elapsed = now - last;
-
-      if (elapsed >= CLOUD_FRAME_MS) {
-        const dt = Math.min(0.05, elapsed / 1000);
-        last = now;
-
-        setParticles(current =>
-          current.map(particle => {
-            let {x, y, speed, bob, opacity} = particle;
-            x += speed * dt;
-            bob += particle.bobSpeed * dt;
-
-            // Respawn completely outside the left edge: no visible teleport.
-            if (x > width + particle.size) {
-              x = -particle.size - Math.random() * 120;
-              y = height * (0.03 + Math.random() * (yMax - 0.03));
-              speed = 6 + Math.random() * 14;
-              opacity = opacityMin + Math.random() * (opacityMax - opacityMin);
-            }
-
-            return {...particle, x, y, speed, bob, opacity};
-          }),
-        );
-      }
-
-      raf = requestAnimationFrame(step);
-    };
-
-    raf = requestAnimationFrame(step);
-
-    return () => cancelAnimationFrame(raf);
-  }, [width, height, variant, animated]);
 
   return (
     <>
-      {particles.map((particle, index) => {
-        const bobY = Math.sin(particle.bob) * particle.bobAmount;
-
-        return (
-          <View
-            key={index}
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              opacity: particle.opacity,
-              transform: [
-                {translateX: particle.x},
-                {translateY: particle.y + bobY},
-              ],
-            }}>
-            <View
-              style={{
-                width: particle.size,
-                height: particle.cloudHeight,
-                borderRadius: particle.cloudHeight / 2,
-                backgroundColor: color,
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                top: -particle.cloudHeight * 0.55,
-                left: particle.size * 0.16,
-                width: particle.cloudHeight * 1.25,
-                height: particle.cloudHeight * 1.25,
-                borderRadius: particle.cloudHeight * 0.625,
-                backgroundColor: color,
-              }}
-            />
-            <View
-              style={{
-                position: 'absolute',
-                top: -particle.cloudHeight * 0.3,
-                left: particle.size * 0.5,
-                width: particle.cloudHeight,
-                height: particle.cloudHeight,
-                borderRadius: particle.cloudHeight / 2,
-                backgroundColor: color,
-              }}
-            />
-          </View>
-        );
-      })}
+      {particles.map((particle, index) => (
+        <Cloud
+          key={index}
+          particle={particle}
+          width={width}
+          color={color}
+          animated={animated}
+        />
+      ))}
     </>
   );
 }
@@ -458,7 +483,7 @@ export function Background({variant}: {variant: 'login' | 'home'}) {
             height={height}
             color={theme.colors.cloud}
             variant={variant}
-            animated={appActive && variant === 'login'}
+            animated={appActive}
           />
         </>
       )}
