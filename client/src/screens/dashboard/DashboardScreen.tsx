@@ -38,6 +38,45 @@ function greeting(hour: number): string {
   return 'Buonasera';
 }
 
+function AniListServiceCard({
+  anime,
+  watching,
+  planning,
+  waiting,
+  onOpen,
+}: {
+  anime: ReturnType<typeof useAnimeLinks>;
+  watching: number;
+  planning: number;
+  waiting: number;
+  onOpen: (route: MainRoute) => void;
+}) {
+  const now = useNow();
+  const status: {tone: StatusTone; label: string} = anime.isError
+    ? {tone: 'danger', label: 'errore'}
+    : anime.isPending
+      ? {tone: 'muted', label: 'carico'}
+      : {tone: 'ok', label: 'online'};
+
+  return (
+    <ServiceCard
+      icon="◈"
+      title="AniList"
+      subtitle="Bot · sincronizzazione lista"
+      status={status}
+      loading={anime.isPending}
+      onPress={() => onOpen('anilist')}
+      stats={[
+        {label: 'In visione', value: String(watching)},
+        {label: 'Pianificati', value: String(planning)},
+        {label: 'In attesa', value: String(waiting)},
+        {label: 'Aggiornato', value: formatAgo(anime.dataUpdatedAt, now)},
+      ]}
+      footer={anime.isError ? errorMessage(anime.error) : undefined}
+    />
+  );
+}
+
 export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const theme = useTheme();
   const queryClient = useQueryClient();
@@ -47,7 +86,6 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const info = useComputerInfo();
   const resources = useSystemResources();
   const anime = useAnimeLinks();
-  const now = useNow();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -75,12 +113,6 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const raspberryStatus: {tone: StatusTone; label: string} = resources.isError
     ? {tone: 'danger', label: 'offline'}
     : resources.isPending
-      ? {tone: 'muted', label: 'carico'}
-      : {tone: 'ok', label: 'online'};
-
-  const animeStatus: {tone: StatusTone; label: string} = anime.isError
-    ? {tone: 'danger', label: 'errore'}
-    : anime.isPending
       ? {tone: 'muted', label: 'carico'}
       : {tone: 'ok', label: 'online'};
 
@@ -117,21 +149,13 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
           : undefined
       }
     />,
-    <ServiceCard
+    <AniListServiceCard
       key="anilist"
-      icon="◈"
-      title="AniList"
-      subtitle="Bot · sincronizzazione lista"
-      status={animeStatus}
-      loading={anime.isPending}
-      onPress={() => onOpen('anilist')}
-      stats={[
-        {label: 'In visione', value: String(watching)},
-        {label: 'Pianificati', value: String(planning)},
-        {label: 'In attesa', value: String(waiting)},
-        {label: 'Aggiornato', value: formatAgo(anime.dataUpdatedAt, now)},
-      ]}
-      footer={anime.isError ? errorMessage(anime.error) : undefined}
+      anime={anime}
+      watching={watching}
+      planning={planning}
+      waiting={waiting}
+      onOpen={onOpen}
     />,
     <FoundryCard key="foundry" />,
     <ServiceCard

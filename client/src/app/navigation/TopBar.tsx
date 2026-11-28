@@ -32,7 +32,7 @@ export function TopBar({
   const theme = useTheme();
   const {width} = useWindowSize();
   const wide = width >= WIDE_BREAKPOINT;
-  const now = useClock();
+  const now = useClock(30_000);
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(
     now.getMinutes(),
   ).padStart(2, '0')}`;

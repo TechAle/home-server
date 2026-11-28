@@ -19,7 +19,6 @@ export function PageHead({
   onRefresh,
 }: PageHeadProps) {
   const theme = useTheme();
-  const now = useNow();
 
   return (
     <View style={styles.head}>
@@ -39,33 +38,7 @@ export function PageHead({
 
       {status || onRefresh ? (
         <View style={styles.actions}>
-          {status ? (
-            <View
-              style={[
-                styles.pill,
-                {
-                  backgroundColor: theme.colors.card,
-                  borderColor: theme.colors.line,
-                },
-              ]}>
-              <View
-                style={[
-                  styles.dot,
-                  {
-                    backgroundColor: status.online
-                      ? theme.colors.ok
-                      : theme.colors.danger,
-                  },
-                ]}
-              />
-              <Text style={[styles.pillText, {color: theme.colors.ink2}]}>
-                {status.online ? 'Online' : 'Offline'} ·{' '}
-                <Text style={{color: theme.colors.ink, fontWeight: '700'}}>
-                  {formatAgo(status.updatedAt, now)}
-                </Text>
-              </Text>
-            </View>
-          ) : null}
+          {status ? <StatusPill {...status} /> : null}
 
           {onRefresh ? (
             <Pressable
@@ -88,6 +61,43 @@ export function PageHead({
           ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function StatusPill({
+  online,
+  updatedAt,
+}: {
+  online: boolean;
+  updatedAt?: number;
+}) {
+  const theme = useTheme();
+  const now = useNow();
+
+  return (
+    <View
+      style={[
+        styles.pill,
+        {
+          backgroundColor: theme.colors.card,
+          borderColor: theme.colors.line,
+        },
+      ]}>
+      <View
+        style={[
+          styles.dot,
+          {
+            backgroundColor: online ? theme.colors.ok : theme.colors.danger,
+          },
+        ]}
+      />
+      <Text style={[styles.pillText, {color: theme.colors.ink2}]}>
+        {online ? 'Online' : 'Offline'} ·{' '}
+        <Text style={{color: theme.colors.ink, fontWeight: '700'}}>
+          {formatAgo(updatedAt, now)}
+        </Text>
+      </Text>
     </View>
   );
 }

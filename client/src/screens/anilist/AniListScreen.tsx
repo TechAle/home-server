@@ -48,12 +48,22 @@ const FILTERS: {id: AnimeFilter; label: string}[] = [
   {id: 'rewatch', label: 'Rewatch'},
 ];
 
+function UpdatedValue({updatedAt}: {updatedAt?: number}) {
+  const theme = useTheme();
+  const now = useNow();
+
+  return (
+    <Text style={[styles.summaryValue, {color: theme.colors.ink}]}>
+      {formatAgo(updatedAt, now)}
+    </Text>
+  );
+}
+
 export function AniListScreen({onPlay}: AniListScreenProps) {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const anime = useAnimeLinks();
   const markWatched = useMarkWatched();
-  const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<AnimeFilter>('all');
   const [marking, setMarking] = useState<string | null>(null);
@@ -175,9 +185,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             </Text>
           </Card>
           <Card style={styles.summaryCard}>
-            <Text style={[styles.summaryValue, {color: theme.colors.ink}]}>
-              {formatAgo(anime.dataUpdatedAt, now)}
-            </Text>
+            <UpdatedValue updatedAt={anime.dataUpdatedAt} />
             <Text style={[styles.summaryLabel, {color: theme.colors.muted}]}>
               Aggiornato
             </Text>

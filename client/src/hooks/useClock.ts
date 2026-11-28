@@ -1,12 +1,12 @@
 import {useEffect, useState} from 'react';
 
-export function useClock(): Date {
+export function useClock(intervalMs = 1_000): Date {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1_000);
+    const id = setInterval(() => setNow(new Date()), intervalMs);
     return () => clearInterval(id);
-  }, []);
+  }, [intervalMs]);
 
   return now;
 }
