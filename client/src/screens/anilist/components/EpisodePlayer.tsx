@@ -182,7 +182,7 @@ export function EpisodePlayer({
     Animated.timing(controlsOpacity, {
       toValue: 0,
       duration: 300,
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
   }, [controlsOpacity]);
 
@@ -204,7 +204,7 @@ export function EpisodePlayer({
       Animated.timing(controlsOpacity, {
         toValue: 1,
         duration: 220,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }).start();
     }
     scheduleHide();
