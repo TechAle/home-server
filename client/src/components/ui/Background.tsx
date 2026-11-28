@@ -9,15 +9,16 @@
  */
 import {useEffect, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {useAppActive} from '../../hooks/useAppActive';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {useTheme, type Theme} from '../../theme';
 
 /** Timers never start under Jest: they would keep the test process alive. */
 const ANIMATIONS_ENABLED = process.env.NODE_ENV !== 'test';
 const BAND_COUNT = 24;
-const CLOUD_FRAME_MS = 33;
-const STAR_COUNT = 50;
-const STAR_TICK_MS = 40;
+const CLOUD_FRAME_MS = 50;
+const STAR_COUNT = 28;
+const STAR_TICK_MS = 120;
 const STAR_FADE_MS = 900;
 
 function parseHex(hex: string): [number, number, number] {
@@ -164,10 +165,12 @@ function HomeStars({
   width,
   height,
   color,
+  animated,
 }: {
   width: number;
   height: number;
   color: string;
+  animated: boolean;
 }) {
   const [stars, setStars] = useState<HomeStar[]>(() =>
     Array.from({length: STAR_COUNT}, (_, index) =>
@@ -176,7 +179,7 @@ function HomeStars({
   );
 
   useEffect(() => {
-    if (!ANIMATIONS_ENABLED) {
+    if (!ANIMATIONS_ENABLED || !animated) {
       return;
     }
 
@@ -220,7 +223,7 @@ function HomeStars({
     raf = requestAnimationFrame(step);
 
     return () => cancelAnimationFrame(raf);
-  }, [width, height]);
+  }, [width, height, animated]);
 
   return (
     <>
@@ -301,18 +304,20 @@ function Clouds({
   height,
   color,
   variant,
+  animated,
 }: {
   width: number;
   height: number;
   color: string;
   variant: 'login' | 'home';
+  animated: boolean;
 }) {
   const [particles, setParticles] = useState<CloudParticle[]>(() =>
     createClouds(width, height, variant),
   );
 
   useEffect(() => {
-    if (!ANIMATIONS_ENABLED) {
+    if (!ANIMATIONS_ENABLED || !animated) {
       return;
     }
 
@@ -357,7 +362,7 @@ function Clouds({
     raf = requestAnimationFrame(step);
 
     return () => cancelAnimationFrame(raf);
-  }, [width, height, variant]);
+  }, [width, height, variant, animated]);
 
   return (
     <>
@@ -417,6 +422,7 @@ function Clouds({
 export function Background({variant}: {variant: 'login' | 'home'}) {
   const theme = useTheme();
   const {width, height} = useWindowSize();
+  const appActive = useAppActive();
 
   // In the dark theme the persistent VantaLayer in RootShell owns the night
   // background; in light it is the day sky below.
@@ -436,7 +442,12 @@ export function Background({variant}: {variant: 'login' | 'home'}) {
       <Sky theme={theme} height={height} />
       {theme.mode === 'dark' ? (
         <>
-          <HomeStars width={width} height={height} color={theme.colors.star} />
+          <HomeStars
+            width={width}
+            height={height}
+            color={theme.colors.star}
+            animated={appActive && variant === 'login'}
+          />
           <Celestial theme={theme} />
         </>
       ) : (
@@ -447,6 +458,7 @@ export function Background({variant}: {variant: 'login' | 'home'}) {
             height={height}
             color={theme.colors.cloud}
             variant={variant}
+            animated={appActive && variant === 'login'}
           />
         </>
       )}
