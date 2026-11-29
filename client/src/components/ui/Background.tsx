@@ -7,7 +7,7 @@
  * regenerated only after a resize settles, so dragging the window does not
  * restart the animations on every frame.
  */
-import {memo, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, StyleSheet, View} from 'react-native';
 import {useAppActive} from '../../hooks/useAppActive';
 import {useDebouncedSize} from '../../hooks/useDebouncedSize';
@@ -329,11 +329,13 @@ function Cloud({
   const start = (particle.x + particle.size) / distance;
   const progress = useRef(new Animated.Value(start)).current;
 
-  useEffect(() => {
+  // Layout effect: its cleanup runs before the child Animated.View detaches,
+  // so the native loop is stopped before the JS listener is removed. The reset
+  // must happen here too: `setValue` stops any running animation, so doing it
+  // in a passive effect would kill the loop right after it starts.
+  useLayoutEffect(() => {
     progress.setValue(start);
-  }, [progress, start]);
 
-  useEffect(() => {
     if (!ANIMATIONS_ENABLED || !animated) {
       return;
     }
@@ -358,7 +360,7 @@ function Cloud({
 
     loop.start();
     return () => loop.stop();
-  }, [animated, distance, particle.speed, progress]);
+  }, [animated, distance, particle.speed, progress, start]);
 
   const translateX = progress.interpolate({
     inputRange: [0, 1],

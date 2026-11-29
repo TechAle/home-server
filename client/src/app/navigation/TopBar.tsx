@@ -20,6 +20,7 @@ interface TopBarProps {
   onOpenMenu: () => void;
   onLogout: () => void;
   loggingOut: boolean;
+  offline?: boolean;
 }
 
 export function TopBar({
@@ -28,6 +29,7 @@ export function TopBar({
   onOpenMenu,
   onLogout,
   loggingOut,
+  offline = false,
 }: TopBarProps) {
   const theme = useTheme();
   const {width} = useWindowSize();
@@ -69,14 +71,18 @@ export function TopBar({
         <View style={styles.nav}>
           {MAIN_NAV.map(item => {
             const selected = item.id === active;
+            const disabled = offline && item.id !== 'anilist';
             return (
               <Pressable
                 key={item.id}
+                disabled={disabled}
+                accessibilityState={{disabled}}
                 onPress={() => onNavigate(item.id)}
                 style={[
                   styles.navButton,
-                  cursorPointer,
+                  !disabled && cursorPointer,
                   selected && {backgroundColor: theme.colors.accent},
+                  disabled && {opacity: 0.35},
                 ]}>
                 <Text
                   pointerEvents="none"

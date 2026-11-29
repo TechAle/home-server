@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -19,12 +19,13 @@ import {WebView} from 'react-native-webview';
 import {fetchAnimeDownloads} from '../../../api/anilist';
 import {Button} from '../../../components/ui/Button';
 import {Card} from '../../../components/ui/Card';
-import {DOWNLOADS_DIR} from '../../../downloads/localDownloads';
+import {DOWNLOADS_DIR, useLocalDownloads} from '../../../downloads/localDownloads';
 import {resolveEpisodeEmbed} from '../../../lib/anisaturn';
 import {errorMessage} from '../../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../../queries/anilist';
+import {useAuthStore} from '../../../store/auth';
 import {cursorPointer, useTheme} from '../../../theme';
-import type {AnimeListStatus} from '../../../types/api';
+import type {AnimeDownload, AnimeListStatus} from '../../../types/api';
 
 /** Same browser identity the server uses for AniSaturn. */
 const ANISATURN_USER_AGENT =
@@ -144,6 +145,8 @@ export function EpisodePlayer({
   const theme = useTheme();
   const anime = useAnimeLinks();
   const markWatched = useMarkWatched();
+  const offline = useAuthStore(state => state.offline);
+  const localJobs = useLocalDownloads(state => state.jobs);
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [resolving, setResolving] = useState(true);
   const [webviewLoading, setWebviewLoading] = useState(false);
@@ -207,6 +210,19 @@ export function EpisodePlayer({
       showControls();
     }
   }, [fullscreen, showControls]);
+
+  // Native-driven opacity: stop it before the Animated.View detaches, or the
+  // native side keeps emitting `onAnimatedValueUpdate` with no JS listeners.
+  useLayoutEffect(
+    () => () => {
+      controlsOpacity.stopAnimation();
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+    },
+    [controlsOpacity],
+  );
 
   useEffect(() => {
     if (!fullscreen) {
@@ -279,6 +295,15 @@ export function EpisodePlayer({
     Linking.openURL(playUrl ?? url).catch(() => {});
   };
 
+  const localPlayUrl = (target: number): string | undefined =>
+    localJobs.find(
+      job =>
+        job.title === title &&
+        job.episode === target &&
+        job.status === 'done' &&
+        Boolean(job.playUrl),
+    )?.playUrl;
+
   const handleNext = async () => {
     if (nextLoading) return;
 
@@ -295,11 +320,13 @@ export function EpisodePlayer({
     // Saving the progress must never block watching the next episode: AniList
     // (or the network) can fail, while the stream link is still valid.
     try {
-      await markWatched.mutateAsync({
-        mediaId,
-        progress: newProgress,
-        status: nextStatus,
-      });
+      if (!offline) {
+        await markWatched.mutateAsync({
+          mediaId,
+          progress: newProgress,
+          status: nextStatus,
+        });
+      }
     } catch (saveFailure) {
       setNextError(
         `Episodio successivo aperto, ma il progresso non è stato salvato su AniList: ${errorMessage(saveFailure)}`,
@@ -309,8 +336,10 @@ export function EpisodePlayer({
     try {
       // Prefer an already-downloaded next episode; the stream is the fallback.
       const [result, downloads] = await Promise.all([
-        anime.refetch().catch(() => null),
-        fetchAnimeDownloads(title).catch(() => []),
+        offline ? Promise.resolve(null) : anime.refetch().catch(() => null),
+        offline
+          ? Promise.resolve<AnimeDownload[]>([])
+          : fetchAnimeDownloads(title).catch(() => []),
       ]);
       const entry = result?.data?.[title];
       const nextBase =
@@ -322,7 +351,7 @@ export function EpisodePlayer({
           job.status === 'done' &&
           Boolean(job.playUrl),
       );
-      const downloadedUrl = downloaded?.playUrl;
+      const downloadedUrl = localPlayUrl(nextEpisode) ?? downloaded?.playUrl;
 
       if (downloadedUrl) {
         onNext({
@@ -384,14 +413,16 @@ export function EpisodePlayer({
     const base = episodeBase || url.replace(/\/ep-\d+\/?$/, '');
 
     try {
-      const downloads = await fetchAnimeDownloads(title).catch(() => []);
+      const downloads: AnimeDownload[] = offline
+        ? []
+        : await fetchAnimeDownloads(title).catch(() => []);
       const downloaded = downloads.find(
         job =>
           job.episode === target &&
           job.status === 'done' &&
           Boolean(job.playUrl),
       );
-      const downloadedUrl = downloaded?.playUrl;
+      const downloadedUrl = localPlayUrl(target) ?? downloaded?.playUrl;
 
       if (downloadedUrl) {
         onNext({

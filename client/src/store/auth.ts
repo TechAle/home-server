@@ -6,7 +6,10 @@ interface AuthState {
   /** The API key returned by the server after login. */
   token: string | null;
   username: string | null;
+  /** No server session: only device-local data (downloads) is available. */
+  offline: boolean;
   setSession: (session: {token: string; username: string}) => void;
+  startOffline: () => void;
   clearSession: () => void;
 }
 
@@ -15,8 +18,11 @@ export const useAuthStore = create<AuthState>()(
     set => ({
       token: null,
       username: null,
-      setSession: ({token, username}) => set({token, username}),
-      clearSession: () => set({token: null, username: null}),
+      offline: false,
+      setSession: ({token, username}) =>
+        set({token, username, offline: false}),
+      startOffline: () => set({token: null, username: null, offline: true}),
+      clearSession: () => set({token: null, username: null, offline: false}),
     }),
     {
       name: 'home-server:auth',

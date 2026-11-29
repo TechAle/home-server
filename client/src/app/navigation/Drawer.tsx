@@ -9,6 +9,7 @@ interface DrawerProps {
   onNavigate: (route: MainRoute) => void;
   onClose: () => void;
   onLogout: () => void;
+  offline?: boolean;
 }
 
 export function Drawer({
@@ -17,6 +18,7 @@ export function Drawer({
   onNavigate,
   onClose,
   onLogout,
+  offline = false,
 }: DrawerProps) {
   const theme = useTheme();
 
@@ -58,14 +60,18 @@ export function Drawer({
         <View style={styles.items}>
           {MAIN_NAV.map(item => {
             const selected = item.id === active;
+            const disabled = offline && item.id !== 'anilist';
             return (
               <Pressable
                 key={item.id}
+                disabled={disabled}
+                accessibilityState={{disabled}}
                 onPress={() => onNavigate(item.id)}
                 style={[
                   styles.item,
-                  cursorPointer,
+                  !disabled && cursorPointer,
                   selected && {backgroundColor: theme.colors.accentSoft},
+                  disabled && {opacity: 0.35},
                 ]}>
                 <Text
                   pointerEvents="none"

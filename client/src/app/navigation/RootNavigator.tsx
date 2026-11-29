@@ -22,6 +22,7 @@ export function RootNavigator() {
   // Hydrated = If false then we dont know yet if we are logged in or not
   const hydrated = useAuthHydrated();
   const token = useAuthStore(state => state.token);
+  const offline = useAuthStore(state => state.offline);
   const queryClient = useQueryClient();
 
   // If the token gets cleared, then we need to clear also the token on context
@@ -37,8 +38,12 @@ export function RootNavigator() {
   }
 
   // If we have to login
-  if (!token) {
+  if (!token && !offline) {
     return <PublicNavigator />;
+  }
+  // Offline: no server session, so skip /auth/me and open the shell directly.
+  if (offline && !token) {
+    return <MainNavigator />;
   }
   // Else
   return <AuthenticatedApp />;

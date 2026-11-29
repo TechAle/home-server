@@ -15,13 +15,16 @@ import {FilesScreen} from '../../screens/files/FilesScreen';
 import {MediaScreen} from '../../screens/media/MediaScreen';
 import {RaspberryScreen} from '../../screens/raspberry/RaspberryScreen';
 import {EpisodePlayer} from '../../screens/anilist/components/EpisodePlayer';
+import {useAuthStore} from '../../store/auth';
 import {Drawer} from './Drawer';
 import type {MainRoute} from './routes';
 import {TopBar} from './TopBar';
 
 export function MainNavigator() {
   const logout = useLogout();
-  const [route, setRoute] = useState<MainRoute>('dashboard');
+  const offline = useAuthStore(state => state.offline);
+  // Offline has no server data: land on the downloads library instead.
+  const [route, setRoute] = useState<MainRoute>(offline ? 'anilist' : 'dashboard');
   const [drawerOpen, setDrawerOpen] = useState(false);
   // We need this here because the video player is in the main navigation
   const [stream, setStream] = useState<{
@@ -43,6 +46,10 @@ export function MainNavigator() {
   };
 
   const screen = (() => {
+    // Offline: only the local downloads library is available.
+    if (offline) {
+      return <AniListScreen onPlay={setStream} />;
+    }
     switch (route) {
       case 'raspberry':
         return <RaspberryScreen />;
@@ -77,6 +84,7 @@ export function MainNavigator() {
           onOpenMenu={() => setDrawerOpen(true)}
           onLogout={() => logout.mutate()}
           loggingOut={logout.isPending}
+          offline={offline}
         />
         <View style={styles.content}>{screen}</View>
         <Drawer
@@ -85,6 +93,7 @@ export function MainNavigator() {
           onNavigate={navigate}
           onClose={() => setDrawerOpen(false)}
           onLogout={() => logout.mutate()}
+          offline={offline}
         />
       </SafeAreaView>
 

@@ -10,12 +10,15 @@ import {
   startAnimeDownload,
 } from '../api/anilist';
 import {queryKeys} from './keys';
+import {useAuthStore} from '../store/auth';
 
 /** The server caches AniSaturn for six hours; keep the client copy fresh too. */
 export function useAnimeLinks() {
+  const token = useAuthStore(state => state.token);
   return useQuery({
     queryKey: queryKeys.anilist.toWatch,
     queryFn: fetchAnimeLinks,
+    enabled: Boolean(token),
     staleTime: 5 * 60_000,
   });
 }

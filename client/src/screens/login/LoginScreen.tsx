@@ -18,6 +18,7 @@ import {ThemeToggle} from '../../components/ui/ThemeToggle';
 import {ServerModeToggle} from '../../components/ui/ServerModeToggle';
 import {errorMessage} from '../../lib/errors';
 import {useLogin} from '../../queries/auth';
+import {useAuthStore} from '../../store/auth';
 import {useSettingsStore} from '../../store/settings';
 import {cursorPointer, useTheme} from '../../theme';
 
@@ -29,6 +30,7 @@ interface LoginScreenProps {
 export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
   const theme = useTheme();
   const login = useLogin();
+  const startOffline = useAuthStore(state => state.startOffline);
   const baseUrl = useSettingsStore(state => state.baseUrl);
   const serverMode = useSettingsStore(state => state.serverMode);
 
@@ -126,6 +128,17 @@ export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
                   onPress={submit}
                   loading={login.isPending}
                 />
+
+                <Button
+                  label="Login offline"
+                  variant="ghost"
+                  onPress={startOffline}
+                  disabled={login.isPending}
+                />
+
+                <Text style={[styles.offlineHint, {color: theme.colors.muted}]}>
+                  Senza server: puoi aprire solo i video già scaricati.
+                </Text>
               </View>
 
               <Pressable
@@ -182,6 +195,7 @@ const styles = StyleSheet.create({
   muted: {fontSize: 14, lineHeight: 21},
   form: {marginTop: 24, gap: 14},
   error: {fontSize: 12.5, minHeight: 18},
+  offlineHint: {fontSize: 12, lineHeight: 17, textAlign: 'center'},
   footer: {marginTop: 18, alignItems: 'center'},
   footerText: {fontSize: 13},
   statusRow: {flexDirection: 'row', alignItems: 'center', gap: 8},

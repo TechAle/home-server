@@ -1,0 +1,120 @@
+import {FileSystem} from 'react-native-file-access';
+import {resolveAnimeMedia} from '@/api/anilist';
+import {
+  downloadEpisode,
+  useLocalDownloads,
+} from '@/downloads/localDownloads';
+import type {AnimeDownloadRequest} from '@/types/api';
+
+jest.mock('@/api/anilist', () => ({
+  resolveAnimeMedia: jest.fn(),
+}));
+
+const fileSystem = FileSystem as jest.Mocked<typeof FileSystem>;
+const resolveMedia = resolveAnimeMedia as jest.MockedFunction<
+  typeof resolveAnimeMedia
+>;
+
+const request: AnimeDownloadRequest = {
+  title: 'Mushoku Tensei',
+  progress: 0,
+  episodes: 12,
+  episodeBase: 'https://www.animesaturn.net/anime/mushoku-tensei',
+  mediaId: 178789,
+  status: 'CURRENT',
+};
+
+async function waitFor(predicate: () => boolean, timeoutMs = 2000) {
+  const start = Date.now();
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) {
+      throw new Error('Timed out waiting for the download queue');
+    }
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+}
+
+beforeAll(async () => {
+  if (!useLocalDownloads.persist.hasHydrated()) {
+    await new Promise<void>(resolve => {
+      const unsubscribe = useLocalDownloads.persist.onFinishHydration(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+});
+
+beforeEach(() => {
+  for (const job of useLocalDownloads.getState().jobs) {
+    useLocalDownloads.getState().removeJob(job.id);
+  }
+  jest.clearAllMocks();
+});
+
+test('downloadEpisode saves the resolved MP4 locally and marks it done', async () => {
+  resolveMedia.mockResolvedValue({
+    url: 'https://cdn.example/ep-1.mp4',
+    headers: {Referer: 'https://play.saturncdn.net/'},
+  });
+  // The first stat checks for an existing file; the second reads the result.
+  fileSystem.stat.mockRejectedValueOnce(new Error('missing'));
+  fileSystem.stat.mockResolvedValue({
+    filename: 'ep-1.mp4',
+    lastModified: 0,
+    path: '/tmp/home-server-tests/documents/downloads/ep-1.mp4',
+    size: 4096,
+    type: 'file',
+  });
+  fileSystem.fetchManaged.mockReturnValue({
+    cancel: jest.fn(async () => {}),
+    result: Promise.resolve({
+      getHeader: () => undefined,
+      headers: {},
+      ok: true,
+      redirected: false,
+      status: 200,
+      statusText: 'OK',
+      url: 'https://cdn.example/ep-1.mp4',
+    }),
+  });
+
+  await downloadEpisode(request, 1);
+  await waitFor(
+    () => useLocalDownloads.getState().jobs[0]?.status === 'done',
+  );
+
+  const job = useLocalDownloads.getState().jobs[0];
+  expect(job.status).toBe('done');
+  expect(job.bytes).toBe(4096);
+  expect(job.filePath).toContain('/downloads/');
+  expect(job.playUrl).toBe(`file://${job.filePath}`);
+  expect(resolveMedia).toHaveBeenCalledWith(`${request.episodeBase}/ep-1`);
+  expect(fileSystem.fetchManaged).toHaveBeenCalledWith(
+    'https://cdn.example/ep-1.mp4',
+    expect.objectContaining({path: job.filePath}),
+    expect.any(Function),
+  );
+});
+
+test('downloadEpisode does not enqueue the same episode twice', async () => {
+  resolveMedia.mockResolvedValue({
+    url: 'https://cdn.example/ep-1.mp4',
+    headers: {},
+  });
+  fileSystem.stat.mockRejectedValue(new Error('missing'));
+  fileSystem.fetchManaged.mockReturnValue({
+    cancel: jest.fn(async () => {}),
+    // Never resolves: the first job stays in progress.
+    result: new Promise(() => {}),
+  });
+
+  await downloadEpisode(request, 1);
+  await downloadEpisode(request, 1);
+  await waitFor(
+    () => useLocalDownloads.getState().jobs[0]?.status === 'downloading',
+  );
+
+  expect(useLocalDownloads.getState().jobs).toHaveLength(1);
+  expect(fileSystem.fetchManaged).toHaveBeenCalledTimes(1);
+});

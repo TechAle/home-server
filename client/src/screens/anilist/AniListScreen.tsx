@@ -16,6 +16,7 @@ import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
 import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
+import {useAuthStore} from '../../store/auth';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
 import type {LocalDownload} from '../../downloads/localDownloads';
@@ -65,6 +66,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
   const queryClient = useQueryClient();
   const anime = useAnimeLinks();
   const markWatched = useMarkWatched();
+  const offline = useAuthStore(state => state.offline);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<AnimeFilter>('all');
   const [marking, setMarking] = useState<string | null>(null);
@@ -124,6 +126,54 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     setDownload(null);
     setLibraryOpen(false);
   };
+
+  if (offline) {
+    return (
+      <View style={styles.root}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.content}>
+            <PageHead
+              eyebrow="Offline"
+              title="AniList"
+              subtitle="Solo video scaricati"
+            />
+            <Card>
+              <Text style={[styles.note, {color: theme.colors.muted}]}>
+                Modalità offline: nessun accesso al server. Puoi aprire i video
+                già scaricati su questo dispositivo.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setLibraryOpen(true)}
+                style={[
+                  styles.filter,
+                  cursorPointer,
+                  {alignSelf: 'flex-start', marginTop: 12},
+                  {
+                    backgroundColor: theme.colors.accent,
+                    borderColor: theme.colors.accent,
+                  },
+                ]}>
+                <Text
+                  pointerEvents="none"
+                  style={[styles.filterText, {color: theme.colors.onAccent}]}>
+                  Apri scaricati
+                </Text>
+              </Pressable>
+            </Card>
+          </View>
+        </ScrollView>
+
+        {libraryOpen ? (
+          <EpisodeDownloadsOverlay
+            initialTab="all"
+            onWatchSaved={playSaved}
+            onClose={() => setLibraryOpen(false)}
+          />
+        ) : null}
+      </View>
+    );
+  }
 
   const markEpisodeWatched = async (
     title: string,

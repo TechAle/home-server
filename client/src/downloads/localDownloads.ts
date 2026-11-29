@@ -105,7 +105,7 @@ function hashTitle(value: string): string {
   return (hash >>> 0).toString(36);
 }
 
-function downloadId(title: string, episode: number): string {
+export function downloadId(title: string, episode: number): string {
   return `ep-${hashTitle(title.trim().toLowerCase())}-${episode}`;
 }
 
