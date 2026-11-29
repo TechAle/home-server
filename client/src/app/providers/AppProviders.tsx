@@ -5,7 +5,6 @@ import {useAppActive} from '../../hooks/useAppActive';
 import {useAuthStore} from '../../store/auth';
 import {useTheme} from '../../theme';
 import {QueryProvider} from './QueryProvider';
-import {ThemeProvider} from './ThemeProvider';
 
 /**
  * A solid background behind the whole tree. Vanta owns the dark login
@@ -31,9 +30,7 @@ function RootShell() {
 export function AppProviders() {
   return (
     <QueryProvider>
-      <ThemeProvider>
-        <RootShell />
-      </ThemeProvider>
+      <RootShell />
     </QueryProvider>
   );
 }
