@@ -23,8 +23,10 @@ export interface EpisodeDownloadsRequest {
 }
 
 interface EpisodeDownloadsOverlayProps {
-  request: EpisodeDownloadsRequest;
-  onWatch: (episode: number, playUrl: string) => void;
+  /** Anime context; omit to open the global completed-downloads library. */
+  request?: EpisodeDownloadsRequest | null;
+  initialTab?: Tab;
+  onWatch?: (episode: number, playUrl: string) => void;
   onWatchSaved: (job: AnimeDownload) => void;
   onClose: () => void;
 }
@@ -61,15 +63,18 @@ function Action({
  */
 export function EpisodeDownloadsOverlay({
   request,
+  initialTab,
   onWatch,
   onWatchSaved,
   onClose,
 }: EpisodeDownloadsOverlayProps) {
   const theme = useTheme();
-  const downloads = useAnimeDownloads(request.title);
+  const downloads = useAnimeDownloads(request?.title ?? '');
   const start = useStartAnimeDownload();
   const remove = useDeleteAnimeDownload();
-  const [tab, setTab] = useState<Tab>('episodes');
+  const [tab, setTab] = useState<Tab>(
+    initialTab ?? (request ? 'episodes' : 'all'),
+  );
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const all = useAllAnimeDownloads(tab === 'all');
@@ -77,16 +82,18 @@ export function EpisodeDownloadsOverlay({
   const byEpisode = new Map<number, AnimeDownload>(
     (downloads.data ?? []).map(job => [job.episode, job]),
   );
-  const episodes = Array.from(
-    {length: Math.max(1, request.episodes)},
-    (_, index) => index + 1,
-  );
+  const episodes = request
+    ? Array.from({length: Math.max(1, request.episodes)}, (_, index) => index + 1)
+    : [];
   const query = search.trim().toLowerCase();
   const saved = (all.data ?? []).filter(job =>
     query ? job.title.toLowerCase().includes(query) : true,
   );
 
   const download = async (episode: number) => {
+    if (!request) {
+      return;
+    }
     setError('');
     try {
       await start.mutateAsync({
@@ -116,56 +123,58 @@ export function EpisodeDownloadsOverlay({
     <View style={[StyleSheet.absoluteFill, styles.overlay]} accessibilityViewIsModal>
       <Card style={styles.card}>
         <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
-          Download episodi
+          {request ? 'Download episodi' : 'Libreria download'}
         </Text>
         <Text
           numberOfLines={2}
           style={[styles.title, {color: theme.colors.ink}]}>
-          {request.title}
+          {request ? request.title : 'Tutti i video scaricati'}
         </Text>
 
-        <View style={styles.tabs}>
-          {[
-            {id: 'episodes' as const, label: 'Episodi'},
-            {id: 'all' as const, label: 'Tutti'},
-          ].map(option => {
-            const selected = tab === option.id;
-            return (
-              <Pressable
-                key={option.id}
-                accessibilityRole="button"
-                accessibilityState={{selected}}
-                onPress={() => setTab(option.id)}
-                style={[
-                  styles.tab,
-                  cursorPointer,
-                  {
-                    backgroundColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.card,
-                    borderColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.line,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
+        {request ? (
+          <View style={styles.tabs}>
+            {[
+              {id: 'episodes' as const, label: 'Episodi'},
+              {id: 'all' as const, label: 'Tutti'},
+            ].map(option => {
+              const selected = tab === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="button"
+                  accessibilityState={{selected}}
+                  onPress={() => setTab(option.id)}
                   style={[
-                    styles.tabText,
+                    styles.tab,
+                    cursorPointer,
                     {
-                      color: selected
-                        ? theme.colors.onAccent
-                        : theme.colors.ink2,
+                      backgroundColor: selected
+                        ? theme.colors.accent
+                        : theme.colors.card,
+                      borderColor: selected
+                        ? theme.colors.accent
+                        : theme.colors.line,
                     },
                   ]}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text
+                    pointerEvents="none"
+                    style={[
+                      styles.tabText,
+                      {
+                        color: selected
+                          ? theme.colors.onAccent
+                          : theme.colors.ink2,
+                      },
+                    ]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
-        {tab === 'episodes' ? (
+        {request && tab === 'episodes' ? (
           <Text style={[styles.subtitle, {color: theme.colors.muted}]}>
             Scarica sul server. Giallo = da guardare, verde = già visto.
           </Text>
@@ -184,7 +193,7 @@ export function EpisodeDownloadsOverlay({
           <Text style={[styles.error, {color: theme.colors.danger}]}>{error}</Text>
         ) : null}
 
-        {tab === 'episodes' ? (
+        {request && tab === 'episodes' ? (
           <>
             <View style={styles.head}>
               <Text style={[styles.headText, {color: theme.colors.muted}]}>
@@ -223,7 +232,18 @@ export function EpisodeDownloadsOverlay({
                     </Text>
 
                     <View style={styles.actions}>
-                      {job?.status === 'downloading' ? (
+                      {job?.status === 'queued' ? (
+                        <>
+                          <Text style={[styles.percent, {color: theme.colors.muted}]}>
+                            In coda
+                          </Text>
+                          <Action
+                            label="Annulla"
+                            tone="danger"
+                            onPress={() => removeEpisode(job)}
+                          />
+                        </>
+                      ) : job?.status === 'downloading' ? (
                         <>
                           <View style={styles.progress}>
                             <Text style={[styles.percent, {color: theme.colors.muted}]}>
@@ -256,7 +276,7 @@ export function EpisodeDownloadsOverlay({
                           <Action
                             label="Guarda"
                             tone="accent"
-                            onPress={() => onWatch(episode, job.playUrl as string)}
+                            onPress={() => onWatch?.(episode, job.playUrl as string)}
                           />
                           <Action
                             label="Elimina"

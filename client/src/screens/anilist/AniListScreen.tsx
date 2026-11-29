@@ -17,7 +17,7 @@ import {useNow} from '../../hooks/useNow';
 import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {cursorPointer, useTheme} from '../../theme';
-import type {AnimeListStatus} from '../../types/api';
+import type {AnimeDownload, AnimeListStatus} from '../../types/api';
 import {EpisodeActions} from './components/EpisodeActions';
 import {
   EpisodeDownloadsOverlay,
@@ -82,6 +82,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     status: AnimeListStatus;
   } | null>(null);
   const [download, setDownload] = useState<EpisodeDownloadsRequest | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -90,6 +91,37 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const playSaved = (job: AnimeDownload) => {
+    if (!job.playUrl) {
+      return;
+    }
+    const current = anime.data?.[job.title];
+    const status: AnimeListStatus =
+      current?.status ??
+      (job.animeStatus === 'REPEATING'
+        ? 'REPEATING'
+        : job.animeStatus === 'PLANNING'
+          ? 'PLANNING'
+          : 'CURRENT');
+    const episodeBase = current?.episodeBase ?? job.episodeBase;
+    const episodes =
+      current?.episodes ?? Math.max(job.episode, job.animeProgress);
+    onPlay({
+      title: job.title,
+      url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
+      mediaId: current?.mediaId ?? job.mediaId,
+      progress: current?.progress ?? job.animeProgress,
+      episode: job.episode,
+      status,
+      episodes,
+      episodeBase,
+      mode: 'file',
+      playUrl: job.playUrl,
+    });
+    setDownload(null);
+    setLibraryOpen(false);
   };
 
   const markEpisodeWatched = async (
@@ -228,6 +260,27 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               </Pressable>
             );
           })}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mostra tutti i video scaricati"
+            onPress={() => {
+              setDownload(null);
+              setLibraryOpen(true);
+            }}
+            style={[
+              styles.filter,
+              cursorPointer,
+              {
+                backgroundColor: theme.colors.card,
+                borderColor: theme.colors.line,
+              },
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[styles.filterText, {color: theme.colors.accent}]}>
+              ▤ Scaricati
+            </Text>
+          </Pressable>
         </View>
 
         {anime.isError ? (
@@ -402,6 +455,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           if (!choice) {
             return;
           }
+          setLibraryOpen(false);
           setDownload({
             title: choice.title,
             progress: choice.progress,
@@ -432,36 +486,16 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             });
             setDownload(null);
           }}
-          onWatchSaved={job => {
-            if (!job.playUrl) {
-              return;
-            }
-            const current = anime.data?.[job.title];
-            const status: AnimeListStatus =
-              current?.status ??
-              (job.animeStatus === 'REPEATING'
-                ? 'REPEATING'
-                : job.animeStatus === 'PLANNING'
-                  ? 'PLANNING'
-                  : 'CURRENT');
-            const episodeBase = current?.episodeBase ?? job.episodeBase;
-            const episodes =
-              current?.episodes ?? Math.max(job.episode, job.animeProgress);
-            onPlay({
-              title: job.title,
-              url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
-              mediaId: current?.mediaId ?? job.mediaId,
-              progress: current?.progress ?? job.animeProgress,
-              episode: job.episode,
-              status,
-              episodes,
-              episodeBase,
-              mode: 'file',
-              playUrl: job.playUrl,
-            });
-            setDownload(null);
-          }}
+          onWatchSaved={playSaved}
           onClose={() => setDownload(null)}
+        />
+      ) : null}
+
+      {libraryOpen ? (
+        <EpisodeDownloadsOverlay
+          initialTab="all"
+          onWatchSaved={playSaved}
+          onClose={() => setLibraryOpen(false)}
         />
       ) : null}
     </View>

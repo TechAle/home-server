@@ -71,7 +71,7 @@ export interface AnimeToWatch {
   nextEpisode: NextEpisode | null;
 }
 
-export type AnimeDownloadStatus = 'downloading' | 'done' | 'error';
+export type AnimeDownloadStatus = 'queued' | 'downloading' | 'done' | 'error';
 
 export interface AnimeDownload {
   id: string;

@@ -118,10 +118,12 @@ it to `server/data/downloads` (the job runs in the background):
 {"url":"https://www.animesaturn.net/anime/…/ep-1","title":"…","episode":1}
 ```
 
-`GET /anime/download/<id>` returns `status` (`downloading`/`done`/`error`),
-`progress`, byte counts and, once done, a `playUrl`. `GET
-/anime/downloads?title=…` lists the jobs for one title (including active ones);
-without `title` it returns the completed library across all anime.
+`GET /anime/download/<id>` returns `status`
+(`queued`/`downloading`/`done`/`error`), `progress`, byte counts and, once done,
+a `playUrl`. Downloads are serialized: one runs at a time, extra requests return
+`queued` and start automatically when the previous job finishes. `GET
+/anime/downloads?title=…` lists the jobs for one title (including queued and
+active ones); without `title` it returns the completed library across all anime.
 `DELETE /anime/download/<id>` cancels an active download (aborting the transfer
 and removing partial data) or deletes a finished file. The file is served by
 `GET /downloads/<file>` with HTTP Range support, protected by a short-lived

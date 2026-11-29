@@ -74,7 +74,10 @@ export function useAnimeDownload(id: string | null) {
     queryFn: () => fetchAnimeDownload(id as string),
     enabled: Boolean(id),
     refetchInterval: query =>
-      query.state.data?.status === 'downloading' ? 1000 : false,
+      query.state.data?.status === 'downloading' ||
+      query.state.data?.status === 'queued'
+        ? 1000
+        : false,
   });
 }
 
@@ -85,7 +88,9 @@ export function useAnimeDownloads(title: string) {
     queryFn: () => fetchAnimeDownloads(title),
     enabled: Boolean(title),
     refetchInterval: query =>
-      (query.state.data ?? []).some(job => job.status === 'downloading')
+      (query.state.data ?? []).some(
+        job => job.status === 'downloading' || job.status === 'queued',
+      )
         ? 1500
         : false,
   });

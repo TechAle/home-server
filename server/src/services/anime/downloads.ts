@@ -28,13 +28,14 @@ const USER_AGENT =
 const DOWNLOADS_DIR = join(serverRoot, "data", "downloads");
 const INDEX_PATH = join(DOWNLOADS_DIR, "index.json");
 const MAX_BYTES = 2 * 1024 ** 3;
-const MAX_ACTIVE = 3;
+// AniSaturn rate-limits parallel downloads; serialize them and queue the rest.
+const MAX_ACTIVE = 1;
 const KEEP_FILES = 10;
 const FILE_PATTERN = /^[a-f0-9]{20}\.mp4$/;
 
 mkdirSync(DOWNLOADS_DIR, { recursive: true, mode: 0o700 });
 
-export type DownloadStatus = "downloading" | "done" | "error";
+export type DownloadStatus = "queued" | "downloading" | "done" | "error";
 
 interface Job {
   id: string;
@@ -52,6 +53,8 @@ interface Job {
   episodeBase: string;
   animeStatus: string;
   animeProgress: number;
+  /** Episode page, kept so a queued job can start later. */
+  page?: string;
   abort?: AbortController;
   cancelled?: boolean;
 }
@@ -99,6 +102,7 @@ export interface DownloadInput {
 }
 
 const jobs = new Map<string, Job>();
+const queue: string[] = [];
 loadIndex();
 
 function httpError(status: number, message: string): Error & { status: number } {
@@ -316,6 +320,24 @@ async function run(job: Job, pageUrl: string): Promise<void> {
   } finally {
     clearTimeout(timeout);
     job.abort = undefined;
+    drainQueue();
+  }
+}
+
+/** Start the next queued job when a slot is free. */
+function drainQueue(): void {
+  while (activeCount() < MAX_ACTIVE && queue.length > 0) {
+    const id = queue.shift();
+    if (!id) return;
+
+    const job = jobs.get(id);
+    if (!job || job.status !== "queued" || !job.page) continue;
+
+    job.status = "downloading";
+    job.bytes = 0;
+    job.total = 0;
+    delete job.error;
+    void run(job, job.page);
   }
 }
 
@@ -400,11 +422,12 @@ export function startDownload(input: DownloadInput): DownloadView {
   }
 
   const meta = metadata(input);
-  const key = `${title.toLowerCase()}|${episode}|${page.toString()}`;
+  const pageUrl = page.toString();
+  const key = `${title.toLowerCase()}|${episode}|${pageUrl}`;
   const file = `${createHash("sha256").update(key).digest("hex").slice(0, 20)}.mp4`;
   const existing = [...jobs.values()].find((job) => job.key === key);
   if (existing) {
-    if (existing.status === "downloading") {
+    if (existing.status === "downloading" || existing.status === "queued") {
       return view(existing);
     }
     if (existing.status === "done" && existsSync(join(DOWNLOADS_DIR, existing.file))) {
@@ -440,26 +463,28 @@ export function startDownload(input: DownloadInput): DownloadView {
     }
   }
 
-  if (activeCount() >= MAX_ACTIVE) {
-    throw httpError(503, "Too many downloads in progress. Try again later.");
-  }
-
   const id = randomUUID();
+  const queued = activeCount() >= MAX_ACTIVE;
   const job: Job = {
     id,
     key,
     title,
     episode,
     file,
-    status: "downloading",
+    status: queued ? "queued" : "downloading",
     bytes: 0,
     total: 0,
     createdAt: Date.now(),
+    page: pageUrl,
     ...meta,
   };
 
   jobs.set(id, job);
-  void run(job, page.toString());
+  if (queued) {
+    queue.push(id);
+  } else {
+    void run(job, pageUrl);
+  }
   void cleanup();
   return view(job);
 }
@@ -493,6 +518,13 @@ export async function deleteDownload(id: string): Promise<void> {
   const job = jobs.get(id);
   if (!job) throw httpError(404, "Download not found.");
 
+  if (job.status === "queued") {
+    const index = queue.indexOf(id);
+    if (index >= 0) queue.splice(index, 1);
+    jobs.delete(id);
+    return;
+  }
+
   if (job.status === "downloading") {
     // Cancel: abort the request, drop the job and clean partial/final files.
     job.cancelled = true;
@@ -500,12 +532,14 @@ export async function deleteDownload(id: string): Promise<void> {
     jobs.delete(id);
     await rm(join(DOWNLOADS_DIR, `${job.file}.part`), { force: true });
     await rm(join(DOWNLOADS_DIR, job.file), { force: true });
+    drainQueue();
     return;
   }
 
   await rm(join(DOWNLOADS_DIR, job.file), { force: true });
   jobs.delete(id);
   saveIndex();
+  drainQueue();
 }
 
 /** Absolute path for a signed download, or null for an invalid name. */
