@@ -3,35 +3,34 @@ import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {Button} from '../../../components/ui/Button';
 import {Card} from '../../../components/ui/Card';
 import {TextField} from '../../../components/ui/TextField';
-import {errorMessage} from '../../../lib/errors';
 import {
-  useAllAnimeDownloads,
-  useAnimeDownloads,
-  useDeleteAnimeDownload,
-  useStartAnimeDownload,
-} from '../../../queries/anilist';
+  downloadEpisode,
+  removeLocalDownload,
+  useLocalDownloads,
+  type LocalDownload,
+} from '../../../downloads/localDownloads';
+import {errorMessage} from '../../../lib/errors';
 import {cursorPointer, useTheme} from '../../../theme';
-import type {AnimeDownload, AnimeListStatus} from '../../../types/api';
+import type {AnimeDownloadRequest} from '../../../types/api';
 
-export interface EpisodeDownloadsRequest {
-  title: string;
-  progress: number;
-  episodes: number;
-  episodeBase: string;
-  mediaId: number;
-  status: AnimeListStatus;
-}
+export type EpisodeDownloadsRequest = AnimeDownloadRequest;
 
 interface EpisodeDownloadsOverlayProps {
   /** Anime context; omit to open the global completed-downloads library. */
   request?: EpisodeDownloadsRequest | null;
   initialTab?: Tab;
   onWatch?: (episode: number, playUrl: string) => void;
-  onWatchSaved: (job: AnimeDownload) => void;
+  onWatchSaved: (job: LocalDownload) => void;
   onClose: () => void;
 }
 
 type Tab = 'episodes' | 'all';
+
+function progressPercent(job: LocalDownload): number {
+  return job.total > 0
+    ? Math.max(0, Math.min(100, (job.bytes / job.total) * 100))
+    : 0;
+}
 
 function Action({
   label,
@@ -69,25 +68,27 @@ export function EpisodeDownloadsOverlay({
   onClose,
 }: EpisodeDownloadsOverlayProps) {
   const theme = useTheme();
-  const downloads = useAnimeDownloads(request?.title ?? '');
-  const start = useStartAnimeDownload();
-  const remove = useDeleteAnimeDownload();
+  const jobs = useLocalDownloads(state => state.jobs);
   const [tab, setTab] = useState<Tab>(
     initialTab ?? (request ? 'episodes' : 'all'),
   );
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
-  const all = useAllAnimeDownloads(tab === 'all');
 
-  const byEpisode = new Map<number, AnimeDownload>(
-    (downloads.data ?? []).map(job => [job.episode, job]),
+  const downloads = request
+    ? jobs.filter(job => job.title === request.title)
+    : [];
+  const byEpisode = new Map<number, LocalDownload>(
+    downloads.map(job => [job.episode, job]),
   );
   const episodes = request
     ? Array.from({length: Math.max(1, request.episodes)}, (_, index) => index + 1)
     : [];
   const query = search.trim().toLowerCase();
-  const saved = (all.data ?? []).filter(job =>
-    query ? job.title.toLowerCase().includes(query) : true,
+  const saved = jobs.filter(
+    job =>
+      job.status === 'done' &&
+      (query ? job.title.toLowerCase().includes(query) : true),
   );
 
   const download = async (episode: number) => {
@@ -96,24 +97,16 @@ export function EpisodeDownloadsOverlay({
     }
     setError('');
     try {
-      await start.mutateAsync({
-        url: `${request.episodeBase}/ep-${episode}`,
-        title: request.title,
-        episode,
-        mediaId: request.mediaId,
-        episodeBase: request.episodeBase,
-        status: request.status,
-        animeProgress: request.progress,
-      });
+      await downloadEpisode(request, episode);
     } catch (failure) {
       setError(errorMessage(failure));
     }
   };
 
-  const removeEpisode = async (job: AnimeDownload) => {
+  const removeEpisode = async (job: LocalDownload) => {
     setError('');
     try {
-      await remove.mutateAsync(job.id);
+      await removeLocalDownload(job.id);
     } catch (failure) {
       setError(errorMessage(failure));
     }
@@ -176,7 +169,7 @@ export function EpisodeDownloadsOverlay({
 
         {request && tab === 'episodes' ? (
           <Text style={[styles.subtitle, {color: theme.colors.muted}]}>
-            Scarica sul server. Giallo = da guardare, verde = già visto.
+            Scarica sul dispositivo. Giallo = da guardare, verde = già visto.
           </Text>
         ) : (
           <TextField
@@ -247,7 +240,7 @@ export function EpisodeDownloadsOverlay({
                         <>
                           <View style={styles.progress}>
                             <Text style={[styles.percent, {color: theme.colors.muted}]}>
-                              {job.progress.toFixed(0)}%
+                              {progressPercent(job).toFixed(0)}%
                             </Text>
                             <View
                               style={[
@@ -258,7 +251,7 @@ export function EpisodeDownloadsOverlay({
                                 style={[
                                   styles.miniFill,
                                   {
-                                    width: `${Math.max(0, Math.min(100, job.progress))}%`,
+                                    width: `${progressPercent(job)}%`,
                                     backgroundColor: theme.colors.accent,
                                   },
                                 ]}
@@ -327,11 +320,9 @@ export function EpisodeDownloadsOverlay({
               showsVerticalScrollIndicator>
               {saved.length === 0 ? (
                 <Text style={[styles.subtitle, {color: theme.colors.muted}]}>
-                  {all.isPending
-                    ? 'Caricamento…'
-                    : query
-                      ? 'Nessun download corrisponde al nome.'
-                      : 'Nessun episodio completato.'}
+                  {query
+                    ? 'Nessun download corrisponde al nome.'
+                    : 'Nessun episodio completato.'}
                 </Text>
               ) : (
                 saved.map(job => (
@@ -347,11 +338,13 @@ export function EpisodeDownloadsOverlay({
                       </Text>
                     </View>
                     <View style={styles.actions}>
-                      <Action
-                        label="Guarda"
-                        tone="accent"
-                        onPress={() => onWatchSaved(job)}
-                      />
+                      {job.playUrl ? (
+                        <Action
+                          label="Guarda"
+                          tone="accent"
+                          onPress={() => onWatchSaved(job)}
+                        />
+                      ) : null}
                       <Action
                         label="Elimina"
                         tone="danger"

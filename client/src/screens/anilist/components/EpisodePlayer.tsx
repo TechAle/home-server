@@ -19,6 +19,7 @@ import {WebView} from 'react-native-webview';
 import {fetchAnimeDownloads} from '../../../api/anilist';
 import {Button} from '../../../components/ui/Button';
 import {Card} from '../../../components/ui/Card';
+import {DOWNLOADS_DIR} from '../../../downloads/localDownloads';
 import {resolveEpisodeEmbed} from '../../../lib/anisaturn';
 import {errorMessage} from '../../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../../queries/anilist';
@@ -95,19 +96,10 @@ function isAllowedEmbedRequest(requestUrl: string, embedUrl: string): boolean {
   );
 }
 
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-}
-
-/** Minimal page for a downloaded MP4; the native video controls do the rest. */
-function videoHtml(src: string): string {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain;background:#000}</style></head><body><video src="${escapeAttribute(src)}" controls autoplay playsinline preload="auto" tabindex="0"></video><script>(function(){var video=document.querySelector('video');if(!video)return;function focus(){try{video.focus();window.focus();}catch(e){}}video.addEventListener('loadedmetadata',focus);document.addEventListener('click',focus);document.addEventListener('keydown',function(event){var key=event.key||event.code||'';if(key!=='ArrowLeft'&&key!=='ArrowRight'&&key!=='Left'&&key!=='Right')return;event.preventDefault();event.stopPropagation();var delta=(key==='ArrowRight'||key==='Right')?5:-5;var next=video.currentTime+delta;if(next<0)next=0;if(Number.isFinite(video.duration)&&next>video.duration)next=video.duration;video.currentTime=next;},true);focus();})();</script></body></html>`;
-}
-
 interface EpisodePlayerProps {
   /** AniSaturn episode page; the client extracts the player iframe from it. */
   url: string;
-  /** Direct MP4 of a server-side download; skips the embed resolution. */
+  /** Direct MP4 of a local download; skips the embed resolution. */
   playUrl?: string;
   title: string;
   mediaId: number;
@@ -256,7 +248,9 @@ export function EpisodePlayer({
     if (playUrl) {
       setEmbedUrl(playUrl);
       setResolving(false);
-      setWebviewLoading(true);
+      // A local MP4 is rendered as a media document, which may never fire
+      // onLoadEnd; don't leave the spinner on top of the video.
+      setWebviewLoading(false);
       return () => {
         cancelled = true;
       };
@@ -298,19 +292,27 @@ export function EpisodePlayer({
     const nextStatus: 'CURRENT' | 'REPEATING' =
       status === 'REPEATING' ? 'REPEATING' : 'CURRENT';
 
+    // Saving the progress must never block watching the next episode: AniList
+    // (or the network) can fail, while the stream link is still valid.
     try {
       await markWatched.mutateAsync({
         mediaId,
         progress: newProgress,
         status: nextStatus,
       });
+    } catch (saveFailure) {
+      setNextError(
+        `Episodio successivo aperto, ma il progresso non è stato salvato su AniList: ${errorMessage(saveFailure)}`,
+      );
+    }
 
+    try {
       // Prefer an already-downloaded next episode; the stream is the fallback.
       const [result, downloads] = await Promise.all([
-        anime.refetch(),
+        anime.refetch().catch(() => null),
         fetchAnimeDownloads(title).catch(() => []),
       ]);
-      const entry = result.data?.[title];
+      const entry = result?.data?.[title];
       const nextBase =
         entry?.episodeBase || episodeBase || url.replace(/\/ep-\d+\/?$/, '');
       const nextEpisodes = entry?.episodes ?? episodes;
@@ -338,7 +340,8 @@ export function EpisodePlayer({
         return;
       }
 
-      if (!entry?.link[0]) {
+      const nextUrl = entry?.link[0] ?? (nextBase ? `${nextBase}/ep-${nextEpisode}` : '');
+      if (!nextUrl) {
         setNextError(
           'Episodio segnato come visto, ma il successivo non è ancora disponibile.',
         );
@@ -347,7 +350,7 @@ export function EpisodePlayer({
 
       onNext({
         title,
-        url: entry.link[0],
+        url: nextUrl,
         mediaId,
         progress: newProgress,
         episode: nextEpisode,
@@ -429,7 +432,7 @@ export function EpisodePlayer({
     }
   };
 
-  const loading = resolving || (Boolean(embedUrl) && webviewLoading);
+  const loading = resolving || (Boolean(embedUrl) && !playUrl && webviewLoading);
 
   return (
     <SafeAreaView
@@ -525,13 +528,20 @@ export function EpisodePlayer({
       <View style={styles.video}>
         {embedUrl ? (
           <WebView
-            source={playUrl ? {html: videoHtml(playUrl)} : {uri: embedUrl}}
+            source={{uri: embedUrl}}
             style={styles.webview}
             userAgent={ANISATURN_USER_AGENT}
             originWhitelist={['*']}
             javaScriptEnabled
             domStorageEnabled
             allowsInlineMediaPlayback
+            allowFileAccess={Boolean(playUrl?.startsWith('file://'))}
+            allowFileAccessFromFileURLs={Boolean(playUrl?.startsWith('file://'))}
+            allowingReadAccessToURL={
+              playUrl?.startsWith('file://')
+                ? encodeURI(`file://${DOWNLOADS_DIR}`)
+                : undefined
+            }
             mediaPlaybackRequiresUserAction={false}
             allowsFullscreenVideo
             setSupportMultipleWindows={false}

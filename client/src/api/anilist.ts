@@ -13,6 +13,19 @@ export function fetchAnimeLinks(): Promise<ToWatch> {
   return request<ToWatch>('/get_anime');
 }
 
+export interface AnimeMedia {
+  url: string;
+  headers: Record<string, string>;
+}
+
+/** Resolve the signed MP4 on the server; the bytes are downloaded by the client. */
+export function resolveAnimeMedia(pageUrl: string): Promise<AnimeMedia> {
+  return request<AnimeMedia>('/anime/media', {
+    method: 'POST',
+    body: {url: pageUrl},
+  });
+}
+
 export function startAnimeDownload(input: {
   url: string;
   title: string;

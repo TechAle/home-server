@@ -1,6 +1,8 @@
+import {useEffect} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {RootNavigator} from '../navigation/RootNavigator';
 import {VantaLayer} from '../../components/ui/VantaLayer';
+import {initLocalDownloads} from '../../downloads/localDownloads';
 import {useAppActive} from '../../hooks/useAppActive';
 import {useAuthStore} from '../../store/auth';
 import {useTheme} from '../../theme';
@@ -10,6 +12,10 @@ function RootShell() {
   const theme = useTheme();
   const token = useAuthStore(state => state.token);
   const appActive = useAppActive();
+
+  useEffect(() => {
+    void initLocalDownloads();
+  }, []);
 
   /**
    * Vanta is REALLY HEAVY, so we need to be sure to disable it when the theme is not dark

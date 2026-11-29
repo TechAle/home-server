@@ -17,7 +17,8 @@ import {useNow} from '../../hooks/useNow';
 import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {cursorPointer, useTheme} from '../../theme';
-import type {AnimeDownload, AnimeListStatus} from '../../types/api';
+import type {AnimeListStatus} from '../../types/api';
+import type {LocalDownload} from '../../downloads/localDownloads';
 import {EpisodeActions} from './components/EpisodeActions';
 import {
   EpisodeDownloadsOverlay,
@@ -93,7 +94,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     }
   };
 
-  const playSaved = (job: AnimeDownload) => {
+  const playSaved = (job: LocalDownload) => {
     if (!job.playUrl) {
       return;
     }
@@ -278,7 +279,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             <Text
               pointerEvents="none"
               style={[styles.filterText, {color: theme.colors.accent}]}>
-              ▤ Scaricati
+              Scaricati
             </Text>
           </Pressable>
         </View>

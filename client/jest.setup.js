@@ -7,6 +7,26 @@ jest.mock('react-native-webview', () => {
   };
 });
 
+jest.mock('react-native-file-access', () => ({
+  Dirs: {
+    CacheDir: '/tmp/home-server-tests/cache',
+    DocumentDir: '/tmp/home-server-tests/documents',
+    MainBundleDir: '/tmp/home-server-tests/bundle',
+  },
+  FileSystem: {
+    mkdir: jest.fn(async (path) => path),
+    exists: jest.fn(async () => false),
+    stat: jest.fn(async () => {
+      throw new Error('not found');
+    }),
+    unlink: jest.fn(async () => {}),
+    fetchManaged: jest.fn(() => ({
+      cancel: jest.fn(async () => {}),
+      result: Promise.reject(new Error('network disabled in tests')),
+    })),
+  },
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => {
   const store = new Map();
 

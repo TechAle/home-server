@@ -20,5 +20,18 @@ target 'Test-macOS' do
 
   post_install do |installer|
     react_native_post_install(installer)
+
+    # ZIPFoundation (pulled in by react-native-file-access) needs macOS 12,
+    # while the podspec still declares 10.11.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        target_value = config.build_settings['MACOSX_DEPLOYMENT_TARGET'].to_s
+        if target_value.empty? ||
+           (target_value.match?(/\A\d+(\.\d+)*\z/) &&
+            Gem::Version.new(target_value) < Gem::Version.new('12.0'))
+          config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '12.0'
+        end
+      end
+    end
   end
 end

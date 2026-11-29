@@ -1376,6 +1376,11 @@
     "@jridgewell/resolve-uri" "^3.1.0"
     "@jridgewell/sourcemap-codec" "^1.4.14"
 
+"@kesha-antonov/react-native-background-downloader@^5.1.0":
+  version "5.1.0"
+  resolved "https://registry.yarnpkg.com/@kesha-antonov/react-native-background-downloader/-/react-native-background-downloader-5.1.0.tgz#789418362088b7ee49982ba440c3d46704705a37"
+  integrity sha512-e0FkURZ8y5m/xEQfEFFbBs5/6dWFaEKZr/tcfBW0FrJpYn6G5/5YsNEh8JW903IlNappSPriip4arLuHAZ6knA==
+
 "@nicolo-ribaudo/eslint-scope-5-internals@5.1.1-v1":
   version "5.1.1-v1"
   resolved "https://registry.npmjs.org/@nicolo-ribaudo/eslint-scope-5-internals/-/eslint-scope-5-internals-5.1.1-v1.tgz"
@@ -6108,6 +6113,11 @@ react-is@^19.0.0:
   version "19.1.0"
   resolved "https://registry.npmjs.org/react-is/-/react-is-19.1.0.tgz"
   integrity sha512-Oe56aUPnkHyyDxxkvqtd7KkdQP5uIUfHxd5XTb3wE9d/kRnZLmKbDB0GWk919tdQ+mxxPtG6EAs6RMT6i1qtHg==
+
+react-native-file-access@3.2.0:
+  version "3.2.0"
+  resolved "https://registry.yarnpkg.com/react-native-file-access/-/react-native-file-access-3.2.0.tgz#f82d68c94506181857d9356b10ee033c1e7d36e3"
+  integrity sha512-3G0Ma3FvV99Ne7lbwHyZKqLMZVrpIr6fAlIYZQxkRDSZZJ1UtJlGi0VqbJXnJFB26a7C7PEPyVBoctmKr7DzaA==
 
 react-native-macos@^0.78.3:
   version "0.78.3"

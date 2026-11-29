@@ -73,6 +73,16 @@ export interface AnimeToWatch {
 
 export type AnimeDownloadStatus = 'queued' | 'downloading' | 'done' | 'error';
 
+/** An episode the client can download locally. */
+export interface AnimeDownloadRequest {
+  title: string;
+  progress: number;
+  episodes: number;
+  episodeBase: string;
+  mediaId: number;
+  status: AnimeListStatus;
+}
+
 export interface AnimeDownload {
   id: string;
   title: string;

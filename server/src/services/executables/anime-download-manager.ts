@@ -15,6 +15,14 @@ import {
   startDownload,
   type DownloadView,
 } from "../anime/downloads.js";
+import { assertEpisodePage, resolveEpisodeMp4 } from "../anime/stream.js";
+
+const MEDIA_HEADERS = {
+  Accept: "video/mp4,*/*",
+  "User-Agent":
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+  Referer: "https://play.saturncdn.net/",
+};
 
 function readBody(req: Request): Record<string, unknown> {
   const body: unknown = req.body;
@@ -27,6 +35,18 @@ function notFound(): Error & { status: number } {
 }
 
 export default class AnimeDownloadManager {
+  /** Resolve the signed MP4 so the client can download it locally. */
+  media = route("/anime/media", ["POST"])(async (req) => {
+    const body = readBody(req);
+    const page = assertEpisodePage(
+      typeof body.url === "string" ? body.url : "",
+    );
+    return {
+      url: await resolveEpisodeMp4(page.toString()),
+      headers: MEDIA_HEADERS,
+    };
+  });
+
   start = route("/anime/download", ["POST"])(async (req): Promise<DownloadView> => {
     const body = readBody(req);
     return startDownload({

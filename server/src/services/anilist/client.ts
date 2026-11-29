@@ -74,17 +74,29 @@ export function createAniListClient({
       });
     }
 
-    const response = await fetchImpl(api, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ query, variables }),
-      // A stalled AniList request must not wedge /get_anime forever.
-      signal: AbortSignal.timeout(10_000),
-    });
+    const attempt = () =>
+      fetchImpl(api, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        // A stalled AniList request must not wedge /get_anime forever.
+        signal: AbortSignal.timeout(10_000),
+      });
+
+    let response: Response;
+    try {
+      response = await attempt();
+    } catch (error) {
+      // Transient DNS/socket hiccups are common on home servers; one retry is
+      // safe because every query/mutation used here is idempotent.
+      if ((error as Error | null)?.name === "AbortError") throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      response = await attempt();
+    }
 
     const body = (await response.json().catch(() => null)) as AniListResponse<T> | null;
 
