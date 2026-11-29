@@ -6,17 +6,18 @@ import {useAuthStore} from '../../store/auth';
 import {useTheme} from '../../theme';
 import {QueryProvider} from './QueryProvider';
 
-/**
- * A solid background behind the whole tree. Vanta owns the dark login
- * background only: it is unmounted in the light theme, on the authenticated
- * screens (where it is covered anyway) and whenever the app is not active,
- * because its WebGL WebView keeps rendering even when the window is hidden.
- */
 function RootShell() {
   const theme = useTheme();
   const token = useAuthStore(state => state.token);
   const appActive = useAppActive();
 
+  /**
+   * Vanta is REALLY HEAVY, so we need to be sure to disable it when the theme is not dark
+   * Or the app is not active, or we are not in the login home (!token)
+   * This will make so that, for less then 1 second when you go from home to login
+   * the background is not using vanta
+   * But it's a cost i accept; because vanta consumes a lot of energy
+   */
   const vantaVisible = theme.mode === 'dark' && appActive && !token;
 
   return (

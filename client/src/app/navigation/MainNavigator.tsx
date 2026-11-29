@@ -23,6 +23,7 @@ export function MainNavigator() {
   const logout = useLogout();
   const [route, setRoute] = useState<MainRoute>('dashboard');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // We need this here because the video player is in the main navigation
   const [stream, setStream] = useState<{
     title: string;
     url: string;
@@ -59,6 +60,7 @@ export function MainNavigator() {
     }
   })();
 
+  // We will use the EpisodePlayer for other things, so it must stay here
   return (
     <View style={styles.root}>
       <Background variant="home" />

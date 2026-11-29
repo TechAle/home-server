@@ -1,10 +1,7 @@
 /**
- * Auth gate + minimal navigator.
- *
  * The project also targets macOS, where react-native-screens (and therefore
  * React Navigation's native stack) is not supported. This keeps the same
- * structure — app/navigation owns the routes, screens stay dumb — with a plain
- * state machine; swapping in React Navigation later only touches this file.
+ * structure — app/navigation owns the routes, screens stay dumb
  */
 import {useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
@@ -22,27 +19,28 @@ import {MainNavigator} from './MainNavigator';
 import type {PublicRoute} from './routes';
 
 export function RootNavigator() {
+  // Hydrated = If false then we dont know yet if we are logged in or not
   const hydrated = useAuthHydrated();
   const token = useAuthStore(state => state.token);
   const queryClient = useQueryClient();
 
-  // A forced 401 or a logout must not leave another server's data in the
-  // cache: the next login may target Locale or Remoto.
+  // If the token gets cleared, then we need to clear also the token on context
   useEffect(() => {
     if (!token) {
       queryClient.clear();
     }
   }, [token, queryClient]);
 
-  // The splash uses the app theme: day sky in light, Vanta in dark.
+  // Splash is the transition screen
   if (!hydrated) {
     return <Splash />;
   }
 
+  // If we have to login
   if (!token) {
     return <PublicNavigator />;
   }
-
+  // Else
   return <AuthenticatedApp />;
 }
 

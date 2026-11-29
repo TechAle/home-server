@@ -60,9 +60,10 @@ function computeLines(dots: Dot[]): Line[] {
 
 export function VantaLayer({visible}: {visible: boolean}) {
   const {width, height} = useWindowSize();
+  // This gets triggered only if the values gets changed and the change persists the same for 180ms
   const layout = useDebouncedSize(width, height);
 
-  // Static on purpose: no per-frame recomputation, so it cannot glitch.
+  // useMemo for not recalculating every single time
   const dots = useMemo(
     () =>
       Array.from({length: NET_POINTS}, () => ({
