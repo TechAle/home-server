@@ -1,5 +1,5 @@
-import {defaultBaseUrl, REMOTE_BASE_URL} from '../lib/platform';
-import {useSettingsStore} from './settings';
+import {defaultBaseUrl, REMOTE_BASE_URL} from '@/lib/platform';
+import {useSettingsStore} from '@/store/settings';
 
 afterEach(() => {
   useSettingsStore.getState().setServerMode('local');

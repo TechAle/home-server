@@ -1,4 +1,4 @@
-import {extractEmbedUrl} from './anisaturn';
+import {extractEmbedUrl} from '@/lib/anisaturn';
 
 const page = `<html><body>
   <iframe id="watch-iframe" src="https://play.saturncdn.net/embed/84648?token=a1b2c3&amp;expires=1795825117" allowfullscreen></iframe>

@@ -1,4 +1,4 @@
-import {formatAgo, formatPercent, formatTemperature} from './format';
+import {formatAgo, formatPercent, formatTemperature} from '@/lib/format';
 
 test('formatPercent keeps one decimal only when needed', () => {
   expect(formatPercent(0)).toBe('0%');
