@@ -97,6 +97,36 @@ test('downloadEpisode saves the resolved MP4 locally and marks it done', async (
   );
 });
 
+test('downloadEpisode starts up to three transfers at once', async () => {
+  resolveMedia.mockResolvedValue({
+    url: 'https://cdn.example/ep.mp4',
+    headers: {},
+  });
+  fileSystem.stat.mockRejectedValue(new Error('missing'));
+  fileSystem.fetchManaged.mockReturnValue({
+    cancel: jest.fn(async () => {}),
+    // Never resolves: all started transfers stay in progress.
+    result: new Promise(() => {}),
+  });
+
+  for (const episode of [10, 11, 12, 13]) {
+    await downloadEpisode(request, episode);
+  }
+
+  await waitFor(() => {
+    const jobs = useLocalDownloads.getState().jobs;
+    return (
+      jobs.length === 4 &&
+      jobs.filter(job => job.status === 'downloading').length === 3
+    );
+  });
+
+  const jobs = useLocalDownloads.getState().jobs;
+  expect(jobs.filter(job => job.status === 'downloading')).toHaveLength(3);
+  expect(jobs.filter(job => job.status === 'queued')).toHaveLength(1);
+  expect(fileSystem.fetchManaged).toHaveBeenCalledTimes(3);
+});
+
 test('downloadEpisode does not enqueue the same episode twice', async () => {
   resolveMedia.mockResolvedValue({
     url: 'https://cdn.example/ep-1.mp4',

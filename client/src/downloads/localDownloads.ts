@@ -35,6 +35,9 @@ interface LocalDownloadsState {
 
 export const DOWNLOADS_DIR = `${Dirs.DocumentDir}/downloads`;
 
+/** Desktop transfers run in parallel, like a browser's download manager. */
+const MAX_CONCURRENT_DOWNLOADS = 3;
+
 export const useLocalDownloads = create<LocalDownloadsState>()(
   persist(
     set => ({
@@ -82,7 +85,7 @@ function getBackgroundDownloader(): BackgroundDownloader | null {
   }
   if (!backgroundConfigured) {
     backgroundDownloader.setConfig({
-      maxParallelDownloads: 1,
+      maxParallelDownloads: MAX_CONCURRENT_DOWNLOADS,
       showNotificationsEnabled: true,
       showCompletionNotification: true,
     });
@@ -357,10 +360,12 @@ async function pump(): Promise<void> {
   }
   pumping = true;
   try {
-    // One active transfer at a time; failures let the next job start.
+    // Start a few transfers in parallel, like a browser's download manager.
+    // Failures still let the next queued job start.
     for (;;) {
       const jobs = useLocalDownloads.getState().jobs;
-      if (jobs.some(job => job.status === 'downloading')) {
+      const active = jobs.filter(job => job.status === 'downloading').length;
+      if (active >= MAX_CONCURRENT_DOWNLOADS) {
         break;
       }
       const next = jobs
@@ -377,7 +382,8 @@ async function pump(): Promise<void> {
   const jobs = useLocalDownloads.getState().jobs;
   if (
     jobs.some(job => job.status === 'queued') &&
-    !jobs.some(job => job.status === 'downloading')
+    jobs.filter(job => job.status === 'downloading').length <
+      MAX_CONCURRENT_DOWNLOADS
   ) {
     void pump();
   }

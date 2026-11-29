@@ -80,6 +80,98 @@ const NO_POPUPS_JS = `
 true;
 `;
 
+/**
+ * A local MP4 is shown as a WebKit media document: the generated <video> has a
+ * fixed ~700px size and ignores the view size. Force it to fill the WebView so
+ * fullscreen covers the whole window (object-fit keeps the aspect ratio), and
+ * wire the shortcuts the player advertises (space, arrows ±5s).
+ */
+const FILL_LOCAL_VIDEO_JS = `
+(function () {
+  function video() {
+    return document.querySelector('video');
+  }
+  function fit() {
+    try {
+      var root = document.documentElement;
+      var body = document.body;
+      if (root) {
+        root.style.margin = '0';
+        root.style.width = '100%';
+        root.style.height = '100%';
+        root.style.background = '#000';
+        root.style.overflow = 'hidden';
+      }
+      if (body) {
+        body.style.margin = '0';
+        body.style.width = '100%';
+        body.style.height = '100%';
+        body.style.background = '#000';
+        body.style.overflow = 'hidden';
+      }
+      var player = video();
+      if (player) {
+        player.style.width = '100%';
+        player.style.height = '100%';
+        player.style.maxWidth = 'none';
+        player.style.maxHeight = 'none';
+        player.style.objectFit = 'contain';
+        player.style.background = '#000';
+      }
+    } catch (error) {}
+  }
+  function focusPlayer() {
+    try {
+      var player = video();
+      if (player) {
+        player.setAttribute('tabindex', '0');
+        player.focus();
+      }
+      window.focus();
+    } catch (error) {}
+  }
+  function togglePlayback() {
+    var player = video();
+    if (!player) return;
+    if (player.paused) {
+      var started = player.play();
+      if (started && started.catch) started.catch(function () {});
+    } else {
+      player.pause();
+    }
+  }
+  function seek(delta) {
+    var player = video();
+    if (!player) return;
+    var next = player.currentTime + delta;
+    if (next < 0) next = 0;
+    if (isFinite(player.duration) && next > player.duration) next = player.duration;
+    player.currentTime = next;
+  }
+  document.addEventListener('keydown', function (event) {
+    var key = event.key || event.code || '';
+    if (key === ' ' || key === 'Spacebar' || key === 'Space') {
+      event.preventDefault();
+      event.stopPropagation();
+      togglePlayback();
+      return;
+    }
+    if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Left' || key === 'Right') {
+      event.preventDefault();
+      event.stopPropagation();
+      seek(key === 'ArrowRight' || key === 'Right' ? 5 : -5);
+    }
+  }, true);
+  document.addEventListener('click', focusPlayer, true);
+  fit();
+  focusPlayer();
+  document.addEventListener('DOMContentLoaded', function () { fit(); focusPlayer(); }, true);
+  window.addEventListener('resize', fit);
+  setTimeout(function () { fit(); focusPlayer(); }, 150);
+})();
+true;
+`;
+
 /** Only the resolved /embed/ page may be loaded; every other navigation is dropped. */
 function isAllowedEmbedRequest(requestUrl: string, embedUrl: string): boolean {
   if (requestUrl === 'about:blank') {return true;}
@@ -581,7 +673,9 @@ export function EpisodePlayer({
               playUrl ? true : isAllowedEmbedRequest(request.url, embedUrl ?? '')
             }
             injectedJavaScriptBeforeContentLoaded={NO_POPUPS_JS}
-            injectedJavaScript={NO_POPUPS_JS}
+            injectedJavaScript={
+              playUrl ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}` : NO_POPUPS_JS
+            }
             injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
             injectedJavaScriptForMainFrameOnly={false}
             sharedCookiesEnabled
