@@ -8,6 +8,7 @@
  */
 import {useMemo} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {useDebouncedSize} from '../../hooks/useDebouncedSize';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {VantaBackground} from './VantaBackground';
 
@@ -59,15 +60,16 @@ function computeLines(dots: Dot[]): Line[] {
 
 export function VantaLayer({visible}: {visible: boolean}) {
   const {width, height} = useWindowSize();
+  const layout = useDebouncedSize(width, height);
 
   // Static on purpose: no per-frame recomputation, so it cannot glitch.
   const dots = useMemo(
     () =>
       Array.from({length: NET_POINTS}, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
+        x: Math.random() * layout.width,
+        y: Math.random() * layout.height,
       })),
-    [width, height],
+    [layout.width, layout.height],
   );
   const lines = useMemo(() => computeLines(dots), [dots]);
 

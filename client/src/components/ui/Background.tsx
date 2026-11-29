@@ -3,13 +3,14 @@
  *
  * The login uses the real Vanta NET background from the mockup (WebView).
  * The app keeps the native day sky and, for the dark theme, a static star
- * field. Clouds are moved with the same algorithm as the mockup: a
- * requestAnimationFrame loop, a vertical bob, and a respawn fully off-screen
- * (so nothing ever "teleports" into view).
+ * field. Clouds drift with native-driver Animated loops, and their layout is
+ * regenerated only after a resize settles, so dragging the window does not
+ * restart the animations on every frame.
  */
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, StyleSheet, View} from 'react-native';
 import {useAppActive} from '../../hooks/useAppActive';
+import {useDebouncedSize} from '../../hooks/useDebouncedSize';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {useTheme, type Theme} from '../../theme';
 
@@ -157,10 +158,10 @@ function createStar(key: number, width: number, height: number): HomeStar {
 }
 
 /**
- * Home night sky: each star twinkles softly, fades out at the end of its life,
- * waits a moment, then reappears at a new random position and fades in.
+ * Home night sky: static stars on the dashboard. The animated login night is
+ * handled by Vanta.
  */
-function HomeStars({
+const HomeStars = memo(function HomeStars({
   width,
   height,
   color,
@@ -268,7 +269,7 @@ function HomeStars({
       })}
     </>
   );
-}
+});
 
 interface CloudParticle {
   x: number;
@@ -411,7 +412,7 @@ function Cloud({
   );
 }
 
-function Clouds({
+const Clouds = memo(function Clouds({
   width,
   height,
   color,
@@ -442,12 +443,13 @@ function Clouds({
       ))}
     </>
   );
-}
+});
 
 export function Background({variant}: {variant: 'login' | 'home'}) {
   const theme = useTheme();
   const {width, height} = useWindowSize();
   const appActive = useAppActive();
+  const layout = useDebouncedSize(width, height);
 
   // In the dark theme the persistent VantaLayer in RootShell owns the night
   // background; in light it is the day sky below.
@@ -468,8 +470,8 @@ export function Background({variant}: {variant: 'login' | 'home'}) {
       {theme.mode === 'dark' ? (
         <>
           <HomeStars
-            width={width}
-            height={height}
+            width={layout.width}
+            height={layout.height}
             color={theme.colors.star}
             animated={appActive && variant === 'login'}
           />
@@ -479,8 +481,8 @@ export function Background({variant}: {variant: 'login' | 'home'}) {
         <>
           <Celestial theme={theme} />
           <Clouds
-            width={width}
-            height={height}
+            width={layout.width}
+            height={layout.height}
             color={theme.colors.cloud}
             variant={variant}
             animated={appActive}
