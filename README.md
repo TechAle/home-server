@@ -7,6 +7,13 @@ Monorepo con due progetti:
 | `client/` | React Native 0.79 (bare, TypeScript) | App per Android, iOS e macOS |
 | `server/` | Node.js + TypeScript (Express) | API e servizi (AniList, info macchina, ecc.) |
 
+## Documentazione
+
+Apri [`docs/index.html`](docs/index.html) nel browser per la documentazione
+completa (architettura, download/player, offline, API, setup, deploy,
+troubleshooting). Sorgenti: [`docs/architecture.md`](docs/architecture.md) e
+[`docs/architecture.dot`](docs/architecture.dot).
+
 ## Prerequisiti
 
 - Node.js >= 22 (npm per il server, Yarn per il client)

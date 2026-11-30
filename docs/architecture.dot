@@ -1,0 +1,97 @@
+digraph architecture {
+  graph [
+    rankdir=TB,
+    fontname="Helvetica",
+    fontsize=12,
+    nodesep=0.45,
+    ranksep=0.7,
+    pad=0.3,
+    bgcolor="white",
+    newrank=true
+  ];
+  node [
+    shape=box,
+    style="rounded,filled",
+    fontname="Helvetica",
+    fontsize=11,
+    color="#8aa4c8",
+    fillcolor="#f2f6fc",
+    penwidth=1.3,
+    margin="0.16,0.10"
+  ];
+  edge [
+    color="#7b8ba3",
+    fontname="Helvetica",
+    fontsize=10,
+    arrowsize=0.75,
+    penwidth=1.2
+  ];
+
+  subgraph cluster_devices {
+    label="Dispositivi";
+    fontsize=13;
+    fontcolor="#1e293b";
+    color="#cbd5e1";
+    style="rounded,dashed";
+    margin=16;
+
+    ui   [label="App React Native\nmacOS · Android\nLogin · Offline · Player"];
+    dl   [label="Download locale\nfile-access (macOS)\nBackground Downloader (Android)\nMP4 da SaturnCDN"];
+    state [label="Zustand + AsyncStorage · MMKV\nsessione · impostazioni\ncoda · posizioni", shape=cylinder, fillcolor="#e8f5e9"];
+    files [label="Video scaricati\nDocumentDir/downloads\nMP4 locali", shape=cylinder, fillcolor="#e8f5e9"];
+  }
+
+  subgraph cluster_net {
+    label="Rete";
+    fontsize=13;
+    fontcolor="#1e293b";
+    color="#cbd5e1";
+    style="rounded,dashed";
+
+    local  [label="Server locale\nhttp://127.0.0.1:5000", fillcolor="#fff7e6"];
+    remote [label="Server remoto\nhttps://raspale.duckdns.org", fillcolor="#fff7e6"];
+    caddy  [label="Caddy + DuckDNS", fillcolor="#fff7e6"];
+  }
+
+  subgraph cluster_pi {
+    label="Raspberry Pi · Docker";
+    fontsize=13;
+    fontcolor="#1e293b";
+    color="#cbd5e1";
+    style="rounded,dashed";
+
+    api      [label="Express API\nBearer token · rate limit\n21 rotte", fillcolor="#e3f2fd"];
+    services [label="5 servizi\nAniList · Anime · Auth\nComputer · Foundry", fillcolor="#e3f2fd"];
+    db       [label="SQLite\nusers · sessions", shape=cylinder, fillcolor="#f3e8ff"];
+    helper   [label="Foundry helper\n127.0.0.1:5050", fillcolor="#f1f5f9"];
+  }
+
+  subgraph cluster_ext {
+    label="Servizi esterni";
+    fontsize=13;
+    fontcolor="#1e293b";
+    color="#cbd5e1";
+    style="rounded,dashed";
+
+    al  [label="AniList\nGraphQL", fillcolor="#fce7f3"];
+    as  [label="AniSaturn\npagine episodio", fillcolor="#fce7f3"];
+    cdn [label="SaturnCDN\nMP4 firmato", fillcolor="#fce7f3"];
+  }
+
+  ui -> state;
+  ui -> dl;
+  dl -> files;
+
+  ui -> local;
+  ui -> remote;
+  remote -> caddy;
+  local -> api;
+  caddy -> api;
+
+  api -> services;
+  services -> db;
+  services -> helper;
+  services -> al;
+  services -> as;
+  as -> cdn;
+}

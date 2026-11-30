@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Home Server — Documentazione</title>
+  <meta name="description" content="Documentazione del progetto Home Server: app React Native macOS/Android, server Express su Raspberry Pi, AniList, download locali, offline e player." />
+  <link rel="stylesheet" href="docs.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f7cff'/%3E%3Cpath d='M18 44V20h6v9h16v-9h6v24h-6V35H24v9z' fill='white'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <button id="menu-toggle" class="icon-button" aria-label="Apri il menu">☰</button>
+    <a class="brand" href="#panoramica">Home Server <span class="grad">docs</span></a>
+    <div class="top-actions">
+      <span class="pill">React Native · Express · Raspberry</span>
+      <button id="theme-toggle" class="icon-button" aria-label="Cambia tema">◐</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <nav>
+        <p class="nav-title">Inizia</p>
+        <a href="#panoramica" class="active">Panoramica</a>
+        <a href="#architettura">Architettura</a>
+        <a href="#download">Download e player</a>
+        <a href="#offline">Modalità offline</a>
+
+        <p class="nav-title">Progetto</p>
+        <a href="#client">Client</a>
+        <a href="#server">Server</a>
+        <a href="#api">API</a>
+
+        <p class="nav-title">Operazioni</p>
+        <a href="#setup">Setup locale</a>
+        <a href="#deploy">Deploy sul Raspberry</a>
+        <a href="#sicurezza">Sicurezza</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <div class="hero">
+        <p class="eyebrow">Documentazione</p>
+        <h1>Home Server <span class="grad">docs</span></h1>
+        <p class="lead">
+          Un home server personale con app React Native per macOS e Android:
+          AniList, download degli episodi sul dispositivo, libreria offline,
+          metriche del Raspberry e controllo di Foundry.
+        </p>
+        <div class="chips">
+          <span class="chip">React Native 0.79</span>
+          <span class="chip">macOS · Android</span>
+          <span class="chip">Node 22 · Express 4</span>
+          <span class="chip">SQLite</span>
+          <span class="chip">Docker · Caddy · DuckDNS</span>
+          <span class="chip">AniList GraphQL</span>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <section id="panoramica">
+        <h2>Panoramica <a class="anchor" href="#panoramica">#</a></h2>
+        <p class="lead">
+          Il repository è un monorepo con due progetti: <code class="inline">client/</code>
+          (React Native) e <code class="inline">server/</code> (Express + TypeScript).
+          Il server gira sul Raspberry Pi in Docker; i video vengono scaricati
+          direttamente sul dispositivo, non sul server.
+        </p>
+
+        <div class="grid">
+          <div class="card">
+            <span class="ico">▤</span>
+            <h3>AniList</h3>
+            <p>Lista anime, progresso, “visto” e rewatch sincronizzati con AniList GraphQL.</p>
+          </div>
+          <div class="card">
+            <span class="ico">↓</span>
+            <h3>Download locali</h3>
+            <p>Il server risolve il link MP4; il client scarica sul dispositivo con coda e background.</p>
+          </div>
+          <div class="card">
+            <span class="ico">▶</span>
+            <h3>Player</h3>
+            <p>WebView con file locali, fullscreen, scorciatoie e ripresa dalla posizione salvata.</p>
+          </div>
+          <div class="card">
+            <span class="ico">◐</span>
+            <h3>Offline</h3>
+            <p>Login senza token: restano disponibili solo i video già scaricati.</p>
+          </div>
+          <div class="card">
+            <span class="ico">⌁</span>
+            <h3>Raspberry</h3>
+            <p>CPU, RAM, temperatura, info di sistema e stato del servizio.</p>
+          </div>
+          <div class="card">
+            <span class="ico">⚙</span>
+            <h3>Foundry</h3>
+            <p>Status, avvio e riavvio di Foundry tramite un helper sul host.</p>
+          </div>
+        </div>
+
+        <h3>Stack</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Parte</th><th>Tecnologia</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td>Client</td><td>React Native 0.79, TypeScript</td><td>macOS (react-native-macos 0.78.3) e Android</td></tr>
+              <tr><td>Stato client</td><td>TanStack Query + Zustand</td><td>server state vs stato persistito locale</td></tr>
+              <tr><td>Download macOS</td><td>react-native-file-access</td><td><code>fetchManaged</code>, file in DocumentDir</td></tr>
+              <tr><td>Download Android</td><td>@kesha-antonov/react-native-background-downloader</td><td>DownloadManager + foreground service + MMKV</td></tr>
+              <tr><td>Server</td><td>Node 22, Express 4, better-sqlite3</td><td>loader/registry con 5 servizi e 21 rotte</td></tr>
+              <tr><td>Infrastruttura</td><td>Docker Compose, Caddy, DuckDNS</td><td>Raspberry Pi, rete host, loopback</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="architettura">
+        <h2>Architettura <a class="anchor" href="#architettura">#</a></h2>
+        <p>
+          Tre livelli: dispositivi, rete e Raspberry. I servizi esterni
+          (AniList, AniSaturn, SaturnCDN) vengono contattati dal server per
+          risolvere i link e dal dispositivo per scaricare i byte.
+        </p>
+
+        <figure class="diagram">
+          <img src="architecture-overview.svg" alt="Diagramma dell'architettura: dispositivi, rete, Raspberry e servizi esterni" />
+          <figcaption>
+            <span>Panoramica del sistema</span>
+            <span><a href="architecture.dot">sorgente .dot</a> · <a href="architecture-overview.png">PNG</a></span>
+          </figcaption>
+        </figure>
+
+        <h3>Decisioni chiave</h3>
+        <ul>
+          <li><strong>Il server non conserva i nuovi download:</strong> espone solo l’URL MP4 firmato e gli header necessari.</li>
+          <li><strong>Un solo punto HTTP nel client:</strong> <code class="inline">api/client.ts</code> gestisce base URL, bearer token, timeout e 401.</li>
+          <li><strong>Server state vs local state:</strong> React Query per le chiamate; Zustand persistito per sessione, impostazioni, coda e posizioni.</li>
+          <li><strong>SQLite, non un database esterno:</strong> utenti e sessioni in <code class="inline">server/data/home-server.db</code>.</li>
+          <li><strong>Rete host nel container:</strong> l’API ascolta su loopback e raggiunge l’helper Foundry su <code class="inline">127.0.0.1:5050</code>.</li>
+          <li><strong>Modalità offline separata:</strong> nessun token, query token-dependent disabilitate.</li>
+        </ul>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="download">
+        <h2>Download e player <a class="anchor" href="#download">#</a></h2>
+
+        <figure class="diagram">
+          <img src="architecture-download.svg" alt="Sequenza download: client, server, AniSaturn, CDN, downloader e file locale" />
+          <figcaption>
+            <span>Risoluzione del link, download locale e riproduzione</span>
+            <span><a href="architecture.md">sorgente Mermaid</a></span>
+          </figcaption>
+        </figure>
+
+        <h3>Pipeline</h3>
+        <ol>
+          <li>Il client chiama <code class="inline">POST /anime/media</code> con la pagina dell’episodio.</li>
+          <li>Il server segue pagina → embed → playlist e restituisce <code class="inline">{ url, headers }</code>.</li>
+          <li>Il client accoda il job (massimo 3 trasferimenti in parallelo).</li>
+          <li>macOS usa <code class="inline">FileSystem.fetchManaged</code>; Android usa il downloader di sistema.</li>
+          <li>Il file finisce in <code class="inline">&lt;DocumentDir&gt;/downloads/&lt;id&gt;.mp4</code>, con ID deterministico da titolo + episodio.</li>
+          <li>“Guarda” apre il file locale nella WebView.</li>
+        </ol>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Piattaforma</th><th>Motore</th><th>Background</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>macOS</td>
+                <td>react-native-file-access</td>
+                <td>finché l’app è aperta</td>
+                <td>3 download in parallelo, file in <code>~/Documents/downloads</code></td>
+              </tr>
+              <tr>
+                <td>Android</td>
+                <td>Background Downloader</td>
+                <td>DownloadManager + foreground service</td>
+                <td>la coda continua anche con app in background o chiusa; notifiche</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Player locale</h3>
+        <p>
+          Il file MP4 viene caricato direttamente con <code class="inline">file://</code>
+          e <code class="inline">allowingReadAccessToURL</code> sulla cartella downloads.
+          WebKit crea un <em>media document</em>: uno script iniettato applica il
+          fill dello schermo, le scorciatoie e la ripresa.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Comportamento</th><th>Implementazione</th></tr></thead>
+            <tbody>
+              <tr><td>Fullscreen pieno</td><td>CSS iniettato: <code>html/body/video</code> a 100% con <code>object-fit: contain</code></td></tr>
+              <tr><td>Spazio</td><td>play/pausa via <code>keydown</code></td></tr>
+              <tr><td>← / →</td><td>seek ±5 secondi</td></tr>
+              <tr><td>Ripresa</td><td>posizione salvata per download, seek a <code>loadedmetadata</code></td></tr>
+              <tr><td>Salvataggio</td><td>ogni 30 s, più pausa/seek/fine/chiusura</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <span class="dot"></span>
+          <p><strong>Limiti noti:</strong> gli stream negli embed cross-origin non permettono di leggere la posizione; i link MP4 firmati scadono dopo alcune ore (un job in coda che parte troppo tardi può fallire e va riprovato).</p>
+        </div>
+
+        <h3>Posizioni salvate</h3>
+        <p>
+          Store persistito <code class="inline">home-server:playback</code>, chiave
+          <code class="inline">downloadId(title, episode)</code>. Eliminando un
+          download viene cancellata anche la posizione. Se la posizione è a meno
+          di 5 secondi dalla fine, il video riparte dall’inizio.
+        </p>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="offline">
+        <h2>Modalità offline <a class="anchor" href="#offline">#</a></h2>
+        <p>
+          Dalla schermata di login, <strong>Login offline</strong> apre l’app
+          senza token. Lo stato è persistito: ai riavvii successivi riparte in
+          offline finché non fai “Esci”.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Funzione</th><th>Offline</th></tr></thead>
+            <tbody>
+              <tr><td>Libreria dei video scaricati</td><td>✅ disponibile</td></tr>
+              <tr><td>Riproduzione dei file locali</td><td>✅ disponibile</td></tr>
+              <tr><td>Eliminare un download</td><td>✅ disponibile</td></tr>
+              <tr><td>Nuovi download</td><td>❌ richiede il token per <code>/anime/media</code></td></tr>
+              <tr><td>Lista AniList e salvataggio progresso</td><td>❌ query disabilitate</td></tr>
+              <tr><td>Altri tab (Dashboard, Raspberry, ecc.)</td><td>❌ disabilitati</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout info">
+          <span class="dot"></span>
+          <p>Oggi le azioni fatte offline non vengono accodate per la sincronizzazione: la modifica va rifatta quando torni online.</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="client">
+        <h2>Client <a class="anchor" href="#client">#</a></h2>
+
+        <h3>Struttura</h3>
+        <pre class="code"><code>client/
+├─ src/
+│  ├─ app/              # navigazione e provider
+│  │  ├─ navigation/    # RootNavigator, MainNavigator, TopBar, Drawer
+│  │  └─ providers/     # AppProviders (query client, download init, Vanta)
+│  ├─ screens/          # login, register, anilist, dashboard, raspberry, ...
+│  ├─ components/ui/    # Button, Card, TextField, Background, Vanta...
+│  ├─ api/              # client HTTP + endpoint per dominio
+│  ├─ queries/          # hook React Query
+│  ├─ store/            # Zustand: auth, settings, playback
+│  ├─ downloads/        # coda/download manager locale
+│  ├─ lib/              # anisaturn, errors, format, platform
+│  ├─ theme/            # colori e tema
+│  └─ types/            # tipi API condivisi
+├─ macos/               # progetto Xcode + Podfile
+├─ android/             # progetto Gradle
+└─ __tests__/           # Jest</code></pre>
+
+        <h3>Navigazione</h3>
+        <ul>
+          <li><strong>Pubblico:</strong> Login e Register.</li>
+          <li><strong>Autenticato:</strong> Dashboard, Raspberry Pi, AniList, File Server, Media, Backup.</li>
+          <li><strong>Offline:</strong> solo AniList, con la libreria dei download.</li>
+        </ul>
+        <p class="muted">File Server, Media e Backup sono ancora schermate placeholder.</p>
+
+        <h3>Stato</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Store</th><th>Chiave</th><th>Contenuto</th></tr></thead>
+            <tbody>
+              <tr><td>Zustand auth</td><td><code>home-server:auth</code></td><td>token, username, offline</td></tr>
+              <tr><td>Zustand settings</td><td><code>home-server:settings</code></td><td>base URL, modalità server, tema, polling</td></tr>
+              <tr><td>Zustand playback</td><td><code>home-server:playback</code></td><td>posizione per download</td></tr>
+              <tr><td>Downloads</td><td><code>home-server:downloads</code></td><td>job, stato, bytes, filePath, playUrl</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Comandi</h3>
+        <pre class="code"><code>cd client
+yarn install
+yarn start          # Metro
+yarn macos          # app macOS (Debug, richiede Metro)
+yarn android        # app Android
+yarn test           # Jest
+npx tsc --noEmit    # typecheck
+npx eslint .        # lint</code></pre>
+
+        <h3>Release macOS</h3>
+        <pre class="code"><code>cd client/macos
+pod install
+xcodebuild -workspace Test.xcworkspace -scheme Test-macOS \
+  -configuration Release -derivedDataPath build build
+
+# copia l'app installabile
+ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"</code></pre>
+        <p class="muted">La Release incorpora <code class="inline">main.jsbundle</code>: non serve Metro.</p>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="server">
+        <h2>Server <a class="anchor" href="#server">#</a></h2>
+        <p>
+          Express + TypeScript con un loader che scopre i servizi in
+          <code class="inline">src/services/executables</code> e registra le rotte
+          tramite il decorator <code class="inline">route()</code>.
+        </p>
+
+        <h3>Pipeline di una richiesta</h3>
+        <pre class="code"><code>Express
+ → security headers (nosniff, no-store)
+ → express.json (16kb)
+ → rate limit su /auth/login e /auth/register
+ → requireAuth (Bearer token, tranne login/register)
+ → loader + registry
+ → handler del servizio
+ → JSON / 204 / errore { error }</code></pre>
+
+        <h3>Servizi</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Servizio</th><th>Responsabilità</th></tr></thead>
+            <tbody>
+              <tr><td>AniList manager</td><td>lista anime, segna visto, rewatch; cache lato server</td></tr>
+              <tr><td>Anime manager</td><td>resolver MP4; download legacy e file firmati</td></tr>
+              <tr><td>Auth manager</td><td>registrazione, login, logout, sessione</td></tr>
+              <tr><td>Computer manager</td><td>CPU, RAM, temperatura, info sistema</td></tr>
+              <tr><td>Foundry manager</td><td>status/start/restart tramite helper sul host</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Risoluzione MP4</h3>
+        <ol>
+          <li><code class="inline">assertEpisodePage</code>: solo URL https di AniSaturn e pagina episodio valida.</li>
+          <li>Fetch della pagina, estrazione dell’embed <code class="inline">play.saturncdn.net</code>.</li>
+          <li>Fetch dell’embed, estrazione dei dati player e decodifica della playlist.</li>
+          <li>Validazione dell’URL MP4 e risposta con gli header (User-Agent, Referer).</li>
+        </ol>
+
+        <h3>Errori</h3>
+        <p>
+          Gli errori “intenzionali” hanno uno <code class="inline">status</code> e un
+          messaggio utente; tutto il resto diventa <code class="inline">500 { error: "Internal error" }</code>
+          senza far trapelare dettagli interni. Ogni errore viene loggato come
+          <code class="inline">[route] METHOD /path failed: ...</code>.
+        </p>
+
+        <h3>Dati</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Dato</th><th>Percorso</th></tr></thead>
+            <tbody>
+              <tr><td>Database SQLite</td><td><code>server/data/home-server.db</code></td></tr>
+              <tr><td>Download legacy</td><td><code>server/data/downloads</code></td></tr>
+              <tr><td>Segreti</td><td><code>server/.env</code> (ignorato da git)</td></tr>
+              <tr><td>Config non segreta</td><td><code>server/configuration.json</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="api">
+        <h2>API <a class="anchor" href="#api">#</a></h2>
+        <p>
+          Base URL: <code class="inline">http://127.0.0.1:5000</code> in locale,
+          <code class="inline">https://raspale.duckdns.org</code> in remoto.
+          Tutte le rotte tranne login/register richiedono
+          <code class="inline">Authorization: Bearer &lt;token&gt;</code>.
+        </p>
+
+        <h3>Autenticazione</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>POST</td><td><code>/auth/login</code></td><td>pubblica; username + password → token</td></tr>
+              <tr><td>POST</td><td><code>/auth/register</code></td><td>pubblica; richiede <code>REGISTRATION_KEY</code></td></tr>
+              <tr><td>POST</td><td><code>/auth/logout</code></td><td>revoca la sessione</td></tr>
+              <tr><td>GET</td><td><code>/auth/me</code></td><td>utente della sessione</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>AniList</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/get_anime</code></td><td>anime in visione/pianificati/rewatch</td></tr>
+              <tr><td>POST</td><td><code>/anime/watched</code></td><td>salva progresso e stato</td></tr>
+              <tr><td>POST</td><td><code>/anime/rewatch</code></td><td>passa a REPEATING da un progresso</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Anime e media</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>POST</td><td><code>/anime/media</code></td><td><strong>nuovo flusso</strong>: risolve l’MP4 firmato</td></tr>
+              <tr><td>POST</td><td><code>/anime/download</code></td><td>download server legacy</td></tr>
+              <tr><td>GET</td><td><code>/anime/downloads</code></td><td>lista download legacy</td></tr>
+              <tr><td>GET</td><td><code>/anime/download/:id</code></td><td>stato di un download legacy</td></tr>
+              <tr><td>DELETE</td><td><code>/anime/download/:id</code></td><td>elimina un download legacy</td></tr>
+              <tr><td>GET/HEAD</td><td><code>/downloads/:file</code></td><td>file legacy con URL firmato (HMAC)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Sistema e Foundry</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/get_computer_info</code></td><td>info macchina</td></tr>
+              <tr><td>GET</td><td><code>/get_cpu_temperature</code></td><td>temperatura CPU</td></tr>
+              <tr><td>GET</td><td><code>/get_memory_usage</code></td><td>uso RAM</td></tr>
+              <tr><td>GET</td><td><code>/get_system_resource_info</code></td><td>risorse di sistema</td></tr>
+              <tr><td>GET</td><td><code>/foundry/status</code></td><td>stato Foundry</td></tr>
+              <tr><td>POST</td><td><code>/foundry/start</code></td><td>avvia Foundry</td></tr>
+              <tr><td>POST</td><td><code>/foundry/restart</code></td><td>riavvia Foundry</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Esempi</h3>
+        <pre class="code"><code># login
+curl -s http://127.0.0.1:5000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ale","password":"..."}'
+
+# risolvi un episodio (nuovo flusso)
+curl -s http://127.0.0.1:5000/anime/media \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://www.animesaturn.net/anime/.../ep-1"}'
+
+# errori
+{ "error": "Missing API key." }        # 401
+{ "error": "Internal error" }          # 500
+</code></pre>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="setup">
+        <h2>Setup locale <a class="anchor" href="#setup">#</a></h2>
+
+        <h3>Prerequisiti</h3>
+        <ul>
+          <li>Node.js ≥ 22 (npm per il server, Yarn per il client)</li>
+          <li>Xcode + CocoaPods per macOS/iOS</li>
+          <li>Android SDK + emulatore o dispositivo</li>
+        </ul>
+
+        <h3>Server</h3>
+        <pre class="code"><code>cd server
+npm install
+cp .env.example .env     # compila i segreti
+npm run build
+npm start                # http://127.0.0.1:5000</code></pre>
+        <p class="muted">Sviluppo con reload: <code class="inline">npm run dev</code>. Test: <code class="inline">npm test</code> e <code class="inline">npm run typecheck</code>.</p>
+
+        <h3>Variabili server</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variabile</th><th>Uso</th></tr></thead>
+            <tbody>
+              <tr><td><code>ANILIST_ACCESS_TOKEN</code></td><td>token OAuth AniList</td></tr>
+              <tr><td><code>ANILIST_CLIENT_SECRET</code></td><td>client secret OAuth</td></tr>
+              <tr><td><code>REGISTRATION_KEY</code></td><td>chiave statica per <code>/auth/register</code>; vuota = registrazione disabilitata</td></tr>
+              <tr><td><code>DATABASE_PATH</code></td><td>percorso SQLite (default <code>data/home-server.db</code>)</td></tr>
+              <tr><td><code>SESSION_TTL_DAYS</code></td><td>durata sessione (default 30)</td></tr>
+              <tr><td><code>FOUNDRY_CONTROL_TOKEN</code></td><td>token condiviso con l’helper Foundry</td></tr>
+              <tr><td><code>FOUNDRY_CONTROL_URL</code></td><td>default <code>http://127.0.0.1:5050</code></td></tr>
+              <tr><td><code>DOWNLOAD_SECRET</code></td><td>HMAC per URL download legacy; vuoto = generato al boot</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Client macOS</h3>
+        <pre class="code"><code>cd client
+yarn install
+yarn start                 # in un terminale
+cd macos && pod install
+cd .. && yarn macos        # Debug con Metro</code></pre>
+
+        <h3>Client Android</h3>
+        <pre class="code"><code>cd client
+yarn android
+# oppure APK:
+cd android && ./gradlew :app:assembleDebug</code></pre>
+        <p class="muted">APK: <code class="inline">android/app/build/outputs/apk/debug/app-debug.apk</code>.</p>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="deploy">
+        <h2>Deploy sul Raspberry <a class="anchor" href="#deploy">#</a></h2>
+        <p>
+          Il server gira in Docker sul Raspberry, in rete host, con SQLite su
+          volume. Caddy e DuckDNS stanno sul host e inoltrano al loopback.
+        </p>
+
+        <pre class="code"><code>ssh alessandro@ale.local
+cd /home/alessandro/Desktop/home-server
+git pull
+
+cd server
+sudo docker compose up -d --build
+sudo docker ps --format '{{.Names}} {{.Status}}'</code></pre>
+
+        <h3>Verifica</h3>
+        <pre class="code"><code># salute del container
+sudo docker inspect --format '{{.State.Health.Status}}' home-server
+
+# la rotta protetta deve rispondere 401, non 404
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -X POST https://raspale.duckdns.org/anime/media \
+  -H 'Content-Type: application/json' -d '{}'</code></pre>
+
+        <h3>Docker Compose</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Voce</th><th>Valore</th></tr></thead>
+            <tbody>
+              <tr><td>Container</td><td><code>home-server</code>, immagine <code>home-server:latest</code></td></tr>
+              <tr><td>Rete</td><td><code>network_mode: host</code>, API su <code>127.0.0.1:5000</code></td></tr>
+              <tr><td>Volume</td><td><code>./data:/app/data</code></td></tr>
+              <tr><td>Hardening</td><td><code>no-new-privileges</code>, <code>cap_drop: ALL</code></td></tr>
+              <tr><td>Healthcheck</td><td><code>GET /info</code> deve rispondere 401</td></tr>
+              <tr><td>Log</td><td>json-file, 10 MB × 3</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout info">
+          <span class="dot"></span>
+          <p>Il backup da salvare è <code class="inline">server/data</code> (SQLite) più <code class="inline">server/.env</code>. I video nuovi non sono sul server: stanno sui dispositivi.</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="sicurezza">
+        <h2>Sicurezza <a class="anchor" href="#sicurezza">#</a></h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Aspetto</th><th>Stato</th></tr></thead>
+            <tbody>
+              <tr><td>Bearer token su tutte le rotte sensibili</td><td>✅</td></tr>
+              <tr><td>Registrazione protetta da chiave statica</td><td>✅</td></tr>
+              <tr><td>Rate limit su login/register</td><td>✅</td></tr>
+              <tr><td>URL firmati HMAC per i file legacy</td><td>✅</td></tr>
+              <tr><td>Segreti fuori dal repository (<code>.env</code>)</td><td>✅</td></tr>
+              <tr><td>Container senza privilegi/capabilities</td><td>✅</td></tr>
+              <tr><td>Token client in Keychain/Keystore</td><td>⚠️ oggi AsyncStorage</td></tr>
+              <tr><td>Certificate pinning</td><td>— non implementato</td></tr>
+              <tr><td>Coda offline con sincronizzazione</td><td>— non implementata</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <span class="dot"></span>
+          <p>La priorità di sicurezza è spostare il token da AsyncStorage a <strong>Keychain (macOS) / Keystore (Android)</strong>. Su un dispositivo condiviso AsyncStorage non è cifrato.</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <section id="troubleshooting">
+        <h2>Troubleshooting <a class="anchor" href="#troubleshooting">#</a></h2>
+
+        <details>
+          <summary>404 quando provo a scaricare</summary>
+          <p>Il server a cui punta l’app non ha <code class="inline">POST /anime/media</code>, oppure stai usando il server remoto vecchio. Controlla i log del server (deve comparire la rotta) e la modalità locale/remota nell’app.</p>
+        </details>
+
+        <details>
+          <summary>“Internal error” premendo Prossimo</summary>
+          <p>Il server non è riuscito a contattare AniList (es. <code class="inline">[route] POST /anime/watched failed: fetch failed</code>). C’è un retry automatico; il client ora apre comunque l’episodio successivo e mostra un avviso.</p>
+        </details>
+
+        <details>
+          <summary>Il video locale non parte (schermo nero)</summary>
+          <p>Verifica che il file esista in <code class="inline">DocumentDir/downloads</code>. Su macOS il WebView deve caricare il file con <code class="inline">file://</code> e read access alla cartella. Se usi una build vecchia, ricompila la Release.</p>
+        </details>
+
+        <details>
+          <summary>In fullscreen il video resta piccolo</summary>
+          <p>WebKit crea un media document con un <code class="inline">&lt;video&gt;</code> di dimensione fissa. Lo script iniettato forza <code class="inline">html/body/video</code> al 100%: verifica che la build contenga il fix.</p>
+        </details>
+
+        <details>
+          <summary>Spazio e frecce non funzionano</summary>
+          <p>Il media document non collega scorciatoie. Lo script iniettato gestisce play/pausa e ±5s; clicca il video una volta per dargli il focus.</p>
+        </details>
+
+        <details>
+          <summary>Warning “sending onAnimatedValueUpdate with no listeners registered”</summary>
+          <p>Animazioni native ancora attive quando l’<code class="inline">Animated.View</code> si stacca. È stato risolto fermando i loop in cleanup di <em>layout effect</em>; non sopprimere con <code class="inline">LogBox.ignoreLogs</code>.</p>
+        </details>
+
+        <details>
+          <summary>pod install fallisce su ZIPFoundation</summary>
+          <p>ZIPFoundation richiede macOS 12 mentre il podspec dichiara 10.11. Il Podfile alza il deployment target dei pod a 12.0. Riesegui <code class="inline">pod install</code>.</p>
+        </details>
+
+        <details>
+          <summary>La build Android non trova MMKV</summary>
+          <p>Il background downloader lo usa come <code class="inline">compileOnly</code>: deve essere fornito dall’app. Tieni <code class="inline">com.tencent:mmkv-shared:1.3.16</code> in <code class="inline">android/app/build.gradle</code>.</p>
+        </details>
+
+        <details>
+          <summary>Vedere quali componenti si aggiornano</summary>
+          <p>Debug via Metro, premi <code class="inline">j</code>, apri React Native DevTools → ingranaggio → “Highlight updates when components render”. Nel Profiler abilita “Record why each component rendered”.</p>
+        </details>
+
+        <details>
+          <summary>In offline non posso scaricare</summary>
+          <p>È voluto: <code class="inline">/anime/media</code> richiede il token. In offline si aprono solo i video già presenti sul dispositivo.</p>
+        </details>
+
+        <details>
+          <summary>Release vs Debug su macOS</summary>
+          <p>La Debug ha bisogno di Metro; la Release incorpora il bundle e parte da sola. L’app installata in <code class="inline">~/Applications/Home Server.app</code> è una Release.</p>
+        </details>
+      </section>
+
+      <footer>
+        <span>Home Server · documentazione generata dal codice del repository</span>
+        <span><a href="architecture.md">Markdown</a> · <a href="architecture.dot">Graphviz</a> · <a href="../README.md">README</a></span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="docs.js"></script>
+</body>
+</html>
