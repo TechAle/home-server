@@ -19,11 +19,12 @@ import {WebView} from 'react-native-webview';
 import {fetchAnimeDownloads} from '../../../api/anilist';
 import {Button} from '../../../components/ui/Button';
 import {Card} from '../../../components/ui/Card';
-import {DOWNLOADS_DIR, useLocalDownloads} from '../../../downloads/localDownloads';
+import {DOWNLOADS_DIR, downloadId, useLocalDownloads} from '../../../downloads/localDownloads';
 import {resolveEpisodeEmbed} from '../../../lib/anisaturn';
 import {errorMessage} from '../../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../../queries/anilist';
 import {useAuthStore} from '../../../store/auth';
+import {usePlaybackStore} from '../../../store/playback';
 import {cursorPointer, useTheme} from '../../../theme';
 import type {AnimeDownload, AnimeListStatus} from '../../../types/api';
 
@@ -172,6 +173,88 @@ const FILL_LOCAL_VIDEO_JS = `
 true;
 `;
 
+/** Resume support: seek to the saved position and report progress to RN. */
+function buildLocalVideoJs(startAt: number): string {
+  const start = Number.isFinite(startAt)
+    ? Math.max(0, Math.floor(startAt))
+    : 0;
+
+  return `
+(function () {
+  var START_AT = ${start};
+  function player() {
+    return document.querySelector('video');
+  }
+  function report(final) {
+    var video = player();
+    if (!video) return;
+    try {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'player-progress',
+          value: video.currentTime,
+          final: !!final
+        }));
+      }
+    } catch (error) {}
+  }
+  function attach(video) {
+    if (!video || video.getAttribute('data-resume-attached') === '1') return;
+    video.setAttribute('data-resume-attached', '1');
+    var last = 0;
+    function send(final) {
+      var now = Date.now();
+      if (final || now - last >= 5000) {
+        last = now;
+        report(!!final);
+      }
+    }
+    video.addEventListener('timeupdate', function () { send(false); });
+    video.addEventListener('pause', function () { send(true); });
+    video.addEventListener('seeked', function () { send(true); });
+    video.addEventListener('ended', function () { send(true); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') send(true);
+    });
+    window.addEventListener('beforeunload', function () { send(true); });
+  }
+  function applyStart() {
+    var video = player();
+    if (!video) return;
+    if (START_AT > 1) {
+      var duration = video.duration;
+      // Ignore a saved position that is basically the end of the video.
+      if (!isFinite(duration) || START_AT < duration - 5) {
+        try { video.currentTime = START_AT; } catch (error) {}
+      }
+    }
+    attach(video);
+  }
+  var video = player();
+  if (video) {
+    if (video.readyState >= 1) {
+      applyStart();
+    } else {
+      video.addEventListener('loadedmetadata', function () { applyStart(); });
+    }
+  } else {
+    document.addEventListener('DOMContentLoaded', applyStart);
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries += 1;
+      if (player()) {
+        clearInterval(timer);
+        applyStart();
+      } else if (tries > 40) {
+        clearInterval(timer);
+      }
+    }, 100);
+  }
+})();
+true;
+`;
+}
+
 /** Only the resolved /embed/ page may be loaded; every other navigation is dropped. */
 function isAllowedEmbedRequest(requestUrl: string, embedUrl: string): boolean {
   if (requestUrl === 'about:blank') {return true;}
@@ -239,6 +322,40 @@ export function EpisodePlayer({
   const markWatched = useMarkWatched();
   const offline = useAuthStore(state => state.offline);
   const localJobs = useLocalDownloads(state => state.jobs);
+  const playbackKey = playUrl ? downloadId(title, episode) : '';
+  // Read once per file load: subscribing would re-render (and reload the
+  // WebView) every time the position is saved.
+  const startAt = useMemo(
+    () =>
+      playUrl && playbackKey
+        ? usePlaybackStore.getState().positions[playbackKey] ?? 0
+        : 0,
+    [playUrl, playbackKey],
+  );
+  const injectedScript = useMemo(
+    () =>
+      playUrl
+        ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${buildLocalVideoJs(startAt)}`
+        : NO_POPUPS_JS,
+    [playUrl, startAt],
+  );
+  const lastPositionRef = useRef(0);
+  const lastSavedAtRef = useRef(0);
+  const savePlayback = useCallback(
+    (seconds: number, force = false) => {
+      if (!playUrl || !playbackKey || !Number.isFinite(seconds)) {
+        return;
+      }
+      lastPositionRef.current = Math.max(0, Math.floor(seconds));
+      const now = Date.now();
+      if (!force && now - lastSavedAtRef.current < 30_000) {
+        return;
+      }
+      lastSavedAtRef.current = now;
+      usePlaybackStore.getState().save(playbackKey, lastPositionRef.current);
+    },
+    [playUrl, playbackKey],
+  );
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [resolving, setResolving] = useState(true);
   const [webviewLoading, setWebviewLoading] = useState(false);
@@ -382,6 +499,26 @@ export function EpisodePlayer({
       cancelled = true;
     };
   }, [url, playUrl, attempt]);
+
+  // A new file starts a new session; the old one was flushed by the cleanup.
+  useEffect(() => {
+    lastPositionRef.current = 0;
+    lastSavedAtRef.current = 0;
+  }, [playUrl]);
+
+  // Flush the position when the player closes or switches episode.
+  useEffect(
+    () => () => {
+      if (!playUrl || !playbackKey) {
+        return;
+      }
+      const position = lastPositionRef.current;
+      if (position > 0) {
+        usePlaybackStore.getState().save(playbackKey, position);
+      }
+    },
+    [playUrl, playbackKey],
+  );
 
   const openInBrowser = () => {
     Linking.openURL(playUrl ?? url).catch(() => {});
@@ -637,7 +774,7 @@ export function EpisodePlayer({
             {nextLoading ? '…' : 'Pross. ›'}
           </Text>
         </Pressable>
-        {playUrl ? <Text style={styles.keyHint}>←/→ 5s</Text> : null}
+        {playUrl ? <Text style={styles.keyHint}>Spazio · ←/→ 5s</Text> : null}
       </View>
         </>
       ) : null}
@@ -673,9 +810,7 @@ export function EpisodePlayer({
               playUrl ? true : isAllowedEmbedRequest(request.url, embedUrl ?? '')
             }
             injectedJavaScriptBeforeContentLoaded={NO_POPUPS_JS}
-            injectedJavaScript={
-              playUrl ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}` : NO_POPUPS_JS
-            }
+            injectedJavaScript={injectedScript}
             injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
             injectedJavaScriptForMainFrameOnly={false}
             sharedCookiesEnabled
@@ -697,10 +832,16 @@ export function EpisodePlayer({
               try {
                 const payload = JSON.parse(event.nativeEvent.data) as {
                   type?: string;
-                  value?: boolean;
+                  value?: boolean | number;
+                  final?: boolean;
                 };
                 if (payload.type === 'player-fullscreen') {
                   setFullscreen(Boolean(payload.value));
+                } else if (
+                  payload.type === 'player-progress' &&
+                  typeof payload.value === 'number'
+                ) {
+                  savePlayback(payload.value, Boolean(payload.final));
                 }
               } catch {
                 // Other injected scripts may post non-JSON messages.

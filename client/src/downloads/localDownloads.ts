@@ -5,6 +5,7 @@ import {create} from 'zustand';
 import {createJSONStorage, persist} from 'zustand/middleware';
 import {resolveAnimeMedia} from '../api/anilist';
 import {errorMessage} from '../lib/errors';
+import {usePlaybackStore} from '../store/playback';
 import type {AnimeDownloadRequest} from '../types/api';
 
 export type LocalDownloadStatus = 'queued' | 'downloading' | 'done' | 'error';
@@ -469,6 +470,7 @@ export async function cancelLocalDownload(id: string): Promise<void> {
   }
   await removeFile(job.filePath);
   useLocalDownloads.getState().removeJob(id);
+  usePlaybackStore.getState().clear(job.id);
   void pump();
 }
 
