@@ -1,6 +1,7 @@
 import {cleanupPlayerPages, ensureDownloadsDir} from './paths';
 import {downloadQueue} from './queue';
 import {useLocalDownloads} from '../store/downloads';
+import {whenHydrated} from '../store/hydrate';
 
 let initPromise: Promise<void> | null = null;
 
@@ -11,14 +12,7 @@ export function initLocalDownloads(): Promise<void> {
   }
 
   initPromise = (async () => {
-    if (!useLocalDownloads.persist.hasHydrated()) {
-      await new Promise<void>(resolve => {
-        const unsubscribe = useLocalDownloads.persist.onFinishHydration(() => {
-          unsubscribe();
-          resolve();
-        });
-      });
-    }
+    await whenHydrated(useLocalDownloads);
 
     await ensureDownloadsDir();
     void cleanupPlayerPages();

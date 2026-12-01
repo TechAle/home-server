@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
-import {createJSONStorage, persist} from 'zustand/middleware';
+import {persist} from 'zustand/middleware';
+import {asyncJsonStorage} from './storage';
 import type {LocalDownloadsState} from '../types/downloads';
 
 export const useLocalDownloads = create<LocalDownloadsState>()(
@@ -29,7 +29,7 @@ export const useLocalDownloads = create<LocalDownloadsState>()(
     {
       name: 'home-server:downloads',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: asyncJsonStorage(),
       partialize: state => ({jobs: state.jobs}),
     },
   ),

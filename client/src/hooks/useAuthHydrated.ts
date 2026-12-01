@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {useAuthStore} from '../store/auth';
+import {whenHydrated} from '../store/hydrate';
 
 /**
  * The persisted key is read from AsyncStorage asynchronously. Waiting for the
@@ -22,24 +23,18 @@ export function useAuthHydrated(): boolean {
       return;
     }
 
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-    const finish = () => {
-      if (timeoutId) {clearTimeout(timeoutId);}
-      setHydrated(true);
-    };
-
-    const unsubscribe = useAuthStore.persist.onFinishHydration(finish);
-    timeoutId = setTimeout(() => {
-      console.warn(
-        '[auth] session storage did not hydrate in time; continuing without it',
-      );
-      finish();
-    }, HYDRATION_TIMEOUT_MS);
+    let active = true;
+    void whenHydrated(useAuthStore, {
+      timeoutMs: HYDRATION_TIMEOUT_MS,
+      label: 'auth',
+    }).then(() => {
+      if (active) {
+        setHydrated(true);
+      }
+    });
 
     return () => {
-      if (timeoutId) {clearTimeout(timeoutId);}
-      unsubscribe();
+      active = false;
     };
   }, []);
 

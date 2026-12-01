@@ -1,14 +1,8 @@
+import {whenHydrated} from '@/store/hydrate';
 import {usePlaybackStore} from '@/store/playback';
 
 beforeAll(async () => {
-  if (!usePlaybackStore.persist.hasHydrated()) {
-    await new Promise<void>(resolve => {
-      const unsubscribe = usePlaybackStore.persist.onFinishHydration(() => {
-        unsubscribe();
-        resolve();
-      });
-    });
-  }
+  await whenHydrated(usePlaybackStore);
 });
 
 afterEach(() => {

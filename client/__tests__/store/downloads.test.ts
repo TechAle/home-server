@@ -1,4 +1,5 @@
 import {downloadId, useLocalDownloads} from '@/downloads';
+import {whenHydrated} from '@/store/hydrate';
 import type {LocalDownload} from '@/types/downloads';
 
 function makeJob(overrides: Partial<LocalDownload> = {}): LocalDownload {
@@ -20,14 +21,7 @@ function makeJob(overrides: Partial<LocalDownload> = {}): LocalDownload {
 }
 
 beforeAll(async () => {
-  if (!useLocalDownloads.persist.hasHydrated()) {
-    await new Promise<void>(resolve => {
-      const unsubscribe = useLocalDownloads.persist.onFinishHydration(() => {
-        unsubscribe();
-        resolve();
-      });
-    });
-  }
+  await whenHydrated(useLocalDownloads);
 });
 
 afterEach(() => {

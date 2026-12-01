@@ -5,6 +5,7 @@ import {
   removeWatchedDownloads,
   useLocalDownloads,
 } from '@/downloads';
+import {whenHydrated} from '@/store/hydrate';
 import type {AnimeDownloadRequest} from '@/types/api';
 import type {LocalDownload} from '@/types/downloads';
 
@@ -37,14 +38,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000) {
 }
 
 beforeAll(async () => {
-  if (!useLocalDownloads.persist.hasHydrated()) {
-    await new Promise<void>(resolve => {
-      const unsubscribe = useLocalDownloads.persist.onFinishHydration(() => {
-        unsubscribe();
-        resolve();
-      });
-    });
-  }
+  await whenHydrated(useLocalDownloads);
 });
 
 beforeEach(() => {

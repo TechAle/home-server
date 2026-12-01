@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
-import {createJSONStorage, persist} from 'zustand/middleware';
+import {persist} from 'zustand/middleware';
+import {asyncJsonStorage} from './storage';
 
 interface PlaybackState {
   /** Playback position in seconds, keyed by local download id. */
@@ -30,7 +30,7 @@ export const usePlaybackStore = create<PlaybackState>()(
     {
       name: 'home-server:playback',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: asyncJsonStorage(),
       partialize: state => ({positions: state.positions}),
     },
   ),

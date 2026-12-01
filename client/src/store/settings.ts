@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
-import {createJSONStorage, persist} from 'zustand/middleware';
+import {persist} from 'zustand/middleware';
+import {asyncJsonStorage} from './storage';
 import {defaultBaseUrl, REMOTE_BASE_URL} from '../lib/platform';
 import type {ServerMode, ThemeMode} from '../types/settings';
 
@@ -44,7 +44,7 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'home-server:settings',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: asyncJsonStorage(),
       // Settings saved before serverMode existed: infer it from the URL.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SettingsState>;

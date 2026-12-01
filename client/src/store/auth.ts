@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
-import {createJSONStorage, persist} from 'zustand/middleware';
+import {persist} from 'zustand/middleware';
+import {asyncJsonStorage} from './storage';
 
 interface AuthState {
   /** The API key returned by the server after login. */
@@ -27,7 +27,7 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'home-server:auth',
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: asyncJsonStorage(),
       onRehydrateStorage: () => (_state, error) => {
         if (error) {
           console.warn(
