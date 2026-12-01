@@ -7,6 +7,8 @@ import {
   View,
 } from 'react-native';
 import {Background} from '../../components/ui/Background';
+import {DebugPanel} from '../../components/ui/DebugPanel';
+import {NotificationToast} from '../../components/ui/NotificationToast';
 import {useLogout} from '../../queries/auth';
 import {AniListScreen} from '../../screens/anilist/AniListScreen';
 import {BackupScreen} from '../../screens/backup/BackupScreen';
@@ -86,7 +88,10 @@ export function MainNavigator() {
           loggingOut={logout.isPending}
           offline={offline}
         />
-        <View style={styles.content}>{screen}</View>
+        <View style={styles.body}>
+          <View style={styles.content}>{screen}</View>
+          <DebugPanel />
+        </View>
         <Drawer
           open={drawerOpen}
           active={route}
@@ -96,6 +101,8 @@ export function MainNavigator() {
           offline={offline}
         />
       </SafeAreaView>
+
+      <NotificationToast />
 
       {stream ? (
         <EpisodePlayer
@@ -119,5 +126,6 @@ export function MainNavigator() {
 const styles = StyleSheet.create({
   root: {flex: 1},
   safe: {flex: 1},
+  body: {flex: 1, flexDirection: 'row'},
   content: {flex: 1},
 });

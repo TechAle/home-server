@@ -6,10 +6,13 @@
  * Output shape:
  *   { [animeTitle]: { mediaId, status, progress, episodes, episodeBase, link, nextEpisode } }
  */
-import { route } from "../../rules.js";
+import { route, scheduledTask } from "../../rules.js";
 import { createAniListClient, type AniListClient, type AniListEntry } from "../anilist/client.js";
 import { nextEpisodeLink } from "../anilist/links.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
+import { broadcast } from "../notifications/hub.js";
+import { computeAiredEpisode } from "../notifications/airing.js";
+import { loadNotifiedState, saveNotifiedState } from "../notifications/state.js";
 import type { AniListConfig } from "../../config.js";
 import type { Logger } from "../../registry.js";
 
@@ -159,4 +162,65 @@ export default class AnilistManager {
     await this.client.saveProgress(mediaId, progress, "REPEATING");
     return { mediaId, progress, status: "REPEATING" };
   });
+
+  /**
+   * Hourly check: when AniList moves past an episode, broadcast it to every
+   * subscribed client. The first sighting of a media is recorded silently so a
+   * fresh install does not replay the whole backlog.
+   */
+  checkAiring = scheduledTask(60 * 60 * 1000)(async () => this.runAiringCheck());
+
+  /** Debug panel button: run the same check immediately. */
+  checkNow = route("/notifications/check", ["POST"])(async () => this.runAiringCheck());
+
+  async runAiringCheck(): Promise<{ notified: number }> {
+    const tracked = await this.client.trackedAnime();
+    const state = await loadNotifiedState();
+    const now = Date.now();
+    let changed = false;
+    let notified = 0;
+
+    for (const entry of tracked) {
+      const next = entry.media.nextAiringEpisode;
+      const nextEpisode = Number(next?.episode);
+      if (!next || !Number.isFinite(nextEpisode) || nextEpisode <= 0) continue;
+
+      const mediaId = entry.media.id;
+      const known = Object.prototype.hasOwnProperty.call(state, mediaId);
+      const last = state[mediaId] ?? 0;
+      const aired = computeAiredEpisode(last, nextEpisode, next.airingAt, now);
+      if (aired <= last) continue;
+
+      if (!known) {
+        state[mediaId] = aired;
+        changed = true;
+        continue;
+      }
+
+      const title =
+        entry.media.title.english ||
+        entry.media.title.romaji ||
+        `Anime ${mediaId}`;
+
+      for (let episode = last + 1; episode <= aired; episode += 1) {
+        broadcast({
+          type: "episode-aired",
+          title,
+          body: `Episodio ${episode} disponibile`,
+          mediaId,
+          episode,
+        });
+        notified += 1;
+      }
+
+      state[mediaId] = aired;
+      changed = true;
+    }
+
+    if (changed) await saveNotifiedState(state);
+    if (notified > 0) {
+      this.#log.info?.(`[notifications] ${notified} new episode(s) broadcast`);
+    }
+    return { notified };
+  }
 }
