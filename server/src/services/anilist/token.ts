@@ -10,6 +10,7 @@ import { serverRoot } from "../../config.js";
 
 interface SavedAniListConfig {
   accessToken?: string;
+  updatedAt?: string;
 }
 
 const configPath = join(serverRoot, "data", "anilist-config.json");
@@ -34,6 +35,12 @@ export function runtimeAniListToken(): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** When the runtime token was last written (ISO), for the Debug polling. */
+export function runtimeAniListTokenUpdatedAt(): string | null {
+  const value = loadSaved()?.updatedAt;
+  return typeof value === "string" ? value : null;
+}
+
 /** AniList access tokens are JWTs: header.payload.signature. */
 export function isValidAniListToken(value: string): boolean {
   return /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
@@ -45,7 +52,7 @@ export function saveAniListToken(token: string): string {
     throw Object.assign(new Error("Invalid AniList token."), { status: 400 });
   }
 
-  saved = { accessToken: value };
+  saved = { accessToken: value, updatedAt: new Date().toISOString() };
   loaded = true;
   mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 });
   const temporary = `${configPath}.tmp`;

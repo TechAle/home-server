@@ -11,7 +11,10 @@ import { createAniListClient, type AniListClient, type AniListEntry } from "../a
 import { nextEpisodeLink } from "../anilist/links.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
 import {
+  anilistAuthorizeUrl,
   anilistTokenAuthorizeUrl,
+  consumeOAuthState,
+  createOAuthState,
   exchangeAniListCode,
   parseAniListCredential,
 } from "../anilist/oauth.js";
@@ -19,6 +22,7 @@ import {
   clearAniListToken,
   previewAniListToken,
   runtimeAniListToken,
+  runtimeAniListTokenUpdatedAt,
   saveAniListToken,
 } from "../anilist/token.js";
 import { broadcast } from "../notifications/hub.js";
@@ -49,6 +53,7 @@ export interface AniListAuthStatus {
   clientSecretConfigured: boolean;
   redirectUri: string;
   authorizeUrl: string;
+  tokenUpdatedAt: string | null;
 }
 
 interface Candidate {
@@ -56,6 +61,47 @@ interface Candidate {
   title: string;
   waiting: boolean;
   nextEpisode: NextEpisode | null;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    character =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character] ?? character,
+  );
+}
+
+/** Minimal page shown in the browser after AniList redirects back. */
+function oauthPage(title: string, message: string, ok: boolean): string {
+  const accent = ok ? "#18a058" : "#e5484d";
+  return `<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f8fd; color: #0d1b2a; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 520px; margin: 24px; padding: 28px; background: #fff; border: 1px solid #e3eaf2; border-radius: 16px; box-shadow: 0 8px 24px rgba(13,27,42,.08); }
+    h1 { margin: 0 0 10px; font-size: 22px; color: ${accent}; }
+    p { margin: 0; color: #3d4f63; }
+    .hint { margin-top: 16px; font-size: 13px; color: #6b7c90; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(message)}</p>
+    <p class="hint">Puoi chiudere questa scheda e tornare all’app Home Server.</p>
+  </main>
+</body>
+</html>`;
 }
 
 export default class AnilistManager {
@@ -99,11 +145,112 @@ export default class AnilistManager {
       clientId: this.clientId,
       clientSecretConfigured: Boolean(this.clientSecret),
       redirectUri: this.redirectUri,
-      authorizeUrl: anilistTokenAuthorizeUrl(this.clientId, this.redirectUri),
+      authorizeUrl: anilistTokenAuthorizeUrl(this.clientId),
+      tokenUpdatedAt: runtimeAniListTokenUpdatedAt(),
     };
   }
 
   status = route("/anilist/status", ["GET"])(async () => this.authStatus());
+
+  /** Starts the browser flow; the callback below saves the token automatically. */
+  startOAuth = route("/anilist/oauth/start", ["POST"])(async () => {
+    if (!this.clientId.trim() || !this.redirectUri.trim()) {
+      throw Object.assign(
+        new Error("AniList OAuth non configurato: servono clientId e redirectUri."),
+        { status: 400 },
+      );
+    }
+    if (!this.clientSecret.trim()) {
+      throw Object.assign(
+        new Error("ANILIST_CLIENT_SECRET mancante: impossibile completare l’OAuth."),
+        { status: 400 },
+      );
+    }
+    const state = createOAuthState();
+    return {
+      authorizeUrl: anilistAuthorizeUrl(this.clientId, this.redirectUri, state),
+      redirectUri: this.redirectUri,
+    };
+  });
+
+  /**
+   * Public callback: AniList redirects here with `?code=…`. The state is
+   * one-time and the code is exchanged immediately, so it cannot expire.
+   */
+  oauthCallback = route("/anilist/oauth/callback", ["GET"])(async (req, res) => {
+    const query = req.query;
+    const code = typeof query.code === "string" ? query.code : "";
+    const state = typeof query.state === "string" ? query.state : "";
+    const oauthError = typeof query.error === "string" ? query.error : "";
+    const description =
+      typeof query.error_description === "string" ? query.error_description : "";
+
+    if (oauthError) {
+      res
+        .status(400)
+        .type("html")
+        .send(
+          oauthPage(
+            "Autorizzazione negata",
+            description || oauthError,
+            false,
+          ),
+        );
+      return;
+    }
+
+    if (!code || !consumeOAuthState(state)) {
+      res
+        .status(400)
+        .type("html")
+        .send(
+          oauthPage(
+            "Richiesta non valida",
+            "Il link di autorizzazione è scaduto o è già stato usato. Riprova da Debug.",
+            false,
+          ),
+        );
+      return;
+    }
+
+    try {
+      const token = await exchangeAniListCode(code, {
+        clientId: this.clientId,
+        clientSecret: this.clientSecret,
+        redirectUri: this.redirectUri,
+      });
+      saveAniListToken(token);
+      this.#client = null;
+      this.#clientToken = "";
+
+      let verified = true;
+      let verifyError = "";
+      try {
+        await createAniListClient({ api: this.api, accessToken: token }).validate();
+      } catch (error) {
+        verified = false;
+        verifyError = error instanceof Error ? error.message : String(error);
+      }
+
+      res
+        .type("html")
+        .send(
+          oauthPage(
+            verified ? "AniList collegato" : "Token AniList salvato",
+            verified
+              ? "Autorizzazione completata. Il token è già attivo."
+              : `Token salvato ma non verificato: ${verifyError}`,
+            verified,
+          ),
+        );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      res
+        .status(400)
+        .type("html")
+        .send(oauthPage("Autorizzazione non riuscita", message, false));
+    }
+  });
 
   /** Save a pasted token, or exchange an OAuth code / redirect URL. */
   updateConfig = route("/anilist/config", ["PUT"])(async req => {

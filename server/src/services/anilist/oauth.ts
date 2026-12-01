@@ -6,8 +6,36 @@
  * client secret, so the secret never reaches the client app.
  */
 
+import { randomBytes } from "node:crypto";
+
 const AUTHORIZE_URL = "https://anilist.co/api/v2/oauth/authorize";
 const TOKEN_URL = "https://anilist.co/api/v2/oauth/token";
+const STATE_TTL_MS = 10 * 60 * 1000;
+
+/** One-time OAuth states created by the authenticated Debug start route. */
+const pendingStates = new Map<string, number>();
+
+export function createOAuthState(now = Date.now()): string {
+  for (const [state, expires] of pendingStates) {
+    if (expires <= now) pendingStates.delete(state);
+  }
+  const state = randomBytes(24).toString("base64url");
+  pendingStates.set(state, now + STATE_TTL_MS);
+  return state;
+}
+
+/** Consume a state: it must exist, not be expired, and can be used only once. */
+export function consumeOAuthState(state: string, now = Date.now()): boolean {
+  const expires = pendingStates.get(state);
+  if (!expires) return false;
+  pendingStates.delete(state);
+  return expires > now;
+}
+
+/** Test helper. */
+export function resetOAuthStateForTests(): void {
+  pendingStates.clear();
+}
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
@@ -27,22 +55,34 @@ function httpError(message: string, status: number): Error & { status: number } 
 }
 
 /** Authorization-code URL; empty when the client id is missing. */
-export function anilistAuthorizeUrl(clientId: string, redirectUri: string): string {
-  return authorizeUrl(clientId, redirectUri, "code");
+export function anilistAuthorizeUrl(
+  clientId: string,
+  redirectUri: string,
+  state = "",
+): string {
+  return authorizeUrl(clientId, redirectUri, "code", state);
 }
 
 /**
  * Implicit-grant URL: AniList redirects with `#access_token=…`, which is much
  * friendlier when the user has to copy the URL by hand (codes expire quickly).
+ * No `redirect_uri` here: AniList uses the one registered on the app and the
+ * extra parameter makes it reject the implicit grant.
  */
-export function anilistTokenAuthorizeUrl(clientId: string, redirectUri: string): string {
-  return authorizeUrl(clientId, redirectUri, "token");
+export function anilistTokenAuthorizeUrl(clientId: string): string {
+  if (!clientId.trim()) return "";
+  const params = new URLSearchParams({
+    client_id: clientId.trim(),
+    response_type: "token",
+  });
+  return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
 function authorizeUrl(
   clientId: string,
   redirectUri: string,
   responseType: "code" | "token",
+  state = "",
 ): string {
   if (!clientId.trim()) return "";
   const params = new URLSearchParams({
@@ -50,6 +90,7 @@ function authorizeUrl(
     response_type: responseType,
   });
   if (redirectUri.trim()) params.set("redirect_uri", redirectUri.trim());
+  if (state) params.set("state", state);
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 

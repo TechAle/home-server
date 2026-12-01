@@ -10,6 +10,7 @@ import {
   fetchAnimeLinks,
   markAnimeRewatch,
   markAnimeWatched,
+  startAniListOAuth,
   startAnimeDownload,
   updateAniListToken,
 } from '../api/anilist';
@@ -25,6 +26,10 @@ export function useAniListStatus() {
     staleTime: 30_000,
     retry: false,
   });
+}
+
+export function useStartAniListOAuth() {
+  return useMutation({mutationFn: startAniListOAuth});
 }
 
 export function useUpdateAniListToken() {

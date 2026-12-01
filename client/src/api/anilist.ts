@@ -1,6 +1,7 @@
 import type {
   AniListAuthStatus,
   AniListCredentialInput,
+  AniListOAuthStart,
   AniListTokenResult,
   AnimeDownload,
   AnimeDownloadStart,
@@ -25,6 +26,11 @@ export function fetchAnimeLinks(): Promise<ToWatch> {
 
 export function fetchAniListStatus(): Promise<AniListAuthStatus> {
   return request<AniListAuthStatus>('/anilist/status');
+}
+
+/** Start the browser flow; the server callback saves the token automatically. */
+export function startAniListOAuth(): Promise<AniListOAuthStart> {
+  return request<AniListOAuthStart>('/anilist/oauth/start', {method: 'POST'});
 }
 
 /** Save a token or exchange an OAuth code/redirect URL. */

@@ -1,4 +1,5 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {useQueryClient} from '@tanstack/react-query';
 import {
   Linking,
   Pressable,
@@ -13,8 +14,10 @@ import {PageHead} from '../../components/ui/PageHead';
 import {
   useAniListStatus,
   useClearAniListToken,
+  useStartAniListOAuth,
   useUpdateAniListToken,
 } from '../../queries/anilist';
+import {queryKeys} from '../../queries/keys';
 import {useLocalDownloads} from '../../store/downloads';
 import {errorMessage} from '../../lib/errors';
 import {
@@ -79,17 +82,22 @@ function Action({
 
 export function DebugScreen() {
   const theme = useTheme();
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [topicDraft, setTopicDraft] = useState('');
   const [topicDirty, setTopicDirty] = useState(false);
   const [aniListDraft, setAniListDraft] = useState('');
+  const [aniListFeedback, setAniListFeedback] = useState('');
+  const [oauthPending, setOauthPending] = useState(false);
+  const oauthBaseline = useRef<string | null>(null);
 
   const statusQuery = useNotificationStatus();
   const aniListStatus = useAniListStatus();
   const aniList = aniListStatus.data;
   const updateAniList = useUpdateAniListToken();
   const removeAniListToken = useClearAniListToken();
+  const startOAuth = useStartAniListOAuth();
   const testNotification = useSendTestNotification();
   const airingCheck = useRunAiringCheck();
   const updateConfig = useUpdateNotificationConfig();
@@ -126,6 +134,18 @@ export function DebugScreen() {
     }
   };
 
+  const runAniList = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setAniListFeedback('');
+    try {
+      await task();
+    } catch (error) {
+      setAniListFeedback(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const test = () =>
     run(async () => {
       await testNotification.mutateAsync();
@@ -150,12 +170,12 @@ export function DebugScreen() {
     });
 
   const saveAniList = () =>
-    run(async () => {
+    runAniList(async () => {
       const result = await updateAniList.mutateAsync({
         token: aniListDraft.trim(),
       });
       setAniListDraft('');
-      setFeedback(
+      setAniListFeedback(
         result.verified
           ? 'Token AniList salvato e verificato.'
           : `Token AniList salvato, ma non verificato: ${
@@ -165,22 +185,48 @@ export function DebugScreen() {
     });
 
   const removeAniList = () =>
-    run(async () => {
+    runAniList(async () => {
       await removeAniListToken.mutateAsync();
       setAniListDraft('');
-      setFeedback('Token AniList rimosso: uso quello del file .env.');
+      setAniListFeedback('Token AniList rimosso: uso quello del file .env.');
     });
 
-  const generateAniListCode = () => {
-    const url = aniList?.authorizeUrl;
-    if (!url) {
-      setFeedback('Client ID AniList non configurato sul server.');
+  const startAniList = () =>
+    runAniList(async () => {
+      const result = await startOAuth.mutateAsync();
+      oauthBaseline.current = aniListStatus.data?.tokenUpdatedAt ?? null;
+      setOauthPending(true);
+      setAniListFeedback(
+        'Autorizza AniList nel browser: il token verrà salvato automaticamente.',
+      );
+      await Linking.openURL(result.authorizeUrl);
+    });
+
+  const refetchAniListRef = useRef(aniListStatus.refetch);
+  refetchAniListRef.current = aniListStatus.refetch;
+
+  useEffect(() => {
+    if (!oauthPending) {
       return;
     }
-    Linking.openURL(url).catch(error => {
-      setFeedback(errorMessage(error));
-    });
-  };
+    const started = Date.now();
+    const id = setInterval(() => {
+      void refetchAniListRef.current().then(result => {
+        const updatedAt = result.data?.tokenUpdatedAt ?? null;
+        if (updatedAt && updatedAt !== oauthBaseline.current) {
+          setOauthPending(false);
+          setAniListFeedback('Token AniList salvato e verificato.');
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.anilist.toWatch,
+          });
+        } else if (Date.now() - started > 180_000) {
+          setOauthPending(false);
+          setAniListFeedback('Autorizzazione non completata: riprova da Debug.');
+        }
+      });
+    }, 2000);
+    return () => clearInterval(id);
+  }, [oauthPending, queryClient]);
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
@@ -274,8 +320,15 @@ export function DebugScreen() {
               />
               <Action
                 label="Genera token"
-                onPress={generateAniListCode}
-                disabled={busy || offline || !aniList?.authorizeUrl}
+                onPress={startAniList}
+                disabled={
+                  busy ||
+                  offline ||
+                  oauthPending ||
+                  !aniList?.clientId ||
+                  !aniList?.clientSecretConfigured ||
+                  !aniList?.redirectUri
+                }
               />
               <Action
                 label="Rimuovi"
@@ -289,9 +342,14 @@ export function DebugScreen() {
               </Text>
             ) : null}
             <Text style={[styles.hint, {color: theme.colors.muted}]}>
-              “Genera token” apre AniList. Dopo l’autorizzazione copia l’URL di
-              localhost:8000 (contiene #access_token=…) e incollalo qui.
+              “Genera token” apre AniList. Dopo l’autorizzazione AniList torna
+              sul server, che salva il token da solo: non devi copiare nulla.
             </Text>
+            {aniListFeedback ? (
+              <Text style={[styles.feedback, {color: theme.colors.muted}]}>
+                {aniListFeedback}
+              </Text>
+            ) : null}
           </Card>
 
           <Card style={styles.card}>

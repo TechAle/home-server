@@ -69,6 +69,8 @@ flowchart LR
     RW["POST /anime/rewatch"]
     AST["GET /anilist/status"]
     ASC["PUT/DELETE /anilist/config"]
+    ASO["POST /anilist/oauth/start"]
+    ASB["GET /anilist/oauth/callback"]
   end
   subgraph Anime["Anime"]
     MED["POST /anime/media\nresolver MP4"]

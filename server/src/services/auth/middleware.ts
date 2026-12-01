@@ -8,7 +8,11 @@ import type { NextFunction, Request, Response } from "express";
 import { verifyDownload } from "../anime/download-token.js";
 import { authenticate } from "./index.js";
 
-const PUBLIC_PATHS = new Set(["/auth/login", "/auth/register"]);
+const PUBLIC_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/anilist/oauth/callback",
+]);
 
 /** Express routes ignore case and a trailing slash; the guard must too. */
 function publicPath(path: string): string {

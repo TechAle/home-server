@@ -376,7 +376,7 @@
         </p>
         <ul>
           <li>incollare un token esistente, un codice OAuth o l’intero URL di redirect;</li>
-          <li>aprire AniList con <strong>Genera token</strong> e incollare l’URL con <code class="inline">#access_token=…</code>;</li>
+          <li>aprire AniList con <strong>Genera token</strong>: dopo l’autorizzazione AniList torna su <code class="inline">/anilist/oauth/callback</code> e il server salva il token da solo;</li>
           <li>rimuovere il token runtime e tornare a <code class="inline">ANILIST_ACCESS_TOKEN</code>.</li>
         </ul>
         <p>
@@ -385,6 +385,12 @@
           e ha priorità sul valore del <code class="inline">.env</code>. Il
           client secret resta solo sul server; serve solo se incolli un codice
           OAuth, perché in quel caso il server deve scambiarlo.
+        </p>
+        <p>
+          Per il flusso automatico il <strong>Redirect URL</strong> dell’app
+          AniList deve essere
+          <code class="inline">https://raspale.duckdns.org/anilist/oauth/callback</code>,
+          lo stesso valore di <code class="inline">configuration.json</code>.
         </p>
 
         <h3>Comandi</h3>
@@ -509,6 +515,8 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>GET</td><td><code>/anilist/status</code></td><td>stato del token AniList (token mai esposto)</td></tr>
               <tr><td>PUT</td><td><code>/anilist/config</code></td><td>salva un token o scambia un codice OAuth</td></tr>
               <tr><td>DELETE</td><td><code>/anilist/config</code></td><td>rimuove il token runtime, torna al <code>.env</code></td></tr>
+              <tr><td>POST</td><td><code>/anilist/oauth/start</code></td><td>avvia il flusso OAuth e restituisce l’URL AniList</td></tr>
+              <tr><td>GET</td><td><code>/anilist/oauth/callback</code></td><td>pubblica; scambia il codice e salva il token</td></tr>
             </tbody>
           </table>
         </div>

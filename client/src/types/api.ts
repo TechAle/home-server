@@ -175,6 +175,12 @@ export interface AniListAuthStatus {
   clientSecretConfigured: boolean;
   redirectUri: string;
   authorizeUrl: string;
+  tokenUpdatedAt: string | null;
+}
+
+export interface AniListOAuthStart {
+  authorizeUrl: string;
+  redirectUri: string;
 }
 
 export interface AniListCredentialInput {

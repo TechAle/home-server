@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   anilistAuthorizeUrl,
   anilistTokenAuthorizeUrl,
+  consumeOAuthState,
+  createOAuthState,
   exchangeAniListCode,
   parseAniListCredential,
+  resetOAuthStateForTests,
 } from "../src/services/anilist/oauth.js";
 
 test("parseAniListCredential accepts a JWT token, a Bearer header and redirect URLs", () => {
@@ -37,10 +40,26 @@ test("anilistAuthorizeUrl includes client id and redirect URI", () => {
   assert.equal(anilistAuthorizeUrl("", "http://localhost:8000"), "");
 });
 
-test("anilistTokenAuthorizeUrl uses the implicit grant", () => {
-  const url = new URL(anilistTokenAuthorizeUrl("57427", "http://localhost:8000"));
+test("OAuth states are one-time and expire", () => {
+  resetOAuthStateForTests();
+  const state = createOAuthState(1_000);
+  assert.equal(consumeOAuthState(state, 2_000), true);
+  assert.equal(consumeOAuthState(state, 2_000), false, "already used");
+  const expired = createOAuthState(1_000);
+  assert.equal(consumeOAuthState(expired, 1_000 + 11 * 60 * 1000), false);
+});
+
+test("anilistAuthorizeUrl includes the state", () => {
+  const url = new URL(anilistAuthorizeUrl("57427", "https://example.com/cb", "state-1"));
+  assert.equal(url.searchParams.get("response_type"), "code");
+  assert.equal(url.searchParams.get("state"), "state-1");
+});
+
+test("anilistTokenAuthorizeUrl uses the implicit grant without redirect_uri", () => {
+  const url = new URL(anilistTokenAuthorizeUrl("57427"));
   assert.equal(url.searchParams.get("response_type"), "token");
   assert.equal(url.searchParams.get("client_id"), "57427");
+  assert.equal(url.searchParams.get("redirect_uri"), null);
 });
 
 test("exchangeAniListCode posts the code and returns the token", async () => {
