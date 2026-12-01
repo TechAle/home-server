@@ -204,15 +204,15 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
       key="debug"
       icon="D"
       title="Debug"
-      subtitle="ntfy · notifiche · diagnostica"
+      subtitle="diagnostica"
       status={
         notifications.isError
-          ? {tone: 'danger', label: 'errore'}
+          ? {tone: 'danger', label: 'debug'}
           : notifications.isPending
-            ? {tone: 'muted', label: 'carico'}
+            ? {tone: 'muted', label: 'debug'}
             : notifications.data?.configured
-              ? {tone: 'ok', label: 'ntfy'}
-              : {tone: 'muted', label: 'non config'}
+              ? {tone: 'ok', label: 'debug'}
+              : {tone: 'muted', label: 'debug'}
       }
       onPress={() => onOpen('debug')}
       stats={[
@@ -231,11 +231,6 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
           value: String(notifications.data?.recent.length ?? 0),
         },
       ]}
-      footer={
-        notifications.isError
-          ? errorMessage(notifications.error)
-          : 'Topic e diagnostica'
-      }
     />,
   ];
 

@@ -1,5 +1,12 @@
 import {useEffect, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   runAiringCheck,
   sendTestNotification,
@@ -7,7 +14,6 @@ import {
 } from '../../api/notifications';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
-import {TextField} from '../../components/ui/TextField';
 import {useLocalDownloads} from '../../downloads/localDownloads';
 import {errorMessage} from '../../lib/errors';
 import {useNotificationStatus} from '../../queries/notifications';
@@ -135,7 +141,7 @@ export function DebugScreen() {
         <PageHead
           eyebrow="Servizio"
           title="Debug"
-          subtitle="ntfy · notifiche · diagnostica"
+          subtitle="diagnostica"
           status={{
             online: configured,
             updatedAt: status?.lastSentAt
@@ -166,25 +172,29 @@ export function DebugScreen() {
             />
             <Row label="Utente" value={offline ? 'offline' : username ?? '—'} />
             <Row label="ntfy URL" value={status?.url || '—'} />
-            <Row label="Topic" value={status?.topic || '—'} />
             <Row label="Ultimo invio" value={time(status?.lastSentAt)} />
             <Row label="Download" value={`${activeJobs} attivi`} />
-            <TextField
-              label="Topic ntfy"
-              value={topicDraft}
-              onChangeText={value => {
-                setTopicDraft(value);
-                setTopicDirty(true);
-              }}
-              placeholder="home-server-..."
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <View style={styles.actions}>
-              <Action
-                label="Salva topic"
-                onPress={saveTopic}
-                disabled={busy || !topicDirty}
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, {color: theme.colors.muted}]}>
+                Topic ntfy
+              </Text>
+              <TextInput
+                value={topicDraft}
+                onChangeText={value => {
+                  setTopicDraft(value);
+                  setTopicDirty(true);
+                }}
+                placeholder="home-server-..."
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[
+                  styles.rowInput,
+                  {
+                    color: theme.colors.ink,
+                    backgroundColor: theme.colors.inputBg,
+                    borderColor: theme.colors.line,
+                  },
+                ]}
               />
             </View>
             {status?.lastError ? (
@@ -194,15 +204,9 @@ export function DebugScreen() {
             ) : null}
             {!configured ? (
               <Text style={[styles.hint, {color: theme.colors.muted}]}>
-                Imposta NTFY_TOPIC in server/.env e riavvia il server.
+                Imposta un topic per attivare ntfy.
               </Text>
-            ) : (
-              <Text style={[styles.hint, {color: theme.colors.muted}]}>
-                Iscriviti a questo topic dall’app ntfy su Android e dal client
-                ntfy su macOS. Le notifiche arrivano anche con Home Server
-                chiuso.
-              </Text>
-            )}
+            ) : null}
           </Card>
 
           <Card style={styles.card}>
@@ -210,6 +214,11 @@ export function DebugScreen() {
               Azioni
             </Text>
             <View style={styles.actions}>
+              <Action
+                label="Salva topic"
+                onPress={saveTopic}
+                disabled={busy || !topicDirty}
+              />
               <Action
                 label="Invia test"
                 onPress={test}
@@ -313,6 +322,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   rowValue: {flex: 1, fontSize: 12.5},
+  rowInput: {
+    flex: 1,
+    minHeight: 30,
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 12.5,
+  },
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 6},
   action: {
     borderWidth: 1,
