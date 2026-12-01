@@ -32,3 +32,14 @@ export function runAiringCheck(): Promise<{notified: number}> {
 export function fetchNotificationStatus(): Promise<NotificationStatus> {
   return request<NotificationStatus>('/notifications/status');
 }
+
+/** Change the ntfy topic/URL at runtime; the server persists it. */
+export function updateNotificationConfig(input: {
+  topic: string;
+  url?: string;
+}): Promise<NotificationStatus> {
+  return request<NotificationStatus>('/notifications/config', {
+    method: 'PUT',
+    body: input,
+  });
+}

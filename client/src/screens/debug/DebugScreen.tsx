@@ -1,11 +1,13 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {
   runAiringCheck,
   sendTestNotification,
+  updateNotificationConfig,
 } from '../../api/notifications';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
+import {TextField} from '../../components/ui/TextField';
 import {useLocalDownloads} from '../../downloads/localDownloads';
 import {errorMessage} from '../../lib/errors';
 import {useNotificationStatus} from '../../queries/notifications';
@@ -67,9 +69,17 @@ export function DebugScreen() {
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [topicDraft, setTopicDraft] = useState('');
+  const [topicDirty, setTopicDirty] = useState(false);
 
   const statusQuery = useNotificationStatus();
   const status = statusQuery.data;
+
+  useEffect(() => {
+    if (!topicDirty && status?.topic) {
+      setTopicDraft(status.topic);
+    }
+  }, [status?.topic, topicDirty]);
   const token = useAuthStore(state => state.token);
   const username = useAuthStore(state => state.username);
   const offline = useAuthStore(state => state.offline);
@@ -112,6 +122,13 @@ export function DebugScreen() {
       );
     });
 
+  const saveTopic = () =>
+    run(async () => {
+      await updateNotificationConfig({topic: topicDraft});
+      setTopicDirty(false);
+      setFeedback('Topic aggiornato sul server.');
+    });
+
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.content}>
@@ -152,6 +169,24 @@ export function DebugScreen() {
             <Row label="Topic" value={status?.topic || '—'} />
             <Row label="Ultimo invio" value={time(status?.lastSentAt)} />
             <Row label="Download" value={`${activeJobs} attivi`} />
+            <TextField
+              label="Topic ntfy"
+              value={topicDraft}
+              onChangeText={value => {
+                setTopicDraft(value);
+                setTopicDirty(true);
+              }}
+              placeholder="home-server-..."
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.actions}>
+              <Action
+                label="Salva topic"
+                onPress={saveTopic}
+                disabled={busy || !topicDirty}
+              />
+            </View>
             {status?.lastError ? (
               <Text style={[styles.error, {color: theme.colors.danger}]}>
                 {status.lastError}
