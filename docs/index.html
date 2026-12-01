@@ -26,6 +26,7 @@
         <a href="#architettura">Architettura</a>
         <a href="#download">Download e player</a>
         <a href="#offline">Modalità offline</a>
+        <a href="#notifiche">Notifiche</a>
 
         <p class="nav-title">Progetto</p>
         <a href="#client">Client</a>
@@ -56,6 +57,7 @@
           <span class="chip">SQLite</span>
           <span class="chip">Docker · Caddy · DuckDNS</span>
           <span class="chip">AniList GraphQL</span>
+          <span class="chip">ntfy push</span>
         </div>
       </div>
 
@@ -100,6 +102,11 @@
             <h3>Foundry</h3>
             <p>Status, avvio e riavvio di Foundry tramite un helper sul host.</p>
           </div>
+          <div class="card">
+            <span class="ico">🔔</span>
+            <h3>Notifiche</h3>
+            <p>Push ntfy per i nuovi episodi, con topic modificabile da Debug e client esterni.</p>
+          </div>
         </div>
 
         <h3>Stack</h3>
@@ -111,7 +118,8 @@
               <tr><td>Stato client</td><td>TanStack Query + Zustand</td><td>server state vs stato persistito locale</td></tr>
               <tr><td>Download macOS</td><td>react-native-file-access</td><td><code>fetchManaged</code>, file in DocumentDir</td></tr>
               <tr><td>Download Android</td><td>@kesha-antonov/react-native-background-downloader</td><td>DownloadManager + foreground service + MMKV</td></tr>
-              <tr><td>Server</td><td>Node 22, Express 4, better-sqlite3</td><td>loader/registry con 5 servizi e 21 rotte</td></tr>
+              <tr><td>Server</td><td>Node 22, Express 4, better-sqlite3</td><td>loader/registry con 6 servizi</td></tr>
+              <tr><td>Notifiche</td><td>ntfy</td><td>push esterno; topic a runtime; nessun WebSocket/polling</td></tr>
               <tr><td>Infrastruttura</td><td>Docker Compose, Caddy, DuckDNS</td><td>Raspberry Pi, rete host, loopback</td></tr>
             </tbody>
           </table>
@@ -143,6 +151,7 @@
           <li><strong>SQLite, non un database esterno:</strong> utenti e sessioni in <code class="inline">server/data/home-server.db</code>.</li>
           <li><strong>Rete host nel container:</strong> l’API ascolta su loopback e raggiunge l’helper Foundry su <code class="inline">127.0.0.1:5050</code>.</li>
           <li><strong>Modalità offline separata:</strong> nessun token, query token-dependent disabilitate.</li>
+          <li><strong>Notifiche push via ntfy:</strong> il server pubblica sul topic; i client si iscrivono dall’esterno. Niente WebSocket né polling.</li>
         </ul>
       </section>
 
@@ -252,6 +261,65 @@
       </section>
 
       <!-- ============================================================ -->
+      <section id="notifiche">
+        <h2>Notifiche <a class="anchor" href="#notifiche">#</a></h2>
+        <p>
+          Le notifiche di sistema passano da <strong>ntfy</strong>, un servizio
+          push esterno. Il server pubblica sul topic configurato; l’app Home
+          Server <strong>non</strong> mostra notifiche in-app e non fa polling.
+        </p>
+
+        <h3>Come funziona</h3>
+        <ol>
+          <li>Lo scheduler del server controlla ogni ora i nuovi episodi degli anime in visione.</li>
+          <li>Quando trova un episodio nuovo pubblica un messaggio sul topic ntfy (<code class="inline">POST https://ntfy.sh/&lt;topic&gt;</code>).</li>
+          <li>Il client ntfy iscritto a quel topic mostra la notifica di sistema, anche con l’app Home Server chiusa.</li>
+        </ol>
+        <p class="muted">
+          Il server deve essere attivo per pubblicare; il client ntfy riceve in
+          modo indipendente. L’ultimo episodio notificato è salvato in
+          <code class="inline">server/data/notifications-state.json</code>.
+        </p>
+
+        <h3>Riceverle su macOS</h3>
+        <p>
+          macOS non ha un ricevitore ntfy integrato. Serve un client iscritto al
+          topic, per esempio:
+        </p>
+        <ul>
+          <li><strong>ntfy web</strong>: apri <code class="inline">https://ntfy.sh/&lt;topic&gt;</code> in Chrome, concedi le notifiche dal lucchetto del sito e in <em>Impostazioni di Sistema → Notifiche → Google Chrome</em>. La scheda (o la PWA) deve restare aperta.</li>
+          <li><strong>client nativo</strong> (ntfyme, NtfyBar, ntfy-macos, ecc.): installalo, iscriviti una volta al topic e abilita le notifiche. Può partire al login, quindi è la soluzione più affidabile.</li>
+        </ul>
+        <p class="muted">L’iscrizione è manuale e va fatta una volta per dispositivo; il topic deve essere lo stesso configurato sul server.</p>
+
+        <h3>Riceverle su Android</h3>
+        <p>
+          Installa l’app ufficiale <strong>ntfy</strong>, iscriviti al topic e
+          consenti le notifiche (e l’esecuzione in background). Da quel momento
+          le notifiche arrivano anche con Home Server chiuso.
+        </p>
+
+        <h3>Topic e test</h3>
+        <p>
+          Il topic attivo è mostrato e modificabile dalla schermata
+          <strong>Debug</strong> → campo <strong>Topic ntfy</strong>. Il valore
+          viene salvato in <code class="inline">server/data/notifications-config.json</code>
+          e ha priorità sul default <code class="inline">NTFY_TOPIC</code> del
+          <code class="inline">.env</code>. Un topic vuoto disattiva ntfy.
+        </p>
+        <p>
+          Dalla stessa schermata puoi usare <strong>Invia test</strong> per
+          pubblicare una notifica di prova e <strong>Controlla episodi</strong>
+          per eseguire subito il controllo orario.
+        </p>
+
+        <div class="callout warn">
+          <span class="dot"></span>
+          <p><strong>Privacy:</strong> su ntfy.sh il topic è pubblico: chi lo conosce può leggere i messaggi. Per dati sensibili usa un’istanza ntfy self-hosted con autenticazione e <code class="inline">NTFY_TOKEN</code>.</p>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
       <section id="client">
         <h2>Client <a class="anchor" href="#client">#</a></h2>
 
@@ -260,16 +328,21 @@
 ├─ src/
 │  ├─ app/              # navigazione e provider
 │  │  ├─ navigation/    # RootNavigator, MainNavigator, TopBar, Drawer
-│  │  └─ providers/     # AppProviders (query client, download init, Vanta)
-│  ├─ screens/          # login, register, anilist, dashboard, raspberry, ...
-│  ├─ components/ui/    # Button, Card, TextField, Background, Vanta...
-│  ├─ api/              # client HTTP + endpoint per dominio
+│  │  └─ providers/     # AppProviders, QueryProvider
+│  ├─ screens/          # login, register, dashboard, anilist, raspberry, debug...
+│  ├─ components/
+│  │  ├─ ui/            # Button, Card, TextField, Background, Vanta...
+│  │  ├─ cards/         # ServiceCard, FoundryCard, AniListCard
+│  │  └─ anilist/       # EpisodePlayer, EpisodeActions, overlay, playerScripts
+│  ├─ api/              # client HTTP, endpoint per dominio, anisaturn
 │  ├─ queries/          # hook React Query
-│  ├─ store/            # Zustand: auth, settings, playback
-│  ├─ downloads/        # coda/download manager locale
-│  ├─ lib/              # anisaturn, errors, format, platform
+│  ├─ store/            # Zustand: auth, settings, downloads, playback
+│  │                    # + storage.ts (AsyncStorage) e hydrate.ts
+│  ├─ downloads/        # coda, path, episodi, transfer macOS/Android
+│  ├─ lib/              # errors, format, platform
 │  ├─ theme/            # colori e tema
-│  └─ types/            # tipi API condivisi
+│  └─ types/            # tipi condivisi: api, downloads, anilist, navigation,
+│                       # settings, theme
 ├─ macos/               # progetto Xcode + Podfile
 ├─ android/             # progetto Gradle
 └─ __tests__/           # Jest</code></pre>
@@ -277,10 +350,10 @@
         <h3>Navigazione</h3>
         <ul>
           <li><strong>Pubblico:</strong> Login e Register.</li>
-          <li><strong>Autenticato:</strong> Dashboard, Raspberry Pi, AniList, File Server, Media, Backup.</li>
+          <li><strong>Autenticato:</strong> Dashboard, Raspberry Pi, AniList, File Server, Media, Backup, Debug.</li>
           <li><strong>Offline:</strong> solo AniList, con la libreria dei download.</li>
         </ul>
-        <p class="muted">File Server, Media e Backup sono ancora schermate placeholder.</p>
+        <p class="muted">File Server, Media e Backup sono ancora schermate placeholder. Debug è un servizio normale, ultimo nella navbar e nella Dashboard.</p>
 
         <h3>Stato</h3>
         <div class="table-wrap">
@@ -290,10 +363,11 @@
               <tr><td>Zustand auth</td><td><code>home-server:auth</code></td><td>token, username, offline</td></tr>
               <tr><td>Zustand settings</td><td><code>home-server:settings</code></td><td>base URL, modalità server, tema, polling</td></tr>
               <tr><td>Zustand playback</td><td><code>home-server:playback</code></td><td>posizione per download</td></tr>
-              <tr><td>Downloads</td><td><code>home-server:downloads</code></td><td>job, stato, bytes, filePath, playUrl</td></tr>
+              <tr><td>Zustand downloads</td><td><code>home-server:downloads</code></td><td>job, stato, bytes, filePath, playUrl</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="muted">Tutti gli store persistiti passano da <code class="inline">store/storage.ts</code>, unico punto che usa AsyncStorage. L’idratazione attende <code class="inline">store/hydrate.ts</code>. Lo store Foundry è solo UI e non viene persistito.</p>
 
         <h3>Comandi</h3>
         <pre class="code"><code>cd client
@@ -345,6 +419,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>Auth manager</td><td>registrazione, login, logout, sessione</td></tr>
               <tr><td>Computer manager</td><td>CPU, RAM, temperatura, info sistema</td></tr>
               <tr><td>Foundry manager</td><td>status/start/restart tramite helper sul host</td></tr>
+              <tr><td>Notifications manager</td><td>ntfy: test, stato, topic a runtime; controllo orario degli episodi</td></tr>
             </tbody>
           </table>
         </div>
@@ -374,6 +449,8 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>Download legacy</td><td><code>server/data/downloads</code></td></tr>
               <tr><td>Segreti</td><td><code>server/.env</code> (ignorato da git)</td></tr>
               <tr><td>Config non segreta</td><td><code>server/configuration.json</code></td></tr>
+              <tr><td>Topic ntfy runtime</td><td><code>server/data/notifications-config.json</code></td></tr>
+              <tr><td>Ultimo episodio notificato</td><td><code>server/data/notifications-state.json</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -445,6 +522,19 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           </table>
         </div>
 
+        <h3>Notifiche</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>POST</td><td><code>/notifications/test</code></td><td>pubblica una notifica di prova su ntfy</td></tr>
+              <tr><td>GET</td><td><code>/notifications/status</code></td><td>topic attivo, ultimo invio, ultimo errore</td></tr>
+              <tr><td>PUT</td><td><code>/notifications/config</code></td><td>cambia topic/URL a runtime (persistito)</td></tr>
+              <tr><td>POST</td><td><code>/notifications/check</code></td><td>esegue subito il controllo degli episodi</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h3>Esempi</h3>
         <pre class="code"><code># login
 curl -s http://127.0.0.1:5000/auth/login \
@@ -495,6 +585,9 @@ npm start                # http://127.0.0.1:5000</code></pre>
               <tr><td><code>FOUNDRY_CONTROL_TOKEN</code></td><td>token condiviso con l’helper Foundry</td></tr>
               <tr><td><code>FOUNDRY_CONTROL_URL</code></td><td>default <code>http://127.0.0.1:5050</code></td></tr>
               <tr><td><code>DOWNLOAD_SECRET</code></td><td>HMAC per URL download legacy; vuoto = generato al boot</td></tr>
+              <tr><td><code>NTFY_TOPIC</code></td><td>topic ntfy di default; vuoto = notifiche disattivate (modificabile da Debug)</td></tr>
+              <tr><td><code>NTFY_URL</code></td><td>istanza ntfy, default <code>https://ntfy.sh</code></td></tr>
+              <tr><td><code>NTFY_TOKEN</code></td><td>token per topic protetti su istanze self-hosted</td></tr>
             </tbody>
           </table>
         </div>
@@ -639,6 +732,16 @@ curl -s -o /dev/null -w '%{http_code}\n' \
         <details>
           <summary>In offline non posso scaricare</summary>
           <p>È voluto: <code class="inline">/anime/media</code> richiede il token. In offline si aprono solo i video già presenti sul dispositivo.</p>
+        </details>
+
+        <details>
+          <summary>Non vedo le notifiche su macOS</summary>
+          <p>Il server pubblica su ntfy, ma macOS non mostra nulla senza un client iscritto al topic. Apri <code class="inline">https://ntfy.sh/&lt;topic&gt;</code> in Chrome e concedi le notifiche, oppure usa un client ntfy nativo. Controlla che il topic in Debug coincida e che le notifiche del browser siano abilitate in <em>Impostazioni di Sistema → Notifiche</em>.</p>
+        </details>
+
+        <details>
+          <summary>Ho cambiato topic e non arrivano più notifiche</summary>
+          <p>Il client ntfy è ancora iscritto al vecchio topic. Iscriviti al nuovo topic mostrato in Debug: il server lo usa subito, senza restart.</p>
         </details>
 
         <details>

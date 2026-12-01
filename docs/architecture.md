@@ -12,8 +12,9 @@ Sorgente Graphviz: [`architecture.dot`](architecture.dot) · PNG:
 
 Dal dispositivo l'app parla con il server locale (`127.0.0.1:5000`) o con quello
 remoto dietro Caddy/DuckDNS. Il server risolve i link e gestisce auth, AniList,
-metriche e Foundry. I video vengono scaricati **sul dispositivo** direttamente
-dal CDN, non passano dal Raspberry.
+metriche, Foundry e notifiche. I video vengono scaricati **sul dispositivo**
+direttamente dal CDN, non passano dal Raspberry. Le notifiche passano da ntfy:
+il server pubblica, un client ntfy esterno le riceve.
 
 ## 2. Download e riproduzione
 
@@ -80,6 +81,12 @@ flowchart LR
     S["GET /get_system_resource_info"]
     F["GET/POST /foundry/*"]
   end
+  subgraph Notifications["Notifiche"]
+    NT["POST /notifications/test"]
+    NS["GET /notifications/status"]
+    NC["PUT /notifications/config"]
+    NCH["POST /notifications/check"]
+  end
 ```
 
 Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
@@ -96,6 +103,8 @@ Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
 | Download legacy del server | `server/data/downloads` |
 | Segreti server | `server/.env` (non versionato) |
 | Config non segreta | `server/configuration.json` |
+| Topic ntfy runtime | `server/data/notifications-config.json` |
+| Ultimo episodio notificato | `server/data/notifications-state.json` |
 
 ## 5. Modalità offline
 
@@ -104,3 +113,15 @@ Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
 - La libreria locale mostra i video scaricati; il player usa il file `file://`.
 - Le azioni che richiedono il server (nuovi download, salvataggio progresso su
   AniList) sono disabilitate o saltate.
+
+## 6. Notifiche
+
+- Lo scheduler del server controlla ogni ora i nuovi episodi degli anime in
+  visione e pubblica su ntfy (`NTFY_URL` + `NTFY_TOPIC`, o il topic salvato da
+  Debug in `server/data/notifications-config.json`).
+- L'app Home Server non mostra notifiche in-app: serve un client ntfy iscritto
+  allo stesso topic su macOS/Android.
+- Il topic è modificabile da **Debug** → **Topic ntfy** e ha priorità sul
+  default del `.env`; vuoto = ntfy disattivato.
+- Su ntfy.sh il topic è pubblico: per privacy usare un'istanza self-hosted con
+  `NTFY_TOKEN`.

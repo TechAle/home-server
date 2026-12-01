@@ -39,6 +39,7 @@ digraph architecture {
     dl   [label="Download locale\nfile-access (macOS)\nBackground Downloader (Android)\nMP4 da SaturnCDN"];
     state [label="Zustand + AsyncStorage · MMKV\nsessione · impostazioni\ncoda · posizioni", shape=cylinder, fillcolor="#e8f5e9"];
     files [label="Video scaricati\nDocumentDir/downloads\nMP4 locali", shape=cylinder, fillcolor="#e8f5e9"];
+    ntfyc [label="Client ntfy\nmacOS · Android\nnotifiche di sistema", fillcolor="#e8f5e9"];
   }
 
   subgraph cluster_net {
@@ -60,8 +61,8 @@ digraph architecture {
     color="#cbd5e1";
     style="rounded,dashed";
 
-    api      [label="Express API\nBearer token · rate limit\n21 rotte", fillcolor="#e3f2fd"];
-    services [label="5 servizi\nAniList · Anime · Auth\nComputer · Foundry", fillcolor="#e3f2fd"];
+    api      [label="Express API\nBearer token · rate limit\n25 rotte", fillcolor="#e3f2fd"];
+    services [label="6 servizi\nAniList · Anime · Auth\nComputer · Foundry\nNotifiche", fillcolor="#e3f2fd"];
     db       [label="SQLite\nusers · sessions", shape=cylinder, fillcolor="#f3e8ff"];
     helper   [label="Foundry helper\n127.0.0.1:5050", fillcolor="#f1f5f9"];
   }
@@ -76,6 +77,7 @@ digraph architecture {
     al  [label="AniList\nGraphQL", fillcolor="#fce7f3"];
     as  [label="AniSaturn\npagine episodio", fillcolor="#fce7f3"];
     cdn [label="SaturnCDN\nMP4 firmato", fillcolor="#fce7f3"];
+    ntfy [label="ntfy.sh\ntopic push", fillcolor="#fce7f3"];
   }
 
   ui -> state;
@@ -87,6 +89,8 @@ digraph architecture {
   remote -> caddy;
   local -> api;
   caddy -> api;
+  api -> ntfy [label="publish"];
+  ntfy -> ntfyc [label="push", style=dashed];
 
   api -> services;
   services -> db;

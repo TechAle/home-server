@@ -10,8 +10,8 @@ Monorepo con due progetti:
 ## Documentazione
 
 Apri [`docs/index.html`](docs/index.html) nel browser per la documentazione
-completa (architettura, download/player, offline, API, setup, deploy,
-troubleshooting). Sorgenti: [`docs/architecture.md`](docs/architecture.md) e
+completa (architettura, download/player, offline, notifiche, API, setup,
+deploy, troubleshooting). Sorgenti: [`docs/architecture.md`](docs/architecture.md) e
 [`docs/architecture.dot`](docs/architecture.dot).
 
 ## Prerequisiti
@@ -57,6 +57,17 @@ versionato; `server/.env` è ignorato da git.
 | `ANILIST_CLIENT_SECRET` | <https://anilist.co/settings/developer> (si può rigenerare) |
 | `ANILIST_ACCESS_TOKEN` | Flusso OAuth AniList (authorization code); dura circa un anno |
 | `REGISTRATION_KEY` | Una stringa lunga a tua scelta: serve per registrare un utente (vuota = registrazione disattivata) |
+| `NTFY_TOPIC` | Topic ntfy per le notifiche push (vuoto = disattivate) |
+| `NTFY_URL` / `NTFY_TOKEN` | Istanza ntfy e token per topic protetti (default `https://ntfy.sh`) |
+
+### Notifiche
+
+Le notifiche di sistema usano [ntfy](https://ntfy.sh): il server pubblica i
+nuovi episodi sul topic configurato in `NTFY_TOPIC`, oppure sul topic salvato
+dalla schermata **Debug** (`server/data/notifications-config.json`, che ha
+priorità). L'app Home Server non mostra notifiche in-app: per riceverle su
+macOS e Android serve un client ntfy iscritto allo stesso topic. Dettagli e
+limiti (topic pubblico, permessi) in `docs/index.html` → Notifiche.
 
 Il server crea `server/data/home-server.db` al primo avvio (ignorato da git).
 I token di sessione sono salvati solo come hash; il client tiene la chiave
