@@ -2,7 +2,7 @@ import {useEffect} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {RootNavigator} from '../navigation/RootNavigator';
 import {VantaLayer} from '../../components/ui/VantaLayer';
-import {initLocalDownloads} from '../../downloads/localDownloads';
+import {initLocalDownloads} from '../../downloads';
 import {useAppActive} from '../../hooks/useAppActive';
 import {useAuthStore} from '../../store/auth';
 import {useTheme} from '../../theme';

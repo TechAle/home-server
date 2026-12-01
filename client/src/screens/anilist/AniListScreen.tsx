@@ -19,12 +19,12 @@ import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
-import type {LocalDownload} from '../../downloads/localDownloads';
-import {EpisodeActions} from './components/EpisodeActions';
+import type {LocalDownload} from '../../types/downloads';
+import {EpisodeActions} from '../../components/anilist/EpisodeActions';
 import {
   EpisodeDownloadsOverlay,
   type EpisodeDownloadsRequest,
-} from './components/EpisodeDownloadsOverlay';
+} from '../../components/anilist/EpisodeDownloadsOverlay';
 
 interface AniListScreenProps {
   onPlay: (stream: {

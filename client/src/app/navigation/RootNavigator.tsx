@@ -16,7 +16,7 @@ import {RegisterScreen} from '../../screens/register/RegisterScreen';
 import {useAuthStore} from '../../store/auth';
 import {useSettingsStore} from '../../store/settings';
 import {MainNavigator} from './MainNavigator';
-import type {PublicRoute} from './routes';
+import type {PublicRoute} from '../../types/navigation';
 
 export function RootNavigator() {
   // Hydrated = If false then we dont know yet if we are logged in or not

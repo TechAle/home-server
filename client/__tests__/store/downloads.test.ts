@@ -1,8 +1,5 @@
-import {
-  downloadId,
-  useLocalDownloads,
-  type LocalDownload,
-} from '@/downloads/localDownloads';
+import {downloadId, useLocalDownloads} from '@/downloads';
+import type {LocalDownload} from '@/types/downloads';
 
 function makeJob(overrides: Partial<LocalDownload> = {}): LocalDownload {
   return {

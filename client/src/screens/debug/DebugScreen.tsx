@@ -14,7 +14,7 @@ import {
 } from '../../api/notifications';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
-import {useLocalDownloads} from '../../downloads/localDownloads';
+import {useLocalDownloads} from '../../downloads';
 import {errorMessage} from '../../lib/errors';
 import {useNotificationStatus} from '../../queries/notifications';
 import {useAuthStore} from '../../store/auth';

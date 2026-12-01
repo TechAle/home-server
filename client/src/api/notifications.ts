@@ -1,23 +1,10 @@
+import type {
+  AppNotification,
+  NotificationCheckResult,
+  NotificationConfigUpdate,
+  NotificationStatus,
+} from '../types/api';
 import {request} from './client';
-
-export interface AppNotification {
-  id: string;
-  type: 'episode-aired' | 'test';
-  title: string;
-  body: string;
-  mediaId?: number;
-  episode?: number;
-  createdAt: string;
-}
-
-export interface NotificationStatus {
-  configured: boolean;
-  url: string;
-  topic: string;
-  recent: AppNotification[];
-  lastSentAt: string | null;
-  lastError: string;
-}
 
 /** Publish a test notification through the server's ntfy bridge. */
 export function sendTestNotification(): Promise<AppNotification> {
@@ -25,8 +12,8 @@ export function sendTestNotification(): Promise<AppNotification> {
 }
 
 /** Run the hourly "new episode" check immediately (debug screen). */
-export function runAiringCheck(): Promise<{notified: number}> {
-  return request<{notified: number}>('/notifications/check', {method: 'POST'});
+export function runAiringCheck(): Promise<NotificationCheckResult> {
+  return request<NotificationCheckResult>('/notifications/check', {method: 'POST'});
 }
 
 export function fetchNotificationStatus(): Promise<NotificationStatus> {
@@ -34,10 +21,9 @@ export function fetchNotificationStatus(): Promise<NotificationStatus> {
 }
 
 /** Change the ntfy topic/URL at runtime; the server persists it. */
-export function updateNotificationConfig(input: {
-  topic: string;
-  url?: string;
-}): Promise<NotificationStatus> {
+export function updateNotificationConfig(
+  input: NotificationConfigUpdate,
+): Promise<NotificationStatus> {
   return request<NotificationStatus>('/notifications/config', {
     method: 'PUT',
     body: input,

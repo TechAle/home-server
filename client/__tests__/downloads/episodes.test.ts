@@ -4,9 +4,9 @@ import {
   downloadEpisode,
   removeWatchedDownloads,
   useLocalDownloads,
-  type LocalDownload,
-} from '@/downloads/localDownloads';
+} from '@/downloads';
 import type {AnimeDownloadRequest} from '@/types/api';
+import type {LocalDownload} from '@/types/downloads';
 
 jest.mock('@/api/anilist', () => ({
   resolveAnimeMedia: jest.fn(),

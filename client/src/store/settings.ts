@@ -2,9 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
 import {createJSONStorage, persist} from 'zustand/middleware';
 import {defaultBaseUrl, REMOTE_BASE_URL} from '../lib/platform';
-
-export type ThemeMode = 'light' | 'dark';
-export type ServerMode = 'local' | 'remote';
+import type {ServerMode, ThemeMode} from '../types/settings';
 
 interface SettingsState {
   baseUrl: string;

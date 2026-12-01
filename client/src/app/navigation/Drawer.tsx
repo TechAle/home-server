@@ -1,7 +1,8 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {Brand} from '../../components/ui/Brand';
 import {cursorPointer, useTheme} from '../../theme';
-import {MAIN_NAV, type MainRoute} from './routes';
+import {MAIN_NAV} from './routes';
+import type {MainRoute} from '../../types/navigation';
 
 interface DrawerProps {
   open: boolean;

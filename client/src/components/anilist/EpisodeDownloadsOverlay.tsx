@@ -1,17 +1,17 @@
 import {useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
-import {Button} from '../../../components/ui/Button';
-import {Card} from '../../../components/ui/Card';
-import {TextField} from '../../../components/ui/TextField';
+import {Button} from '../ui/Button';
+import {Card} from '../ui/Card';
+import {TextField} from '../ui/TextField';
 import {
   downloadEpisode,
   removeLocalDownload,
   useLocalDownloads,
-  type LocalDownload,
-} from '../../../downloads/localDownloads';
-import {errorMessage} from '../../../lib/errors';
-import {cursorPointer, useTheme} from '../../../theme';
-import type {AnimeDownloadRequest} from '../../../types/api';
+} from '../../downloads';
+import {errorMessage} from '../../lib/errors';
+import {cursorPointer, useTheme} from '../../theme';
+import type {AnimeDownloadRequest} from '../../types/api';
+import type {LocalDownload} from '../../types/downloads';
 
 export type EpisodeDownloadsRequest = AnimeDownloadRequest;
 

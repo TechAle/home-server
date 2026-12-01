@@ -1,5 +1,6 @@
 import {useSettingsStore} from '../store/settings';
-import {themes, type Theme} from './themes';
+import type {Theme} from '../types/theme';
+import {themes} from './themes';
 
 /**
  * Active theme, read directly from the persisted settings store.

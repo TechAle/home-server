@@ -100,3 +100,68 @@ export interface AnimeDownload {
 }
 
 export type ToWatch = Record<string, AnimeToWatch>;
+
+/** Payload for POST /anime/download. */
+export interface AnimeDownloadStart {
+  url: string;
+  title: string;
+  episode: number;
+  mediaId: number;
+  episodeBase: string;
+  status: string;
+  animeProgress: number;
+}
+
+/** Generic `{ok}` acknowledgment returned by action endpoints. */
+export interface OkResponse {
+  ok: boolean;
+}
+
+/** Signed MP4 returned by POST /anime/media. */
+export interface AnimeMedia {
+  url: string;
+  headers: Record<string, string>;
+}
+
+export interface MarkWatchedResult {
+  mediaId: number;
+  progress: number;
+  status: string;
+}
+
+export interface FoundryStatus {
+  online: boolean;
+  service: string;
+  error?: string;
+}
+
+export type NotificationType = 'episode-aired' | 'test';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  mediaId?: number;
+  episode?: number;
+  createdAt: string;
+}
+
+export interface NotificationStatus {
+  configured: boolean;
+  url: string;
+  topic: string;
+  recent: AppNotification[];
+  lastSentAt: string | null;
+  lastError: string;
+}
+
+/** Runtime ntfy overrides accepted by PUT /notifications/config. */
+export interface NotificationConfigUpdate {
+  topic: string;
+  url?: string;
+}
+
+export interface NotificationCheckResult {
+  notified: number;
+}

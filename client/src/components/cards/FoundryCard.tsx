@@ -1,8 +1,8 @@
 import {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {Button} from '../../components/ui/Button';
-import {Card} from '../../components/ui/Card';
-import {StatusBadge, type StatusTone} from '../../components/ui/StatusBadge';
+import {Button} from '../ui/Button';
+import {Card} from '../ui/Card';
+import {StatusBadge, type StatusTone} from '../ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {
   useFoundryStatus,

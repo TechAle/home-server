@@ -6,15 +6,15 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import type {MainRoute} from '../../app/navigation/routes';
+import type {MainRoute} from '../../types/navigation';
 import {PageHead} from '../../components/ui/PageHead';
-import {ServiceCard} from '../../components/ui/ServiceCard';
+import {AniListCard} from '../../components/cards/AniListCard';
+import {FoundryCard} from '../../components/cards/FoundryCard';
+import {ServiceCard} from '../../components/cards/ServiceCard';
 import type {StatusTone} from '../../components/ui/StatusBadge';
-import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
 import {useNotificationStatus} from '../../queries/notifications';
 import {useWindowSize} from '../../hooks/useWindowSize';
-import {FoundryCard} from './FoundryCard';
 import {
   formatAgo,
   formatGib,
@@ -39,44 +39,6 @@ function greeting(hour: number): string {
   return 'Buonasera';
 }
 
-function AniListServiceCard({
-  anime,
-  watching,
-  planning,
-  waiting,
-  onOpen,
-}: {
-  anime: ReturnType<typeof useAnimeLinks>;
-  watching: number;
-  planning: number;
-  waiting: number;
-  onOpen: (route: MainRoute) => void;
-}) {
-  const now = useNow();
-  const status: {tone: StatusTone; label: string} = anime.isError
-    ? {tone: 'danger', label: 'errore'}
-    : anime.isPending
-      ? {tone: 'muted', label: 'carico'}
-      : {tone: 'ok', label: 'online'};
-
-  return (
-    <ServiceCard
-      icon="◈"
-      title="AniList"
-      subtitle="Bot · sincronizzazione lista"
-      status={status}
-      loading={anime.isPending}
-      onPress={() => onOpen('anilist')}
-      stats={[
-        {label: 'In visione', value: String(watching)},
-        {label: 'Pianificati', value: String(planning)},
-        {label: 'In attesa', value: String(waiting)},
-        {label: 'Aggiornato', value: formatAgo(anime.dataUpdatedAt, now)},
-      ]}
-      footer={anime.isError ? errorMessage(anime.error) : undefined}
-    />
-  );
-}
 
 export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const theme = useTheme();
@@ -152,13 +114,13 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
           : undefined
       }
     />,
-    <AniListServiceCard
+    <AniListCard
       key="anilist"
       anime={anime}
       watching={watching}
       planning={planning}
       waiting={waiting}
-      onOpen={onOpen}
+      onOpen={() => onOpen('anilist')}
     />,
     <FoundryCard key="foundry" />,
     <ServiceCard

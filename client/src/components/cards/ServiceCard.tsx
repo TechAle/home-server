@@ -1,7 +1,7 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {cursorPointer, useTheme} from '../../theme';
-import {Card} from './Card';
-import {StatusBadge, type StatusTone} from './StatusBadge';
+import {Card} from '../ui/Card';
+import {StatusBadge, type StatusTone} from '../ui/StatusBadge';
 
 interface Stat {
   label: string;

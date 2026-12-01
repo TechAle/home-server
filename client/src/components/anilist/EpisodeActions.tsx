@@ -1,7 +1,7 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {Button} from '../../../components/ui/Button';
-import {Card} from '../../../components/ui/Card';
-import {useTheme} from '../../../theme';
+import {Button} from '../ui/Button';
+import {Card} from '../ui/Card';
+import {useTheme} from '../../theme';
 
 interface EpisodeActionsProps {
   visible: boolean;

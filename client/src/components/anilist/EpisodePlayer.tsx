@@ -16,22 +16,22 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {WebView} from 'react-native-webview';
-import {fetchAnimeDownloads} from '../../../api/anilist';
-import {Button} from '../../../components/ui/Button';
-import {Card} from '../../../components/ui/Card';
+import {fetchAnimeDownloads} from '../../api/anilist';
+import {Button} from '../ui/Button';
+import {Card} from '../ui/Card';
 import {
   DOWNLOADS_DIR,
   downloadId,
   removeWatchedDownloads,
   useLocalDownloads,
-} from '../../../downloads/localDownloads';
-import {resolveEpisodeEmbed} from '../../../lib/anisaturn';
-import {errorMessage} from '../../../lib/errors';
-import {useAnimeLinks, useMarkWatched} from '../../../queries/anilist';
-import {useAuthStore} from '../../../store/auth';
-import {usePlaybackStore} from '../../../store/playback';
-import {cursorPointer, useTheme} from '../../../theme';
-import type {AnimeDownload, AnimeListStatus} from '../../../types/api';
+} from '../../downloads';
+import {resolveEpisodeEmbed} from '../../lib/anisaturn';
+import {errorMessage} from '../../lib/errors';
+import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
+import {useAuthStore} from '../../store/auth';
+import {usePlaybackStore} from '../../store/playback';
+import {cursorPointer, useTheme} from '../../theme';
+import type {AnimeDownload, AnimeListStatus} from '../../types/api';
 
 /** Same browser identity the server uses for AniSaturn. */
 const ANISATURN_USER_AGENT =

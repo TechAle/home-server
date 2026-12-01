@@ -10,7 +10,8 @@ import {ThemeToggle} from '../../components/ui/ThemeToggle';
 import {useClock} from '../../hooks/useClock';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {cursorPointer, useTheme} from '../../theme';
-import {MAIN_NAV, type MainRoute} from './routes';
+import {MAIN_NAV} from './routes';
+import type {MainRoute} from '../../types/navigation';
 
 const WIDE_BREAKPOINT = 900;
 

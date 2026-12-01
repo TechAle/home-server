@@ -1,5 +1,6 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {useSettingsStore, type ServerMode} from '../../store/settings';
+import {useSettingsStore} from '../../store/settings';
+import type {ServerMode} from '../../types/settings';
 import {cursorPointer, useTheme} from '../../theme';
 
 const OPTIONS: {mode: ServerMode; label: string}[] = [

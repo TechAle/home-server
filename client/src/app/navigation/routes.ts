@@ -1,18 +1,4 @@
-export type PublicRoute = 'login' | 'register';
-
-export type MainRoute =
-  | 'dashboard'
-  | 'raspberry'
-  | 'anilist'
-  | 'files'
-  | 'media'
-  | 'backup'
-  | 'debug';
-
-export interface MainNavItem {
-  id: MainRoute;
-  label: string;
-}
+import type {MainNavItem} from '../../types/navigation';
 
 export const MAIN_NAV: MainNavItem[] = [
   {id: 'dashboard', label: 'Dashboard'},

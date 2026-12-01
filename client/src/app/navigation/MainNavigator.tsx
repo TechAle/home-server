@@ -15,10 +15,10 @@ import {DashboardScreen} from '../../screens/dashboard/DashboardScreen';
 import {FilesScreen} from '../../screens/files/FilesScreen';
 import {MediaScreen} from '../../screens/media/MediaScreen';
 import {RaspberryScreen} from '../../screens/raspberry/RaspberryScreen';
-import {EpisodePlayer} from '../../screens/anilist/components/EpisodePlayer';
+import {EpisodePlayer} from '../../components/anilist/EpisodePlayer';
 import {useAuthStore} from '../../store/auth';
 import {Drawer} from './Drawer';
-import type {MainRoute} from './routes';
+import type {MainRoute} from '../../types/navigation';
 import {TopBar} from './TopBar';
 
 export function MainNavigator() {
