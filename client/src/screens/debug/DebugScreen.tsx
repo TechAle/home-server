@@ -341,10 +341,6 @@ export function DebugScreen() {
                 {errorMessage(aniListStatus.error)}
               </Text>
             ) : null}
-            <Text style={[styles.hint, {color: theme.colors.muted}]}>
-              “Genera token” apre AniList. Dopo l’autorizzazione AniList torna
-              sul server, che salva il token da solo: non devi copiare nulla.
-            </Text>
             {aniListFeedback ? (
               <Text style={[styles.feedback, {color: theme.colors.muted}]}>
                 {aniListFeedback}
