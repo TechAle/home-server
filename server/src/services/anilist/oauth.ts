@@ -26,12 +26,28 @@ function httpError(message: string, status: number): Error & { status: number } 
   return Object.assign(new Error(message), { status });
 }
 
-/** URL to open in the browser; empty when the client id is missing. */
+/** Authorization-code URL; empty when the client id is missing. */
 export function anilistAuthorizeUrl(clientId: string, redirectUri: string): string {
+  return authorizeUrl(clientId, redirectUri, "code");
+}
+
+/**
+ * Implicit-grant URL: AniList redirects with `#access_token=…`, which is much
+ * friendlier when the user has to copy the URL by hand (codes expire quickly).
+ */
+export function anilistTokenAuthorizeUrl(clientId: string, redirectUri: string): string {
+  return authorizeUrl(clientId, redirectUri, "token");
+}
+
+function authorizeUrl(
+  clientId: string,
+  redirectUri: string,
+  responseType: "code" | "token",
+): string {
   if (!clientId.trim()) return "";
   const params = new URLSearchParams({
     client_id: clientId.trim(),
-    response_type: "code",
+    response_type: responseType,
   });
   if (redirectUri.trim()) params.set("redirect_uri", redirectUri.trim());
   return `${AUTHORIZE_URL}?${params.toString()}`;

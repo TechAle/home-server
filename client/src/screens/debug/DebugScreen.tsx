@@ -273,14 +273,9 @@ export function DebugScreen() {
                 disabled={busy || offline || !aniListDraft.trim()}
               />
               <Action
-                label="Genera codice"
+                label="Genera token"
                 onPress={generateAniListCode}
-                disabled={
-                  busy ||
-                  offline ||
-                  !aniList?.authorizeUrl ||
-                  !aniList?.clientSecretConfigured
-                }
+                disabled={busy || offline || !aniList?.authorizeUrl}
               />
               <Action
                 label="Rimuovi"
@@ -294,15 +289,9 @@ export function DebugScreen() {
               </Text>
             ) : null}
             <Text style={[styles.hint, {color: theme.colors.muted}]}>
-              “Genera codice” apre AniList. Dopo l’autorizzazione copia il
-              codice dall’URL di redirect (o incolla il token) e salvalo qui.
+              “Genera token” apre AniList. Dopo l’autorizzazione copia l’URL di
+              localhost:8000 (contiene #access_token=…) e incollalo qui.
             </Text>
-            {!aniList?.clientSecretConfigured ? (
-              <Text style={[styles.hint, {color: theme.colors.muted}]}>
-                ANILIST_CLIENT_SECRET mancante: puoi solo incollare un token
-                diretto.
-              </Text>
-            ) : null}
           </Card>
 
           <Card style={styles.card}>

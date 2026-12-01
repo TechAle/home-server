@@ -376,14 +376,15 @@
         </p>
         <ul>
           <li>incollare un token esistente, un codice OAuth o l’intero URL di redirect;</li>
-          <li>aprire AniList con <strong>Genera codice</strong> e far scambiare il codice al server;</li>
+          <li>aprire AniList con <strong>Genera token</strong> e incollare l’URL con <code class="inline">#access_token=…</code>;</li>
           <li>rimuovere il token runtime e tornare a <code class="inline">ANILIST_ACCESS_TOKEN</code>.</li>
         </ul>
         <p>
           Il token salvato finisce in
           <code class="inline">server/data/anilist-config.json</code> (permessi 600)
           e ha priorità sul valore del <code class="inline">.env</code>. Il
-          client secret resta solo sul server.
+          client secret resta solo sul server; serve solo se incolli un codice
+          OAuth, perché in quel caso il server deve scambiarlo.
         </p>
 
         <h3>Comandi</h3>

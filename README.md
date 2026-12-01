@@ -64,8 +64,9 @@ versionato; `server/.env` è ignorato da git.
 
 Il token AniList può essere sostituito senza toccare il `.env`: nella schermata
 **Debug** puoi incollare un token, un codice OAuth o l'URL di redirect, oppure
-premere **Genera codice** per aprire l'autorizzazione AniList. Il server scambia
-il codice con il client secret e salva il token in
+premere **Genera token** per aprire l'autorizzazione AniList. Con il flusso
+implicito AniList rimanda a `http://localhost:8000/#access_token=…`: copia
+quell'URL e incollalo in Debug. Il server salva il token in
 `server/data/anilist-config.json`, che ha priorità su `ANILIST_ACCESS_TOKEN`.
 
 ### Notifiche

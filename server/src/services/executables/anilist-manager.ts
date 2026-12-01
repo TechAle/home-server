@@ -11,7 +11,7 @@ import { createAniListClient, type AniListClient, type AniListEntry } from "../a
 import { nextEpisodeLink } from "../anilist/links.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
 import {
-  anilistAuthorizeUrl,
+  anilistTokenAuthorizeUrl,
   exchangeAniListCode,
   parseAniListCredential,
 } from "../anilist/oauth.js";
@@ -99,7 +99,7 @@ export default class AnilistManager {
       clientId: this.clientId,
       clientSecretConfigured: Boolean(this.clientSecret),
       redirectUri: this.redirectUri,
-      authorizeUrl: anilistAuthorizeUrl(this.clientId, this.redirectUri),
+      authorizeUrl: anilistTokenAuthorizeUrl(this.clientId, this.redirectUri),
     };
   }
 

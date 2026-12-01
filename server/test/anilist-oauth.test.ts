@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   anilistAuthorizeUrl,
+  anilistTokenAuthorizeUrl,
   exchangeAniListCode,
   parseAniListCredential,
 } from "../src/services/anilist/oauth.js";
@@ -34,6 +35,12 @@ test("anilistAuthorizeUrl includes client id and redirect URI", () => {
   assert.equal(url.searchParams.get("redirect_uri"), "http://localhost:8000");
   assert.equal(url.searchParams.get("response_type"), "code");
   assert.equal(anilistAuthorizeUrl("", "http://localhost:8000"), "");
+});
+
+test("anilistTokenAuthorizeUrl uses the implicit grant", () => {
+  const url = new URL(anilistTokenAuthorizeUrl("57427", "http://localhost:8000"));
+  assert.equal(url.searchParams.get("response_type"), "token");
+  assert.equal(url.searchParams.get("client_id"), "57427");
 });
 
 test("exchangeAniListCode posts the code and returns the token", async () => {
