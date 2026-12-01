@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { loadHistory, saveHistory } from "./history.js";
+import { ntfyConfig, publishToNtfy } from "./ntfy.js";
 
 export type NotificationType = "episode-aired" | "test";
 
@@ -13,22 +13,24 @@ export interface AppNotification {
   createdAt: string;
 }
 
-const MAX_RECENT = 200;
-let recent: AppNotification[] = [];
-let loaded = false;
+const MAX_RECENT = 30;
+const recent: AppNotification[] = [];
+let lastSentAt: string | null = null;
+let lastError = "";
 
-async function ensureLoaded(): Promise<void> {
-  if (loaded) return;
-  recent = (await loadHistory()).slice(0, MAX_RECENT);
-  loaded = true;
+export interface NotificationStatus {
+  configured: boolean;
+  url: string;
+  topic: string;
+  recent: AppNotification[];
+  lastSentAt: string | null;
+  lastError: string;
 }
 
-/** Send a notification to the poll history and keep it for late clients. */
+/** Publish a notification to ntfy and keep it for the debug screen. */
 export async function broadcast(
   input: Omit<AppNotification, "id" | "createdAt"> & Partial<Pick<AppNotification, "id" | "createdAt">>,
 ): Promise<AppNotification> {
-  await ensureLoaded();
-
   const notification: AppNotification = {
     id: input.id ?? randomUUID(),
     type: input.type,
@@ -41,28 +43,38 @@ export async function broadcast(
 
   recent.unshift(notification);
   if (recent.length > MAX_RECENT) recent.length = MAX_RECENT;
-  await saveHistory(recent);
+
+  try {
+    const delivered = await publishToNtfy(notification);
+    lastSentAt = delivered ? notification.createdAt : null;
+    lastError = delivered ? "" : "ntfy non configurato";
+  } catch (error) {
+    lastSentAt = null;
+    lastError = (error as Error).message || "invio ntfy fallito";
+  }
+
   return notification;
 }
 
-export async function getRecentNotifications(): Promise<AppNotification[]> {
-  await ensureLoaded();
+export function notificationStatus(): NotificationStatus {
+  const config = ntfyConfig();
+  return {
+    configured: Boolean(config),
+    url: config?.url ?? "",
+    topic: config?.topic ?? "",
+    recent: [...recent],
+    lastSentAt,
+    lastError,
+  };
+}
+
+export function getRecentNotifications(): AppNotification[] {
   return [...recent];
 }
 
-/**
- * Notifications created at or after `since` (inclusive, so two notifications in
- * the same millisecond are not lost; clients deduplicate by id). Without
- * `since`, returns the recent history for a first-time client.
- */
-export async function pollNotifications(since?: string): Promise<AppNotification[]> {
-  await ensureLoaded();
-  if (!since) return [...recent];
-  return recent.filter(item => item.createdAt >= since);
-}
-
-/** Test helper: clear the in-memory copy (history path is configured separately). */
+/** Test helper: clear the in-memory copy. */
 export function resetNotificationsForTests(): void {
-  recent = [];
-  loaded = false;
+  recent.length = 0;
+  lastSentAt = null;
+  lastError = "";
 }

@@ -1,14 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { computeAiredEpisode } from "../src/services/notifications/airing.js";
-import { configureHistoryPath } from "../src/services/notifications/history.js";
 import {
   broadcast,
-  getRecentNotifications,
-  pollNotifications,
+  notificationStatus,
   resetNotificationsForTests,
 } from "../src/services/notifications/hub.js";
 
@@ -29,12 +24,11 @@ test("computeAiredEpisode catches up on episodes AniList already moved past", ()
   assert.equal(computeAiredEpisode(0, 1, null, now), 0);
 });
 
-test("broadcast persists notifications and poll returns the ones since a timestamp", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "home-server-notifications-"));
-  configureHistoryPath(join(directory, "history.json"));
+test("broadcast keeps the notification for the debug screen even without ntfy", async () => {
+  delete process.env.NTFY_TOPIC;
   resetNotificationsForTests();
 
-  const first = await broadcast({
+  const notification = await broadcast({
     type: "episode-aired",
     title: "Haikyuu!!",
     body: "Episodio 17 disponibile",
@@ -42,26 +36,9 @@ test("broadcast persists notifications and poll returns the ones since a timesta
     episode: 17,
     createdAt: "2026-12-01T10:00:00.000Z",
   });
-  const second = await broadcast({
-    type: "test",
-    title: "Notifica di test",
-    body: "ciao",
-    createdAt: "2026-12-01T10:01:00.000Z",
-  });
 
-  const recent = await getRecentNotifications();
-  assert.deepEqual(recent.map(item => item.id), [second.id, first.id]);
-
-  const sinceFirst = await pollNotifications(first.createdAt);
-  assert.deepEqual(sinceFirst.map(item => item.id), [second.id, first.id]);
-
-  const sinceSecond = await pollNotifications(second.createdAt);
-  assert.deepEqual(sinceSecond.map(item => item.id), [second.id]);
-
-  // A restart reloads the file.
-  resetNotificationsForTests();
-  const reloaded = await getRecentNotifications();
-  assert.deepEqual(reloaded.map(item => item.id), [second.id, first.id]);
-
-  await rm(directory, { recursive: true, force: true });
+  const status = notificationStatus();
+  assert.equal(status.configured, false);
+  assert.equal(status.recent[0]?.id, notification.id);
+  assert.equal(status.lastError, "ntfy non configurato");
 });

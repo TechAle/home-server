@@ -15,4 +15,7 @@ export const queryKeys = {
   foundry: {
     status: ['foundry', 'status'] as const,
   },
+  notifications: {
+    status: ['notifications', 'status'] as const,
+  },
 };

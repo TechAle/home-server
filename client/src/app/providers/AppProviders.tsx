@@ -4,42 +4,18 @@ import {RootNavigator} from '../navigation/RootNavigator';
 import {VantaLayer} from '../../components/ui/VantaLayer';
 import {initLocalDownloads} from '../../downloads/localDownloads';
 import {useAppActive} from '../../hooks/useAppActive';
-import {
-  pollNotificationsNow,
-  startNotificationPolling,
-  stopNotificationPolling,
-} from '../../notifications/notifications';
 import {useAuthStore} from '../../store/auth';
-import {useSettingsStore} from '../../store/settings';
 import {useTheme} from '../../theme';
 import {QueryProvider} from './QueryProvider';
 
 function RootShell() {
   const theme = useTheme();
   const token = useAuthStore(state => state.token);
-  const offline = useAuthStore(state => state.offline);
-  const baseUrl = useSettingsStore(state => state.baseUrl);
   const appActive = useAppActive();
 
   useEffect(() => {
     void initLocalDownloads();
   }, []);
-
-  // POST polling is the subscription: no socket to keep alive in background.
-  useEffect(() => {
-    if (token && !offline) {
-      startNotificationPolling(token, baseUrl);
-    } else {
-      stopNotificationPolling();
-    }
-    return () => stopNotificationPolling();
-  }, [token, offline, baseUrl]);
-
-  useEffect(() => {
-    if (appActive && token && !offline) {
-      void pollNotificationsNow();
-    }
-  }, [appActive, token, offline, baseUrl]);
 
   /**
    * Vanta is REALLY HEAVY, so we need to be sure to disable it when the theme is not dark

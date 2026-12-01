@@ -12,7 +12,7 @@ import {ServiceCard} from '../../components/ui/ServiceCard';
 import type {StatusTone} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
-import {useNotifications} from '../../notifications/notifications';
+import {useNotificationStatus} from '../../queries/notifications';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {FoundryCard} from './FoundryCard';
 import {
@@ -85,9 +85,7 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
 
   const username = useAuthStore(state => state.username) ?? 'utente';
   const now = useNow();
-  const notificationStatus = useNotifications(state => state.status);
-  const notificationCount = useNotifications(state => state.items.length);
-  const lastPollAt = useNotifications(state => state.lastPollAt);
+  const notifications = useNotificationStatus();
   const info = useComputerInfo();
   const resources = useSystemResources();
   const anime = useAnimeLinks();
@@ -206,27 +204,38 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
       key="debug"
       icon="D"
       title="Debug"
-      subtitle="Notifiche · polling · diagnostica"
+      subtitle="ntfy · notifiche · diagnostica"
       status={
-        notificationStatus === 'polling'
-          ? {tone: 'ok', label: 'polling'}
-          : notificationStatus === 'error'
-            ? {tone: 'danger', label: 'errore'}
-            : {tone: 'muted', label: 'non attivo'}
+        notifications.isError
+          ? {tone: 'danger', label: 'errore'}
+          : notifications.isPending
+            ? {tone: 'muted', label: 'carico'}
+            : notifications.data?.configured
+              ? {tone: 'ok', label: 'ntfy'}
+              : {tone: 'muted', label: 'non config'}
       }
       onPress={() => onOpen('debug')}
       stats={[
         {
-          label: 'Polling',
-          value: notificationStatus === 'polling' ? 'attivo' : 'fermo',
+          label: 'ntfy',
+          value: notifications.data?.configured ? 'attivo' : 'non config',
         },
-        {label: 'Notifiche', value: String(notificationCount)},
         {
-          label: 'Ultimo',
-          value: lastPollAt ? formatAgo(Date.parse(lastPollAt), now) : '—',
+          label: 'Ultimo invio',
+          value: notifications.data?.lastSentAt
+            ? formatAgo(Date.parse(notifications.data.lastSentAt), now)
+            : '—',
+        },
+        {
+          label: 'Inviati',
+          value: String(notifications.data?.recent.length ?? 0),
         },
       ]}
-      footer="Log e diagnostica"
+      footer={
+        notifications.isError
+          ? errorMessage(notifications.error)
+          : 'Topic e diagnostica'
+      }
     />,
   ];
 
