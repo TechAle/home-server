@@ -9,7 +9,7 @@ import type {
 } from '../types/downloads';
 import {MAX_CONCURRENT_DOWNLOADS} from './constants';
 import {ensureDownloadsDir, fileUri, removeFile} from './paths';
-import {useLocalDownloads} from './store';
+import {useLocalDownloads} from '../store/downloads';
 import {androidTransfer} from './transfers/android';
 import {macosTransfer} from './transfers/macos';
 

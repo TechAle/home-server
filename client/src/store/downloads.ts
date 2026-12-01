@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
 import {createJSONStorage, persist} from 'zustand/middleware';
-import type {LocalDownload, LocalDownloadsState} from '../types/downloads';
+import type {LocalDownloadsState} from '../types/downloads';
 
 export const useLocalDownloads = create<LocalDownloadsState>()(
   persist(
@@ -34,10 +34,3 @@ export const useLocalDownloads = create<LocalDownloadsState>()(
     },
   ),
 );
-
-export function patchJob(
-  id: string,
-  patch: Partial<LocalDownload>,
-): void {
-  useLocalDownloads.getState().patchJob(id, patch);
-}

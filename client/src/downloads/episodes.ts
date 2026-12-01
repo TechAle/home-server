@@ -4,7 +4,7 @@ import type {LocalDownload} from '../types/downloads';
 import {usePlaybackStore} from '../store/playback';
 import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, fileUri, removeFile} from './paths';
 import {downloadQueue} from './queue';
-import {useLocalDownloads} from './store';
+import {useLocalDownloads} from '../store/downloads';
 
 const patch = (id: string, changes: Partial<LocalDownload>) =>
   useLocalDownloads.getState().patchJob(id, changes);

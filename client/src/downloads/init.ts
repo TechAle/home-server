@@ -1,6 +1,6 @@
 import {cleanupPlayerPages, ensureDownloadsDir} from './paths';
 import {downloadQueue} from './queue';
-import {useLocalDownloads} from './store';
+import {useLocalDownloads} from '../store/downloads';
 
 let initPromise: Promise<void> | null = null;
 

@@ -6,4 +6,4 @@ export {
 } from './episodes';
 export {initLocalDownloads} from './init';
 export {DOWNLOADS_DIR, downloadId} from './paths';
-export {useLocalDownloads} from './store';
+export {useLocalDownloads} from '../store/downloads';

@@ -1,7 +1,7 @@
 import {PermissionsAndroid, Platform} from 'react-native';
 import {MAX_CONCURRENT_DOWNLOADS} from '../constants';
 import {fileUri} from '../paths';
-import {useLocalDownloads} from '../store';
+import {useLocalDownloads} from '../../store/downloads';
 import type {LocalDownload, TransferAdapter, TransferEvents} from '../../types/downloads';
 
 type BackgroundDownloader = typeof import('@kesha-antonov/react-native-background-downloader');
