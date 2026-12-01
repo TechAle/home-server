@@ -12,16 +12,10 @@ import {AniListCard} from '../../components/cards/AniListCard';
 import {FoundryCard} from '../../components/cards/FoundryCard';
 import {ServiceCard} from '../../components/cards/ServiceCard';
 import type {StatusTone} from '../../components/ui/StatusBadge';
-import {useNow} from '../../hooks/useNow';
 import {useNotificationStatus} from '../../queries/notifications';
 import {useWindowSize} from '../../hooks/useWindowSize';
-import {
-  formatAgo,
-  formatGib,
-  formatPercent,
-  formatTemperature,
-} from '../../lib/format';
-import {useAnimeLinks} from '../../queries/anilist';
+import {formatGib, formatPercent, formatTemperature} from '../../lib/format';
+import {useAniListStatus, useAnimeLinks} from '../../queries/anilist';
 import {
   useComputerInfo,
   useSystemResources,
@@ -46,8 +40,8 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const {width} = useWindowSize();
 
   const username = useAuthStore(state => state.username) ?? 'utente';
-  const now = useNow();
   const notifications = useNotificationStatus();
+  const aniListStatus = useAniListStatus();
   const info = useComputerInfo();
   const resources = useSystemResources();
   const anime = useAnimeLinks();
@@ -183,14 +177,14 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
           value: notifications.data?.configured ? 'attivo' : 'non config',
         },
         {
-          label: 'Ultimo invio',
-          value: notifications.data?.lastSentAt
-            ? formatAgo(Date.parse(notifications.data.lastSentAt), now)
-            : '—',
-        },
-        {
-          label: 'Inviati',
-          value: String(notifications.data?.recent.length ?? 0),
+          label: 'AniList',
+          value: aniListStatus.isPending
+            ? '…'
+            : aniListStatus.isError
+              ? 'errore'
+              : aniListStatus.data?.configured
+                ? 'collegato'
+                : 'mancante',
         },
       ]}
     />,
