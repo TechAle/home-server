@@ -3,21 +3,16 @@ import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
 import {TextField} from '../ui/TextField';
-import {
-  downloadEpisode,
-  removeLocalDownload,
-  useLocalDownloads,
-} from '../../downloads';
+import {downloadEpisode, removeLocalDownload} from '../../downloads';
 import {errorMessage} from '../../lib/errors';
+import {useLocalDownloads} from '../../store/downloads';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeDownloadRequest} from '../../types/api';
 import type {LocalDownload} from '../../types/downloads';
 
-export type EpisodeDownloadsRequest = AnimeDownloadRequest;
-
 interface EpisodeDownloadsOverlayProps {
   /** Anime context; omit to open the global completed-downloads library. */
-  request?: EpisodeDownloadsRequest | null;
+  request?: AnimeDownloadRequest | null;
   initialTab?: Tab;
   onWatch?: (episode: number, playUrl: string) => void;
   onWatchSaved: (job: LocalDownload) => void;

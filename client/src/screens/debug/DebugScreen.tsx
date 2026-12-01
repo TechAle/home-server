@@ -7,16 +7,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  runAiringCheck,
-  sendTestNotification,
-  updateNotificationConfig,
-} from '../../api/notifications';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
-import {useLocalDownloads} from '../../downloads';
+import {useLocalDownloads} from '../../store/downloads';
 import {errorMessage} from '../../lib/errors';
-import {useNotificationStatus} from '../../queries/notifications';
+import {
+  useNotificationStatus,
+  useRunAiringCheck,
+  useSendTestNotification,
+  useUpdateNotificationConfig,
+} from '../../queries/notifications';
 import {useAuthStore} from '../../store/auth';
 import {useSettingsStore} from '../../store/settings';
 import {cursorPointer, useTheme} from '../../theme';
@@ -79,6 +79,9 @@ export function DebugScreen() {
   const [topicDirty, setTopicDirty] = useState(false);
 
   const statusQuery = useNotificationStatus();
+  const testNotification = useSendTestNotification();
+  const airingCheck = useRunAiringCheck();
+  const updateConfig = useUpdateNotificationConfig();
   const status = statusQuery.data;
 
   useEffect(() => {
@@ -114,13 +117,13 @@ export function DebugScreen() {
 
   const test = () =>
     run(async () => {
-      await sendTestNotification();
+      await testNotification.mutateAsync();
       setFeedback('Notifica pubblicata su ntfy.');
     });
 
   const check = () =>
     run(async () => {
-      const result = await runAiringCheck();
+      const result = await airingCheck.mutateAsync();
       setFeedback(
         result.notified === 0
           ? 'Nessun nuovo episodio.'
@@ -130,7 +133,7 @@ export function DebugScreen() {
 
   const saveTopic = () =>
     run(async () => {
-      await updateNotificationConfig({topic: topicDraft});
+      await updateConfig.mutateAsync({topic: topicDraft});
       setTopicDirty(false);
       setFeedback('Topic aggiornato sul server.');
     });

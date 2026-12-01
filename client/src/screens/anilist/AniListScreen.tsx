@@ -18,27 +18,14 @@ import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
 import {cursorPointer, useTheme} from '../../theme';
-import type {AnimeListStatus} from '../../types/api';
+import type {AnimeDownloadRequest, AnimeListStatus} from '../../types/api';
+import type {EpisodeSelection, EpisodeStream} from '../../types/anilist';
 import type {LocalDownload} from '../../types/downloads';
 import {EpisodeActions} from '../../components/anilist/EpisodeActions';
-import {
-  EpisodeDownloadsOverlay,
-  type EpisodeDownloadsRequest,
-} from '../../components/anilist/EpisodeDownloadsOverlay';
+import {EpisodeDownloadsOverlay} from '../../components/anilist/EpisodeDownloadsOverlay';
 
 interface AniListScreenProps {
-  onPlay: (stream: {
-    title: string;
-    url: string;
-    mediaId: number;
-    progress: number;
-    episode: number;
-    status: AnimeListStatus;
-    episodes: number;
-    episodeBase: string;
-    mode: 'stream' | 'file';
-    playUrl?: string;
-  }) => void;
+  onPlay: (stream: EpisodeStream) => void;
 }
 
 type AnimeFilter = 'all' | 'watching' | 'planning' | 'rewatch';
@@ -74,17 +61,8 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     title: string;
     message: string;
   } | null>(null);
-  const [choice, setChoice] = useState<{
-    title: string;
-    episode: number;
-    url: string;
-    mediaId: number;
-    progress: number;
-    episodes: number;
-    episodeBase: string;
-    status: AnimeListStatus;
-  } | null>(null);
-  const [download, setDownload] = useState<EpisodeDownloadsRequest | null>(null);
+  const [choice, setChoice] = useState<EpisodeSelection | null>(null);
+  const [download, setDownload] = useState<AnimeDownloadRequest | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
   const refresh = async () => {

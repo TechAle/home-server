@@ -1,10 +1,7 @@
 import {FileSystem} from 'react-native-file-access';
 import {resolveAnimeMedia} from '@/api/anilist';
-import {
-  downloadEpisode,
-  removeWatchedDownloads,
-  useLocalDownloads,
-} from '@/downloads';
+import {downloadEpisode, removeWatchedDownloads} from '@/downloads';
+import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
 import type {AnimeDownloadRequest} from '@/types/api';
 import type {LocalDownload} from '@/types/downloads';

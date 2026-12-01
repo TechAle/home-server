@@ -1,4 +1,5 @@
-import {downloadId, useLocalDownloads} from '@/downloads';
+import {downloadId} from '@/downloads';
+import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
 import type {LocalDownload} from '@/types/downloads';
 

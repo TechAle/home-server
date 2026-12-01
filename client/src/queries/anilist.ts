@@ -1,4 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import type {QueryClient} from '@tanstack/react-query';
 import {
   deleteAnimeDownload,
   fetchAllAnimeDownloads,
@@ -9,6 +10,7 @@ import {
   markAnimeWatched,
   startAnimeDownload,
 } from '../api/anilist';
+import type {AnimeDownload} from '../types/api';
 import {queryKeys} from './keys';
 import {useAuthStore} from '../store/auth';
 
@@ -96,6 +98,18 @@ export function useAnimeDownloads(title: string) {
       )
         ? 1500
         : false,
+  });
+}
+
+/** Imperative, cached read for the player when jumping to another episode. */
+export function getAnimeDownloads(
+  queryClient: QueryClient,
+  title: string,
+): Promise<AnimeDownload[]> {
+  return queryClient.fetchQuery({
+    queryKey: queryKeys.anilist.downloads(title),
+    queryFn: () => fetchAnimeDownloads(title),
+    staleTime: 5_000,
   });
 }
 

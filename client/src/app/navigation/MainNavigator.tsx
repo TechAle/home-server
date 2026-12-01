@@ -18,6 +18,7 @@ import {RaspberryScreen} from '../../screens/raspberry/RaspberryScreen';
 import {EpisodePlayer} from '../../components/anilist/EpisodePlayer';
 import {useAuthStore} from '../../store/auth';
 import {Drawer} from './Drawer';
+import type {EpisodeStream} from '../../types/anilist';
 import type {MainRoute} from '../../types/navigation';
 import {TopBar} from './TopBar';
 
@@ -28,18 +29,7 @@ export function MainNavigator() {
   const [route, setRoute] = useState<MainRoute>(offline ? 'anilist' : 'dashboard');
   const [drawerOpen, setDrawerOpen] = useState(false);
   // We need this here because the video player is in the main navigation
-  const [stream, setStream] = useState<{
-    title: string;
-    url: string;
-    mediaId: number;
-    progress: number;
-    episode: number;
-    status: 'CURRENT' | 'PLANNING' | 'REPEATING';
-    episodes: number;
-    episodeBase: string;
-    mode: 'stream' | 'file';
-    playUrl?: string;
-  } | null>(null);
+  const [stream, setStream] = useState<EpisodeStream | null>(null);
 
   const navigate = (next: MainRoute) => {
     setRoute(next);
