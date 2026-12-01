@@ -1,6 +1,9 @@
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import AnilistManager, { type ToWatch } from "../src/services/executables/anilist-manager.js";
+import { resetAniListTokenForTests } from "../src/services/anilist/token.js";
+
+beforeEach(() => resetAniListTokenForTests());
 
 test("getAnime keeps airing titles with link [] and a nextEpisode schedule", async (t) => {
   const original = globalThis.fetch;

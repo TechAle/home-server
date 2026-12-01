@@ -61,7 +61,7 @@ digraph architecture {
     color="#cbd5e1";
     style="rounded,dashed";
 
-    api      [label="Express API\nBearer token · rate limit\n25 rotte", fillcolor="#e3f2fd"];
+    api      [label="Express API\nBearer token · rate limit\n28 rotte", fillcolor="#e3f2fd"];
     services [label="6 servizi\nAniList · Anime · Auth\nComputer · Foundry\nNotifiche", fillcolor="#e3f2fd"];
     db       [label="SQLite\nusers · sessions", shape=cylinder, fillcolor="#f3e8ff"];
     helper   [label="Foundry helper\n127.0.0.1:5050", fillcolor="#f1f5f9"];

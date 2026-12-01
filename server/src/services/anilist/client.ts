@@ -49,6 +49,8 @@ export interface AniListClient {
     progress: number,
     status?: "CURRENT" | "REPEATING",
   ): Promise<void>;
+  /** Check that the token is accepted by AniList (Viewer query). */
+  validate(): Promise<void>;
 }
 
 export interface AniListClientOptions {
@@ -69,7 +71,7 @@ export function createAniListClient({
     variables: Record<string, unknown> = {},
   ): Promise<AniListResponse<T>> {
     if (!accessToken) {
-      throw Object.assign(new Error("AniList token missing: set ANILIST_ACCESS_TOKEN in server/.env"), {
+      throw Object.assign(new Error("AniList token missing: set it in Debug or ANILIST_ACCESS_TOKEN in server/.env"), {
         status: 503,
       });
     }
@@ -178,5 +180,9 @@ export function createAniListClient({
     }
   }
 
-  return { trackedAnime, saveProgress };
+  async function validate(): Promise<void> {
+    await currentUserId();
+  }
+
+  return { trackedAnime, saveProgress, validate };
 }

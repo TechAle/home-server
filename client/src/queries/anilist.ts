@@ -1,18 +1,53 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {QueryClient} from '@tanstack/react-query';
 import {
+  clearAniListToken,
   deleteAnimeDownload,
   fetchAllAnimeDownloads,
+  fetchAniListStatus,
   fetchAnimeDownload,
   fetchAnimeDownloads,
   fetchAnimeLinks,
   markAnimeRewatch,
   markAnimeWatched,
   startAnimeDownload,
+  updateAniListToken,
 } from '../api/anilist';
 import type {AnimeDownload} from '../types/api';
 import {queryKeys} from './keys';
 import {useAuthStore} from '../store/auth';
+
+/** Token state shown by the Debug screen. Never includes the token itself. */
+export function useAniListStatus() {
+  return useQuery({
+    queryKey: queryKeys.anilist.status,
+    queryFn: fetchAniListStatus,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useUpdateAniListToken() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateAniListToken,
+    onSuccess: () => {
+      queryClient.invalidateQueries({queryKey: queryKeys.anilist.status});
+      queryClient.invalidateQueries({queryKey: queryKeys.anilist.toWatch});
+    },
+  });
+}
+
+export function useClearAniListToken() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: clearAniListToken,
+    onSuccess: () => {
+      queryClient.invalidateQueries({queryKey: queryKeys.anilist.status});
+      queryClient.invalidateQueries({queryKey: queryKeys.anilist.toWatch});
+    },
+  });
+}
 
 /** The server caches AniSaturn for six hours; keep the client copy fresh too. */
 export function useAnimeLinks() {

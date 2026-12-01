@@ -10,6 +10,17 @@ import { route, scheduledTask } from "../../rules.js";
 import { createAniListClient, type AniListClient, type AniListEntry } from "../anilist/client.js";
 import { nextEpisodeLink } from "../anilist/links.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
+import {
+  anilistAuthorizeUrl,
+  exchangeAniListCode,
+  parseAniListCredential,
+} from "../anilist/oauth.js";
+import {
+  clearAniListToken,
+  previewAniListToken,
+  runtimeAniListToken,
+  saveAniListToken,
+} from "../anilist/token.js";
 import { broadcast } from "../notifications/hub.js";
 import { computeAiredEpisode } from "../notifications/airing.js";
 import { loadNotifiedState, saveNotifiedState } from "../notifications/state.js";
@@ -30,6 +41,16 @@ export interface AnimeToWatch {
 
 export type ToWatch = Record<string, AnimeToWatch>;
 
+export interface AniListAuthStatus {
+  configured: boolean;
+  tokenSource: "runtime" | "env" | "none";
+  tokenPreview: string;
+  clientId: string;
+  clientSecretConfigured: boolean;
+  redirectUri: string;
+  authorizeUrl: string;
+}
+
 interface Candidate {
   entry: AniListEntry;
   title: string;
@@ -39,6 +60,7 @@ interface Candidate {
 
 export default class AnilistManager {
   #client: AniListClient | null = null;
+  #clientToken = "";
   #log: Logger = console;
 
   api = "https://graphql.anilist.co";
@@ -53,13 +75,94 @@ export default class AnilistManager {
     this.#log = log;
     // Rebuild lazily with the new token/API on the next request.
     this.#client = null;
+    this.#clientToken = "";
     return this;
   }
 
   get client(): AniListClient {
-    this.#client ??= createAniListClient({ api: this.api, accessToken: this.accessToken });
+    const token = runtimeAniListToken() || this.accessToken;
+    if (!this.#client || this.#clientToken !== token) {
+      this.#clientToken = token;
+      this.#client = createAniListClient({ api: this.api, accessToken: token });
+    }
     return this.#client;
   }
+
+  /** Token state for the Debug screen; never returns the token itself. */
+  private authStatus(): AniListAuthStatus {
+    const runtime = runtimeAniListToken();
+    const token = runtime || this.accessToken;
+    return {
+      configured: Boolean(token),
+      tokenSource: runtime ? "runtime" : this.accessToken ? "env" : "none",
+      tokenPreview: previewAniListToken(token),
+      clientId: this.clientId,
+      clientSecretConfigured: Boolean(this.clientSecret),
+      redirectUri: this.redirectUri,
+      authorizeUrl: anilistAuthorizeUrl(this.clientId, this.redirectUri),
+    };
+  }
+
+  status = route("/anilist/status", ["GET"])(async () => this.authStatus());
+
+  /** Save a pasted token, or exchange an OAuth code / redirect URL. */
+  updateConfig = route("/anilist/config", ["PUT"])(async req => {
+    const body: unknown = req.body;
+    const payload =
+      body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const tokenValue = typeof payload.token === "string" ? payload.token : "";
+    const codeValue = typeof payload.code === "string" ? payload.code : "";
+    if (!tokenValue.trim() && !codeValue.trim()) {
+      throw Object.assign(new Error("Inserisci un token o un codice AniList."), {
+        status: 400,
+      });
+    }
+
+    const oauth = {
+      clientId: this.clientId,
+      clientSecret: this.clientSecret,
+      redirectUri: this.redirectUri,
+    };
+
+    let token = "";
+    if (codeValue.trim()) {
+      token = await exchangeAniListCode(codeValue, oauth);
+    } else {
+      const parsed = parseAniListCredential(tokenValue);
+      token = parsed.token ?? "";
+      if (!token && parsed.code) {
+        token = await exchangeAniListCode(parsed.code, oauth);
+      }
+    }
+    if (!token) {
+      throw Object.assign(new Error("Token AniList non valido."), { status: 400 });
+    }
+
+    saveAniListToken(token);
+    this.#client = null;
+    this.#clientToken = "";
+
+    // Do not make the Debug screen wait on AniList for the status response, but
+    // tell the user whether the new token is actually accepted.
+    let verified = true;
+    let verifyError = "";
+    try {
+      await createAniListClient({ api: this.api, accessToken: token }).validate();
+    } catch (error) {
+      verified = false;
+      verifyError = error instanceof Error ? error.message : String(error);
+    }
+
+    return { ...this.authStatus(), verified, verifyError };
+  });
+
+  /** Go back to the token in server/.env. */
+  clearConfig = route("/anilist/config", ["DELETE"])(async () => {
+    clearAniListToken();
+    this.#client = null;
+    this.#clientToken = "";
+    return this.authStatus();
+  });
 
   getAnime = route("/get_anime", ["GET"])(async (): Promise<ToWatch> => {
     const tracked = await this.client.trackedAnime();

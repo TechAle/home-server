@@ -1,4 +1,7 @@
 import type {
+  AniListAuthStatus,
+  AniListCredentialInput,
+  AniListTokenResult,
   AnimeDownload,
   AnimeDownloadStart,
   AnimeMedia,
@@ -18,6 +21,25 @@ function withAbsolutePlayUrl(job: AnimeDownload): AnimeDownload {
 
 export function fetchAnimeLinks(): Promise<ToWatch> {
   return request<ToWatch>('/get_anime');
+}
+
+export function fetchAniListStatus(): Promise<AniListAuthStatus> {
+  return request<AniListAuthStatus>('/anilist/status');
+}
+
+/** Save a token or exchange an OAuth code/redirect URL. */
+export function updateAniListToken(
+  input: AniListCredentialInput,
+): Promise<AniListTokenResult> {
+  return request<AniListTokenResult>('/anilist/config', {
+    method: 'PUT',
+    body: input,
+  });
+}
+
+/** Remove the runtime token and fall back to server/.env. */
+export function clearAniListToken(): Promise<AniListAuthStatus> {
+  return request<AniListAuthStatus>('/anilist/config', {method: 'DELETE'});
 }
 
 /** Resolve the signed MP4 on the server; the bytes are downloaded by the client. */

@@ -369,6 +369,23 @@
         </div>
         <p class="muted">Tutti gli store persistiti passano da <code class="inline">store/storage.ts</code>, unico punto che usa AsyncStorage. L’idratazione attende <code class="inline">store/hydrate.ts</code>. Lo store Foundry è solo UI e non viene persistito.</p>
 
+        <h3>Token AniList</h3>
+        <p>
+          La schermata <strong>Debug</strong> mostra lo stato del token senza
+          esporlo e permette di:
+        </p>
+        <ul>
+          <li>incollare un token esistente, un codice OAuth o l’intero URL di redirect;</li>
+          <li>aprire AniList con <strong>Genera codice</strong> e far scambiare il codice al server;</li>
+          <li>rimuovere il token runtime e tornare a <code class="inline">ANILIST_ACCESS_TOKEN</code>.</li>
+        </ul>
+        <p>
+          Il token salvato finisce in
+          <code class="inline">server/data/anilist-config.json</code> (permessi 600)
+          e ha priorità sul valore del <code class="inline">.env</code>. Il
+          client secret resta solo sul server.
+        </p>
+
         <h3>Comandi</h3>
         <pre class="code"><code>cd client
 yarn install
@@ -449,6 +466,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>Download legacy</td><td><code>server/data/downloads</code></td></tr>
               <tr><td>Segreti</td><td><code>server/.env</code> (ignorato da git)</td></tr>
               <tr><td>Config non segreta</td><td><code>server/configuration.json</code></td></tr>
+              <tr><td>Token AniList runtime</td><td><code>server/data/anilist-config.json</code></td></tr>
               <tr><td>Topic ntfy runtime</td><td><code>server/data/notifications-config.json</code></td></tr>
               <tr><td>Ultimo episodio notificato</td><td><code>server/data/notifications-state.json</code></td></tr>
             </tbody>
@@ -487,6 +505,9 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>GET</td><td><code>/get_anime</code></td><td>anime in visione/pianificati/rewatch</td></tr>
               <tr><td>POST</td><td><code>/anime/watched</code></td><td>salva progresso e stato</td></tr>
               <tr><td>POST</td><td><code>/anime/rewatch</code></td><td>passa a REPEATING da un progresso</td></tr>
+              <tr><td>GET</td><td><code>/anilist/status</code></td><td>stato del token AniList (token mai esposto)</td></tr>
+              <tr><td>PUT</td><td><code>/anilist/config</code></td><td>salva un token o scambia un codice OAuth</td></tr>
+              <tr><td>DELETE</td><td><code>/anilist/config</code></td><td>rimuove il token runtime, torna al <code>.env</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -577,7 +598,7 @@ npm start                # http://127.0.0.1:5000</code></pre>
           <table>
             <thead><tr><th>Variabile</th><th>Uso</th></tr></thead>
             <tbody>
-              <tr><td><code>ANILIST_ACCESS_TOKEN</code></td><td>token OAuth AniList</td></tr>
+              <tr><td><code>ANILIST_ACCESS_TOKEN</code></td><td>token OAuth AniList di default; può essere sostituito da Debug</td></tr>
               <tr><td><code>ANILIST_CLIENT_SECRET</code></td><td>client secret OAuth</td></tr>
               <tr><td><code>REGISTRATION_KEY</code></td><td>chiave statica per <code>/auth/register</code>; vuota = registrazione disabilitata</td></tr>
               <tr><td><code>DATABASE_PATH</code></td><td>percorso SQLite (default <code>data/home-server.db</code>)</td></tr>

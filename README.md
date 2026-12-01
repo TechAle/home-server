@@ -55,10 +55,18 @@ versionato; `server/.env` è ignorato da git.
 | Variabile | Dove si trova |
 |---|---|
 | `ANILIST_CLIENT_SECRET` | <https://anilist.co/settings/developer> (si può rigenerare) |
-| `ANILIST_ACCESS_TOKEN` | Flusso OAuth AniList (authorization code); dura circa un anno |
+| `ANILIST_ACCESS_TOKEN` | Flusso OAuth AniList (authorization code); dura circa un anno. Può essere sostituito dalla schermata Debug |
 | `REGISTRATION_KEY` | Una stringa lunga a tua scelta: serve per registrare un utente (vuota = registrazione disattivata) |
 | `NTFY_TOPIC` | Topic ntfy per le notifiche push (vuoto = disattivate) |
 | `NTFY_URL` / `NTFY_TOKEN` | Istanza ntfy e token per topic protetti (default `https://ntfy.sh`) |
+
+### Token AniList
+
+Il token AniList può essere sostituito senza toccare il `.env`: nella schermata
+**Debug** puoi incollare un token, un codice OAuth o l'URL di redirect, oppure
+premere **Genera codice** per aprire l'autorizzazione AniList. Il server scambia
+il codice con il client secret e salva il token in
+`server/data/anilist-config.json`, che ha priorità su `ANILIST_ACCESS_TOKEN`.
 
 ### Notifiche
 

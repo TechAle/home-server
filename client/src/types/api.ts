@@ -165,3 +165,24 @@ export interface NotificationConfigUpdate {
 export interface NotificationCheckResult {
   notified: number;
 }
+
+/** AniList token state shown by the Debug screen. */
+export interface AniListAuthStatus {
+  configured: boolean;
+  tokenSource: 'runtime' | 'env' | 'none';
+  tokenPreview: string;
+  clientId: string;
+  clientSecretConfigured: boolean;
+  redirectUri: string;
+  authorizeUrl: string;
+}
+
+export interface AniListCredentialInput {
+  token?: string;
+  code?: string;
+}
+
+export interface AniListTokenResult extends AniListAuthStatus {
+  verified: boolean;
+  verifyError: string;
+}

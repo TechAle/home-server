@@ -67,6 +67,8 @@ flowchart LR
     GA["GET /get_anime"]
     W["POST /anime/watched"]
     RW["POST /anime/rewatch"]
+    AST["GET /anilist/status"]
+    ASC["PUT/DELETE /anilist/config"]
   end
   subgraph Anime["Anime"]
     MED["POST /anime/media\nresolver MP4"]
@@ -103,6 +105,7 @@ Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
 | Download legacy del server | `server/data/downloads` |
 | Segreti server | `server/.env` (non versionato) |
 | Config non segreta | `server/configuration.json` |
+| Token AniList runtime | `server/data/anilist-config.json` |
 | Topic ntfy runtime | `server/data/notifications-config.json` |
 | Ultimo episodio notificato | `server/data/notifications-state.json` |
 

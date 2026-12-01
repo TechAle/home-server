@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,6 +10,11 @@ import {
 } from 'react-native';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
+import {
+  useAniListStatus,
+  useClearAniListToken,
+  useUpdateAniListToken,
+} from '../../queries/anilist';
 import {useLocalDownloads} from '../../store/downloads';
 import {errorMessage} from '../../lib/errors';
 import {
@@ -77,8 +83,13 @@ export function DebugScreen() {
   const [feedback, setFeedback] = useState('');
   const [topicDraft, setTopicDraft] = useState('');
   const [topicDirty, setTopicDirty] = useState(false);
+  const [aniListDraft, setAniListDraft] = useState('');
 
   const statusQuery = useNotificationStatus();
+  const aniListStatus = useAniListStatus();
+  const aniList = aniListStatus.data;
+  const updateAniList = useUpdateAniListToken();
+  const removeAniListToken = useClearAniListToken();
   const testNotification = useSendTestNotification();
   const airingCheck = useRunAiringCheck();
   const updateConfig = useUpdateNotificationConfig();
@@ -138,6 +149,39 @@ export function DebugScreen() {
       setFeedback('Topic aggiornato sul server.');
     });
 
+  const saveAniList = () =>
+    run(async () => {
+      const result = await updateAniList.mutateAsync({
+        token: aniListDraft.trim(),
+      });
+      setAniListDraft('');
+      setFeedback(
+        result.verified
+          ? 'Token AniList salvato e verificato.'
+          : `Token AniList salvato, ma non verificato: ${
+              result.verifyError || 'errore sconosciuto'
+            }`,
+      );
+    });
+
+  const removeAniList = () =>
+    run(async () => {
+      await removeAniListToken.mutateAsync();
+      setAniListDraft('');
+      setFeedback('Token AniList rimosso: uso quello del file .env.');
+    });
+
+  const generateAniListCode = () => {
+    const url = aniList?.authorizeUrl;
+    if (!url) {
+      setFeedback('Client ID AniList non configurato sul server.');
+      return;
+    }
+    Linking.openURL(url).catch(error => {
+      setFeedback(errorMessage(error));
+    });
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.content}>
@@ -154,6 +198,113 @@ export function DebugScreen() {
         />
 
         <View style={styles.grid}>
+          <Card style={styles.card}>
+            <Text style={[styles.cardTitle, {color: theme.colors.ink}]}>
+              AniList
+            </Text>
+            <View style={styles.statusRow}>
+              <View
+                style={[
+                  styles.dot,
+                  {
+                    backgroundColor: aniList?.configured
+                      ? theme.colors.ok
+                      : theme.colors.muted,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.statusText,
+                  {
+                    color: aniList?.configured
+                      ? theme.colors.ok
+                      : theme.colors.muted,
+                  },
+                ]}>
+                {aniListStatus.isPending
+                  ? 'carico'
+                  : aniList?.configured
+                    ? 'configurato'
+                    : 'token mancante'}
+              </Text>
+            </View>
+            <Row
+              label="Sorgente"
+              value={
+                aniList?.tokenSource === 'runtime'
+                  ? 'Debug'
+                  : aniList?.tokenSource === 'env'
+                    ? '.env'
+                    : '—'
+              }
+            />
+            <Row label="Token" value={aniList?.tokenPreview || '—'} />
+            <Row label="Client ID" value={aniList?.clientId || '—'} />
+            <Row label="Redirect" value={aniList?.redirectUri || '—'} />
+            <Row
+              label="Secret"
+              value={aniList?.clientSecretConfigured ? 'presente' : 'mancante'}
+            />
+            <View style={styles.row}>
+              <Text style={[styles.rowLabel, {color: theme.colors.muted}]}>
+                Token/codice
+              </Text>
+              <TextInput
+                value={aniListDraft}
+                onChangeText={setAniListDraft}
+                placeholder="eyJ... oppure codice OAuth"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[
+                  styles.rowInput,
+                  {
+                    color: theme.colors.ink,
+                    backgroundColor: theme.colors.inputBg,
+                    borderColor: theme.colors.line,
+                  },
+                ]}
+              />
+            </View>
+            <View style={styles.actions}>
+              <Action
+                label="Salva token"
+                onPress={saveAniList}
+                disabled={busy || offline || !aniListDraft.trim()}
+              />
+              <Action
+                label="Genera codice"
+                onPress={generateAniListCode}
+                disabled={
+                  busy ||
+                  offline ||
+                  !aniList?.authorizeUrl ||
+                  !aniList?.clientSecretConfigured
+                }
+              />
+              <Action
+                label="Rimuovi"
+                onPress={removeAniList}
+                disabled={busy || offline || !aniList?.configured}
+              />
+            </View>
+            {aniListStatus.isError ? (
+              <Text style={[styles.error, {color: theme.colors.danger}]}>
+                {errorMessage(aniListStatus.error)}
+              </Text>
+            ) : null}
+            <Text style={[styles.hint, {color: theme.colors.muted}]}>
+              “Genera codice” apre AniList. Dopo l’autorizzazione copia il
+              codice dall’URL di redirect (o incolla il token) e salvalo qui.
+            </Text>
+            {!aniList?.clientSecretConfigured ? (
+              <Text style={[styles.hint, {color: theme.colors.muted}]}>
+                ANILIST_CLIENT_SECRET mancante: puoi solo incollare un token
+                diretto.
+              </Text>
+            ) : null}
+          </Card>
+
           <Card style={styles.card}>
             <Text style={[styles.cardTitle, {color: theme.colors.ink}]}>
               ntfy
