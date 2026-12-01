@@ -5,6 +5,7 @@ export interface EpisodeSelection {
   title: string;
   url: string;
   mediaId: number;
+  idMal?: number | null;
   progress: number;
   episode: number;
   status: AnimeListStatus;

@@ -13,6 +13,7 @@ export interface AniListTitle {
 
 export interface AniListMedia {
   id: number;
+  idMal?: number | null;
   title: AniListTitle;
   startDate?: { year?: number | null } | null;
   episodes?: number | null;

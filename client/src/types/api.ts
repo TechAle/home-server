@@ -61,6 +61,8 @@ export type AnimeListStatus = 'CURRENT' | 'PLANNING' | 'REPEATING';
 
 export interface AnimeToWatch {
   mediaId: number;
+  /** MyAnimeList id, used for community skip times (AniSkip). */
+  idMal?: number | null;
   status: AnimeListStatus;
   progress: number;
   /** Episodes available to download. */
@@ -80,6 +82,7 @@ export interface AnimeDownloadRequest {
   episodes: number;
   episodeBase: string;
   mediaId: number;
+  malId?: number | null;
   status: AnimeListStatus;
 }
 
@@ -191,4 +194,20 @@ export interface AniListCredentialInput {
 export interface AniListTokenResult extends AniListAuthStatus {
   verified: boolean;
   verifyError: string;
+}
+
+export interface SkipInterval {
+  start: number;
+  end: number;
+}
+
+/** Response of /anime/skip-times (AniSkip). */
+export interface AniSkipTimes {
+  found: boolean;
+  intro?: SkipInterval;
+  outro?: SkipInterval;
+  recap?: SkipInterval;
+  episodeLength?: number;
+  fetchedAt: string;
+  source: 'aniskip';
 }

@@ -158,18 +158,27 @@ export function buildLocalVideoJs(startAt: number): string {
   function player() {
     return document.querySelector('video');
   }
+  function post(payload) {
+    try {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+      }
+    } catch (error) {}
+  }
   function report(final) {
     var video = player();
     if (!video) return;
-    try {
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'player-progress',
-          value: video.currentTime,
-          final: !!final
-        }));
-      }
-    } catch (error) {}
+    post({
+      type: 'player-progress',
+      value: video.currentTime,
+      final: !!final
+    });
+  }
+  function reportDuration(video) {
+    if (!video || video.getAttribute('data-duration-sent') === '1') return;
+    if (!isFinite(video.duration) || video.duration <= 0) return;
+    video.setAttribute('data-duration-sent', '1');
+    post({type: 'player-duration', value: video.duration});
   }
   function attach(video) {
     if (!video || video.getAttribute('data-resume-attached') === '1') return;
@@ -177,11 +186,14 @@ export function buildLocalVideoJs(startAt: number): string {
     var last = 0;
     function send(final) {
       var now = Date.now();
-      if (final || now - last >= 5000) {
+      if (final || now - last >= 1000) {
         last = now;
         report(!!final);
       }
     }
+    reportDuration(video);
+    video.addEventListener('loadedmetadata', function () { reportDuration(video); });
+    video.addEventListener('durationchange', function () { reportDuration(video); });
     video.addEventListener('timeupdate', function () { send(false); });
     video.addEventListener('pause', function () { send(true); });
     video.addEventListener('seeked', function () { send(true); });
@@ -194,6 +206,7 @@ export function buildLocalVideoJs(startAt: number): string {
   function applyStart() {
     var video = player();
     if (!video) return;
+    reportDuration(video);
     if (START_AT > 1) {
       var duration = video.duration;
       // Ignore a saved position that is basically the end of the video.

@@ -10,6 +10,7 @@ import type {
 import {MAX_CONCURRENT_DOWNLOADS} from './constants';
 import {ensureDownloadsDir, fileUri, removeFile} from './paths';
 import {useLocalDownloads} from '../store/downloads';
+import {refreshSkipTimes} from './skipTimes';
 import {androidTransfer} from './transfers/android';
 import {macosTransfer} from './transfers/macos';
 
@@ -29,6 +30,7 @@ export interface DownloadQueue {
 export function createDownloadQueue(
   adapter: TransferAdapter,
   concurrency = MAX_CONCURRENT_DOWNLOADS,
+  onDone?: (id: string) => void,
 ): DownloadQueue {
   const activeTasks = new Map<string, () => Promise<void> | void>();
   const starting = new Set<string>();
@@ -74,6 +76,7 @@ export function createDownloadQueue(
       playUrl: fileUri(filePath),
       error: undefined,
     });
+    onDone?.(id);
     void pump();
   }
 
@@ -256,4 +259,8 @@ export function createDownloadQueue(
 
 export const downloadQueue = createDownloadQueue(
   Platform.OS === 'android' ? androidTransfer : macosTransfer,
+  MAX_CONCURRENT_DOWNLOADS,
+  id => {
+    void refreshSkipTimes(id);
+  },
 );

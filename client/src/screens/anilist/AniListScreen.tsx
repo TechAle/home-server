@@ -411,6 +411,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                         episode: item.progress + 1,
                         url: item.link[0],
                         mediaId: item.mediaId,
+                        idMal: item.idMal ?? null,
                         progress: item.progress,
                         // Fallbacks keep the action working with a cache created
                         // before episodes/episodeBase existed.
@@ -491,6 +492,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             episodes: choice.episodes,
             episodeBase: choice.episodeBase,
             mediaId: choice.mediaId,
+            malId: choice.idMal ?? null,
             status: choice.status,
           });
           setChoice(null);

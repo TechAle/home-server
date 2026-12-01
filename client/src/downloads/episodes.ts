@@ -46,6 +46,7 @@ export async function downloadEpisode(
     title: request.title,
     episode,
     mediaId: request.mediaId,
+    malId: request.malId ?? null,
     episodeBase: request.episodeBase,
     animeStatus: request.status,
     animeProgress: request.progress,

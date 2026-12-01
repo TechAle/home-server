@@ -1,6 +1,22 @@
-import type {AnimeDownloadStatus} from './api';
+import type {AnimeDownloadStatus, SkipInterval} from './api';
 
 export type LocalDownloadStatus = AnimeDownloadStatus;
+
+export type SkipStatus = 'loading' | 'ok' | 'not-found' | 'error';
+
+/** Intro/outro data saved with a completed download. */
+export interface LocalSkipData {
+  status: SkipStatus;
+  intro?: SkipInterval;
+  outro?: SkipInterval;
+  recap?: SkipInterval;
+  /** Episode length returned by AniSkip. */
+  episodeLength?: number;
+  /** Local duration used for the lookup. */
+  duration?: number;
+  fetchedAt?: string;
+  error?: string;
+}
 
 /** A download owned by this device, keyed by title + episode. */
 export interface LocalDownload {
@@ -8,6 +24,8 @@ export interface LocalDownload {
   title: string;
   episode: number;
   mediaId: number;
+  /** MyAnimeList id, used to fetch skip times. */
+  malId?: number | null;
   episodeBase: string;
   animeStatus: string;
   animeProgress: number;
@@ -18,6 +36,7 @@ export interface LocalDownload {
   total: number;
   error?: string;
   createdAt: number;
+  skip?: LocalSkipData;
 }
 
 export interface LocalDownloadsState {

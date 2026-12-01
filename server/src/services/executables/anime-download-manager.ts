@@ -16,6 +16,7 @@ import {
   type DownloadView,
 } from "../anime/downloads.js";
 import { assertEpisodePage, resolveEpisodeMp4 } from "../anime/stream.js";
+import { fetchSkipTimes } from "../anime/skip-times.js";
 
 const MEDIA_HEADERS = {
   Accept: "video/mp4,*/*",
@@ -45,6 +46,27 @@ export default class AnimeDownloadManager {
       url: await resolveEpisodeMp4(page.toString()),
       headers: MEDIA_HEADERS,
     };
+  });
+
+  /** Intro/outro/recap timestamps for a downloaded episode. */
+  skipTimes = route("/anime/skip-times", ["GET"])(async (req) => {
+    const malId = Number(req.query.malId);
+    const episode = Number(req.query.episode);
+    const duration = Number(req.query.duration);
+    if (
+      !Number.isInteger(malId) ||
+      malId <= 0 ||
+      !Number.isInteger(episode) ||
+      episode <= 0 ||
+      !Number.isFinite(duration) ||
+      duration <= 0
+    ) {
+      throw Object.assign(
+        new Error("malId, episode and duration must be positive numbers."),
+        { status: 400 },
+      );
+    }
+    return fetchSkipTimes(malId, episode, duration);
   });
 
   start = route("/anime/download", ["POST"])(async (req): Promise<DownloadView> => {

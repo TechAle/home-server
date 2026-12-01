@@ -81,6 +81,7 @@ test("getAnime keeps airing titles with link [] and a nextEpisode schedule", asy
   ]);
   assert.deepEqual(toWatch["The World's Strongest Witch"], {
     mediaId: 101,
+    idMal: null,
     status: "CURRENT",
     progress: 6,
     episodes: 6,
@@ -90,6 +91,7 @@ test("getAnime keeps airing titles with link [] and a nextEpisode schedule", asy
   });
   assert.deepEqual(toWatch["Frieren: Beyond Journey's End"], {
     mediaId: 202,
+    idMal: null,
     status: "PLANNING",
     progress: 0,
     episodes: 28,

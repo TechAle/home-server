@@ -17,6 +17,7 @@ import {
   useStartAniListOAuth,
   useUpdateAniListToken,
 } from '../../queries/anilist';
+import {refreshAllSkipTimes} from '../../downloads';
 import {queryKeys} from '../../queries/keys';
 import {useLocalDownloads} from '../../store/downloads';
 import {errorMessage} from '../../lib/errors';
@@ -159,6 +160,18 @@ export function DebugScreen() {
         result.notified === 0
           ? 'Nessun nuovo episodio.'
           : `${result.notified} nuova/e notifica/e pubblicata/e.`,
+      );
+    });
+
+  const refreshTimestamps = () =>
+    run(async () => {
+      const result = await refreshAllSkipTimes();
+      setFeedback(
+        result.done === 0
+          ? 'Nessun download completato.'
+          : `Timestamp: ${result.updated}/${result.done} aggiornati${
+              result.errors ? `, ${result.errors} errori` : ''
+            }${result.skipped ? `, ${result.skipped} senza MAL ID` : ''}.`,
       );
     });
 
@@ -425,6 +438,11 @@ export function DebugScreen() {
                 label="Controlla episodi"
                 onPress={check}
                 disabled={busy || !token || offline}
+              />
+              <Action
+                label="Aggiorna timestamp"
+                onPress={refreshTimestamps}
+                disabled={busy || offline}
               />
               <Action
                 label="Aggiorna"

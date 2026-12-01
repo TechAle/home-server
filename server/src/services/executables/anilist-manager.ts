@@ -33,6 +33,7 @@ import type { Logger } from "../../registry.js";
 
 export interface AnimeToWatch {
   mediaId: number;
+  idMal: number | null;
   status: string;
   progress: number;
   /** Episodes available to download (aired or total for completed shows). */
@@ -350,6 +351,7 @@ export default class AnilistManager {
 
       toWatch[title] = {
         mediaId: entry.media.id,
+        idMal: entry.media.idMal ?? null,
         status: entry.status,
         progress: entry.progress,
         episodes,

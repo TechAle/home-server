@@ -3,6 +3,7 @@ import type {
   AniListCredentialInput,
   AniListOAuthStart,
   AniListTokenResult,
+  AniSkipTimes,
   AnimeDownload,
   AnimeDownloadStart,
   AnimeMedia,
@@ -22,6 +23,19 @@ function withAbsolutePlayUrl(job: AnimeDownload): AnimeDownload {
 
 export function fetchAnimeLinks(): Promise<ToWatch> {
   return request<ToWatch>('/get_anime');
+}
+
+export function fetchAniSkipTimes(input: {
+  malId: number;
+  episode: number;
+  duration: number;
+}): Promise<AniSkipTimes> {
+  const params = new URLSearchParams({
+    malId: String(input.malId),
+    episode: String(input.episode),
+    duration: String(input.duration),
+  });
+  return request<AniSkipTimes>(`/anime/skip-times?${params.toString()}`);
 }
 
 export function fetchAniListStatus(): Promise<AniListAuthStatus> {

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import type {ElementRef} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {
   ActivityIndicator,
@@ -26,7 +27,13 @@ import {
 } from './playerScripts';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
-import {DOWNLOADS_DIR, downloadId, removeWatchedDownloads} from '../../downloads';
+import {
+  DOWNLOADS_DIR,
+  activeSkip,
+  downloadId,
+  refreshSkipTimes,
+  removeWatchedDownloads,
+} from '../../downloads';
 import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 import {
@@ -123,6 +130,10 @@ export function EpisodePlayer({
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [activeSegment, setActiveSegment] = useState<{
+    kind: 'intro' | 'outro' | 'recap';
+    end: number;
+  } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const cursorNone =
     Platform.OS === 'macos'
@@ -132,6 +143,8 @@ export function EpisodePlayer({
   const controlsVisibleRef = useRef(true);
   const [controlsVisible, setControlsVisible] = useState(true);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const webViewRef = useRef<ElementRef<typeof WebView>>(null);
+  const positionRef = useRef(0);
   const mouseEmitter = useMemo(() => {
     if (Platform.OS !== 'macos' || !NativeModules.MouseActivity) {
       return null;
@@ -283,6 +296,44 @@ export function EpisodePlayer({
     },
     [playUrl, playbackKey],
   );
+
+  const updateSkipButton = useCallback(
+    (seconds: number) => {
+      if (!playbackKey) {
+        setActiveSegment(null);
+        return;
+      }
+      const job = useLocalDownloads
+        .getState()
+        .jobs.find(item => item.id === playbackKey);
+      setActiveSegment(previous => {
+        const next = activeSkip(job?.skip, seconds);
+        if (previous?.kind === next?.kind && previous?.end === next?.end) {
+          return previous;
+        }
+        return next;
+      });
+    },
+    [playbackKey],
+  );
+
+  const seekTo = useCallback((seconds: number) => {
+    const target = Math.max(0, Number(seconds.toFixed(3)));
+    setActiveSegment(null);
+    webViewRef.current?.injectJavaScript(
+      `(function(){var v=document.querySelector('video'); if(v){v.currentTime=${target};}})(); true;`,
+    );
+  }, []);
+
+  useEffect(() => {
+    positionRef.current = 0;
+    setActiveSegment(null);
+  }, [playUrl, playbackKey]);
+
+  // Skip data can arrive after the player is already paused in the intro.
+  useEffect(() => {
+    updateSkipButton(positionRef.current);
+  }, [localJobs, updateSkipButton]);
 
   const openInBrowser = () => {
     Linking.openURL(playUrl ?? url).catch(() => {});
@@ -554,6 +605,7 @@ export function EpisodePlayer({
       <View style={styles.video}>
         {embedUrl ? (
           <WebView
+            ref={webViewRef}
             source={{uri: embedUrl}}
             style={styles.webview}
             userAgent={ANISATURN_USER_AGENT}
@@ -607,13 +659,53 @@ export function EpisodePlayer({
                   payload.type === 'player-progress' &&
                   typeof payload.value === 'number'
                 ) {
+                  positionRef.current = payload.value;
                   savePlayback(payload.value, Boolean(payload.final));
+                  updateSkipButton(payload.value);
+                } else if (
+                  payload.type === 'player-duration' &&
+                  typeof payload.value === 'number'
+                ) {
+                  const job = useLocalDownloads
+                    .getState()
+                    .jobs.find(item => item.id === playbackKey);
+                  if (
+                    playbackKey &&
+                    job &&
+                    (!job.skip || job.skip.status === 'error')
+                  ) {
+                    void refreshSkipTimes(job.id, {
+                      duration: payload.value,
+                    });
+                  }
                 }
               } catch {
                 // Other injected scripts may post non-JSON messages.
               }
             }}
           />
+        ) : null}
+
+        {playUrl && activeSegment ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeSegment.kind === 'intro'
+                ? 'Skip intro'
+                : activeSegment.kind === 'outro'
+                  ? 'Skip outro'
+                  : 'Skip recap'
+            }
+            onPress={() => seekTo(activeSegment.end)}
+            style={[styles.skipButton, cursorPointer]}>
+            <Text pointerEvents="none" style={styles.skipText}>
+              {activeSegment.kind === 'intro'
+                ? 'Skip intro'
+                : activeSegment.kind === 'outro'
+                  ? 'Skip outro'
+                  : 'Skip recap'}
+            </Text>
+          </Pressable>
         ) : null}
 
         {loading ? (
@@ -814,6 +906,24 @@ const styles = StyleSheet.create({
   noticeText: {fontSize: 12, color: '#ff8f95'},
   video: {flex: 1},
   webview: {flex: 1, backgroundColor: '#000'},
+  skipButton: {
+    position: 'absolute',
+    left: 16,
+    bottom: 16,
+    zIndex: 60,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  skipText: {
+    color: '#fff',
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
   fsNext: {
     position: 'absolute',
     right: 10,

@@ -15,6 +15,7 @@ export const WATCHING_QUERY = `
         entries {
           media {
             id
+            idMal
             title { english romaji }
             startDate { year }
             episodes
