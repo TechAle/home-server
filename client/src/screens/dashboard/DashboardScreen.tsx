@@ -12,6 +12,7 @@ import {ServiceCard} from '../../components/ui/ServiceCard';
 import type {StatusTone} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
+import {useNotifications} from '../../notifications/notifications';
 import {useWindowSize} from '../../hooks/useWindowSize';
 import {FoundryCard} from './FoundryCard';
 import {
@@ -83,6 +84,10 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
   const {width} = useWindowSize();
 
   const username = useAuthStore(state => state.username) ?? 'utente';
+  const now = useNow();
+  const notificationStatus = useNotifications(state => state.status);
+  const notificationCount = useNotifications(state => state.items.length);
+  const lastPollAt = useNotifications(state => state.lastPollAt);
   const info = useComputerInfo();
   const resources = useSystemResources();
   const anime = useAnimeLinks();
@@ -196,6 +201,32 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
         {label: 'Prossimo', value: '—'},
       ]}
       footer="In arrivo"
+    />,
+    <ServiceCard
+      key="debug"
+      icon="D"
+      title="Debug"
+      subtitle="Notifiche · polling · diagnostica"
+      status={
+        notificationStatus === 'polling'
+          ? {tone: 'ok', label: 'polling'}
+          : notificationStatus === 'error'
+            ? {tone: 'danger', label: 'errore'}
+            : {tone: 'muted', label: 'non attivo'}
+      }
+      onPress={() => onOpen('debug')}
+      stats={[
+        {
+          label: 'Polling',
+          value: notificationStatus === 'polling' ? 'attivo' : 'fermo',
+        },
+        {label: 'Notifiche', value: String(notificationCount)},
+        {
+          label: 'Ultimo',
+          value: lastPollAt ? formatAgo(Date.parse(lastPollAt), now) : '—',
+        },
+      ]}
+      footer="Log e diagnostica"
     />,
   ];
 

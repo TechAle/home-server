@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {create} from 'zustand';
 import {createJSONStorage, persist} from 'zustand/middleware';
+import {pollNotifications as fetchNotifications} from '../api/notifications';
+import {errorMessage} from '../lib/errors';
+import {showNativeNotification} from './native';
 
 export type NotificationType = 'episode-aired' | 'test';
 
@@ -14,34 +17,34 @@ export interface AppNotification {
   createdAt: string;
 }
 
-export type NotificationStatus =
-  | 'idle'
-  | 'connecting'
-  | 'connected'
-  | 'disconnected'
-  | 'error';
+export type NotificationStatus = 'idle' | 'polling' | 'error';
 
 interface NotificationsState {
   items: AppNotification[];
   status: NotificationStatus;
-  connectedAt: string | null;
   lastError: string;
+  lastSeen: string;
+  lastPollAt: string | null;
   hydrated: boolean;
   addMany: (items: AppNotification[]) => void;
   setStatus: (status: NotificationStatus, error?: string) => void;
+  setLastSeen: (value: string) => void;
+  setLastPollAt: (value: string) => void;
   setHydrated: () => void;
   clear: () => void;
 }
 
-const MAX_ITEMS = 50;
+const MAX_ITEMS = 100;
+export const POLL_INTERVAL_MS = 30_000;
 
 export const useNotifications = create<NotificationsState>()(
   persist(
     set => ({
       items: [],
       status: 'idle',
-      connectedAt: null,
       lastError: '',
+      lastSeen: '',
+      lastPollAt: null,
       hydrated: false,
       addMany: incoming =>
         set(state => {
@@ -52,23 +55,17 @@ export const useNotifications = create<NotificationsState>()(
             .slice(0, MAX_ITEMS);
           return {items};
         }),
-      setStatus: (status, error = '') =>
-        set(state => ({
-          status,
-          lastError: error,
-          connectedAt:
-            status === 'connected'
-              ? state.connectedAt ?? new Date().toISOString()
-              : null,
-        })),
+      setStatus: (status, error = '') => set({status, lastError: error}),
+      setLastSeen: value => set({lastSeen: value}),
+      setLastPollAt: value => set({lastPollAt: value}),
       setHydrated: () => set({hydrated: true}),
       clear: () => set({items: []}),
     }),
     {
       name: 'home-server:notifications',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: state => ({items: state.items}),
+      partialize: state => ({items: state.items, lastSeen: state.lastSeen}),
       onRehydrateStorage: () => state => {
         state?.setHydrated();
       },
@@ -76,148 +73,84 @@ export const useNotifications = create<NotificationsState>()(
   ),
 );
 
-let socket: WebSocket | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-let reconnectDelay = 1_000;
-let failedAttempts = 0;
-let stopped = true;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let polling = false;
+let active = false;
 let currentToken = '';
 let currentBaseUrl = '';
 
-function socketUrl(baseUrl: string, token: string): string {
-  const wsBase = baseUrl.replace(/^http/i, 'ws');
-  return `${wsBase}/notifications?token=${encodeURIComponent(token)}`;
-}
+/** Poll the server once; only new notifications trigger a native notification. */
+export async function pollNotificationsNow(): Promise<void> {
+  if (!active || polling || !currentToken || !currentBaseUrl) return;
+  polling = true;
 
-function setStatus(
-  status: NotificationStatus,
-  error = '',
-): void {
-  useNotifications.getState().setStatus(status, error);
-}
+  const state = useNotifications.getState();
+  const since = state.lastSeen || undefined;
+  const hadSince = Boolean(since);
 
-function clearReconnect(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-}
-
-function scheduleReconnect(): void {
-  if (stopped || reconnectTimer) return;
-  if (failedAttempts >= 5) {
-    stopped = true;
-    setStatus('error', 'Connessione persa. Premi “Riconnetti”.');
-    return;
-  }
-
-  const delay = reconnectDelay;
-  reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    openSocket();
-  }, delay);
-}
-
-function openSocket(): void {
-  if (stopped || !currentToken || !currentBaseUrl) return;
-
-  setStatus('connecting');
-  let next: WebSocket;
   try {
-    next = new WebSocket(socketUrl(currentBaseUrl, currentToken));
-  } catch (error) {
-    setStatus('disconnected', error instanceof Error ? error.message : '');
-    scheduleReconnect();
-    return;
-  }
-  socket = next;
-
-  next.onopen = () => {
-    failedAttempts = 0;
-    reconnectDelay = 1_000;
-    setStatus('connected');
-  };
-
-  next.onmessage = event => {
-    try {
-      const payload = JSON.parse(String(event.data)) as {
-        type?: string;
-        notifications?: AppNotification[];
-        notification?: AppNotification;
-      };
-      if (payload.type === 'history' && payload.notifications) {
-        useNotifications.getState().addMany(payload.notifications);
-      } else if (payload.type === 'notification' && payload.notification) {
-        useNotifications.getState().addMany([payload.notification]);
+    const {notifications, serverTime} = await fetchNotifications(since);
+    if (notifications.length > 0) {
+      const existing = new Set(state.items.map(item => item.id));
+      const fresh = notifications.filter(item => !existing.has(item.id));
+      state.addMany(notifications);
+      if (hadSince) {
+        for (const notification of fresh) {
+          void showNativeNotification(notification.title, notification.body);
+        }
       }
-    } catch {
-      // Ignore non-JSON frames (pong, future server messages).
+      const newest = notifications.reduce(
+        (max, notification) =>
+          notification.createdAt > max ? notification.createdAt : max,
+        since ?? '',
+      );
+      state.setLastSeen(newest || serverTime);
+    } else if (!since) {
+      // First poll: remember the server clock so the history is not replayed.
+      state.setLastSeen(serverTime);
     }
-  };
 
-  next.onerror = () => {
-    setStatus('disconnected', 'Errore di connessione al server.');
-  };
-
-  next.onclose = () => {
-    if (socket === next) socket = null;
-    if (stopped) return;
-    failedAttempts += 1;
-    setStatus('disconnected');
-    scheduleReconnect();
-  };
+    state.setStatus('polling');
+    state.setLastPollAt(serverTime);
+  } catch (error) {
+    state.setStatus('error', errorMessage(error));
+  } finally {
+    polling = false;
+  }
 }
 
-/** Open (or reuse) the notification subscription for the current session. */
-export function connectNotifications(token: string, baseUrl: string): void {
+/** Start (or refresh) the periodic POST subscription for this session. */
+export function startNotificationPolling(token: string, baseUrl: string): void {
   if (!token || !baseUrl) {
-    disconnectNotifications();
+    stopNotificationPolling();
     return;
   }
-  if (
-    socket &&
-    currentToken === token &&
-    currentBaseUrl === baseUrl &&
-    (socket.readyState === 0 || socket.readyState === 1)
-  ) {
+  if (active && token === currentToken && baseUrl === currentBaseUrl) {
+    void pollNotificationsNow();
     return;
   }
 
-  clearReconnect();
-  if (socket) {
-    socket.onclose = null;
-    socket.close();
-    socket = null;
-  }
+  stopNotificationPolling();
   currentToken = token;
   currentBaseUrl = baseUrl;
-  stopped = false;
-  failedAttempts = 0;
-  reconnectDelay = 1_000;
-  openSocket();
+  active = true;
+  void pollNotificationsNow();
+  pollTimer = setInterval(() => {
+    void pollNotificationsNow();
+  }, POLL_INTERVAL_MS);
 }
 
-/** Reconnect after the app comes back to the foreground or the network returns. */
-export function ensureNotificationConnection(token: string, baseUrl: string): void {
-  if (!token || !baseUrl) return;
-  if (stopped || !socket || socket.readyState >= 2) {
-    stopped = false;
-    failedAttempts = 0;
-    reconnectDelay = 1_000;
-    connectNotifications(token, baseUrl);
-  }
-}
-
-export function disconnectNotifications(): void {
-  stopped = true;
+export function stopNotificationPolling(): void {
+  active = false;
   currentToken = '';
   currentBaseUrl = '';
-  clearReconnect();
-  if (socket) {
-    socket.onclose = null;
-    socket.close();
-    socket = null;
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
   }
-  setStatus('idle');
+  useNotifications.getState().setStatus('idle');
+}
+
+export function isNotificationPollingActive(): boolean {
+  return active;
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { loadHistory, saveHistory } from "./history.js";
 
 export type NotificationType = "episode-aired" | "test";
 
@@ -12,31 +13,22 @@ export interface AppNotification {
   createdAt: string;
 }
 
-export type Subscriber = (payload: unknown) => void;
+const MAX_RECENT = 200;
+let recent: AppNotification[] = [];
+let loaded = false;
 
-const subscribers = new Set<Subscriber>();
-const recent: AppNotification[] = [];
-const MAX_RECENT = 30;
-
-export function subscribe(send: Subscriber): () => void {
-  subscribers.add(send);
-  return () => {
-    subscribers.delete(send);
-  };
+async function ensureLoaded(): Promise<void> {
+  if (loaded) return;
+  recent = (await loadHistory()).slice(0, MAX_RECENT);
+  loaded = true;
 }
 
-export function subscriberCount(): number {
-  return subscribers.size;
-}
-
-export function recentNotifications(): AppNotification[] {
-  return [...recent];
-}
-
-/** Send a notification to every connected client and keep it for late joiners. */
-export function broadcast(
+/** Send a notification to the poll history and keep it for late clients. */
+export async function broadcast(
   input: Omit<AppNotification, "id" | "createdAt"> & Partial<Pick<AppNotification, "id" | "createdAt">>,
-): AppNotification {
+): Promise<AppNotification> {
+  await ensureLoaded();
+
   const notification: AppNotification = {
     id: input.id ?? randomUUID(),
     type: input.type,
@@ -48,15 +40,29 @@ export function broadcast(
   };
 
   recent.unshift(notification);
-  if (recent.length > MAX_RECENT) recent.pop();
-
-  for (const send of subscribers) {
-    try {
-      send({ type: "notification", notification });
-    } catch {
-      // A broken socket is removed by its close handler.
-    }
-  }
-
+  if (recent.length > MAX_RECENT) recent.length = MAX_RECENT;
+  await saveHistory(recent);
   return notification;
+}
+
+export async function getRecentNotifications(): Promise<AppNotification[]> {
+  await ensureLoaded();
+  return [...recent];
+}
+
+/**
+ * Notifications created at or after `since` (inclusive, so two notifications in
+ * the same millisecond are not lost; clients deduplicate by id). Without
+ * `since`, returns the recent history for a first-time client.
+ */
+export async function pollNotifications(since?: string): Promise<AppNotification[]> {
+  await ensureLoaded();
+  if (!since) return [...recent];
+  return recent.filter(item => item.createdAt >= since);
+}
+
+/** Test helper: clear the in-memory copy (history path is configured separately). */
+export function resetNotificationsForTests(): void {
+  recent = [];
+  loaded = false;
 }

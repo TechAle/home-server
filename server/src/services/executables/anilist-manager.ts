@@ -203,7 +203,7 @@ export default class AnilistManager {
         `Anime ${mediaId}`;
 
       for (let episode = last + 1; episode <= aired; episode += 1) {
-        broadcast({
+        await broadcast({
           type: "episode-aired",
           title,
           body: `Episodio ${episode} disponibile`,

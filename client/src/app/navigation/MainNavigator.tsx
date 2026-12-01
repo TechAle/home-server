@@ -7,11 +7,10 @@ import {
   View,
 } from 'react-native';
 import {Background} from '../../components/ui/Background';
-import {DebugPanel} from '../../components/ui/DebugPanel';
-import {NotificationToast} from '../../components/ui/NotificationToast';
 import {useLogout} from '../../queries/auth';
 import {AniListScreen} from '../../screens/anilist/AniListScreen';
 import {BackupScreen} from '../../screens/backup/BackupScreen';
+import {DebugScreen} from '../../screens/debug/DebugScreen';
 import {DashboardScreen} from '../../screens/dashboard/DashboardScreen';
 import {FilesScreen} from '../../screens/files/FilesScreen';
 import {MediaScreen} from '../../screens/media/MediaScreen';
@@ -63,6 +62,8 @@ export function MainNavigator() {
         return <MediaScreen />;
       case 'backup':
         return <BackupScreen />;
+      case 'debug':
+        return <DebugScreen />;
       case 'dashboard':
       default:
         return <DashboardScreen onOpen={navigate} />;
@@ -88,10 +89,7 @@ export function MainNavigator() {
           loggingOut={logout.isPending}
           offline={offline}
         />
-        <View style={styles.body}>
-          <View style={styles.content}>{screen}</View>
-          <DebugPanel />
-        </View>
+        <View style={styles.content}>{screen}</View>
         <Drawer
           open={drawerOpen}
           active={route}
@@ -102,7 +100,6 @@ export function MainNavigator() {
         />
       </SafeAreaView>
 
-      <NotificationToast />
 
       {stream ? (
         <EpisodePlayer
@@ -126,6 +123,5 @@ export function MainNavigator() {
 const styles = StyleSheet.create({
   root: {flex: 1},
   safe: {flex: 1},
-  body: {flex: 1, flexDirection: 'row'},
   content: {flex: 1},
 });

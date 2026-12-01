@@ -5,9 +5,9 @@ import {VantaLayer} from '../../components/ui/VantaLayer';
 import {initLocalDownloads} from '../../downloads/localDownloads';
 import {useAppActive} from '../../hooks/useAppActive';
 import {
-  connectNotifications,
-  disconnectNotifications,
-  ensureNotificationConnection,
+  pollNotificationsNow,
+  startNotificationPolling,
+  stopNotificationPolling,
 } from '../../notifications/notifications';
 import {useAuthStore} from '../../store/auth';
 import {useSettingsStore} from '../../store/settings';
@@ -25,19 +25,19 @@ function RootShell() {
     void initLocalDownloads();
   }, []);
 
-  // The WebSocket connection is the subscription to server notifications.
+  // POST polling is the subscription: no socket to keep alive in background.
   useEffect(() => {
     if (token && !offline) {
-      connectNotifications(token, baseUrl);
+      startNotificationPolling(token, baseUrl);
     } else {
-      disconnectNotifications();
+      stopNotificationPolling();
     }
-    return () => disconnectNotifications();
+    return () => stopNotificationPolling();
   }, [token, offline, baseUrl]);
 
   useEffect(() => {
     if (appActive && token && !offline) {
-      ensureNotificationConnection(token, baseUrl);
+      void pollNotificationsNow();
     }
   }, [appActive, token, offline, baseUrl]);
 

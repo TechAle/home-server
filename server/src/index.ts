@@ -5,7 +5,6 @@ import type { Server } from "node:http";
 import { createApp } from "./app.js";
 import { loadConfiguration } from "./config.js";
 import { closeAuth } from "./services/auth/index.js";
-import { attachNotificationSocket } from "./services/notifications/ws.js";
 
 const config = await loadConfiguration();
 const { app, registry } = await createApp(config);
@@ -20,12 +19,9 @@ const server: Server = app.listen(port, host, () => {
   console.info(`[app] routes: ${routes.map((route) => `${route.method} ${route.url}`).join(", ")}`);
 });
 
-const notifications = attachNotificationSocket(server);
-
 function shutdown(signal: string): void {
   console.info(`[app] ${signal} received, shutting down`);
   registry.stop();
-  notifications.close();
 
   // Do not let a hung AniSaturn/AniList request block Docker's stop timeout.
   const force = setTimeout(() => {

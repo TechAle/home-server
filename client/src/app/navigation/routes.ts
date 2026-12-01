@@ -6,7 +6,8 @@ export type MainRoute =
   | 'anilist'
   | 'files'
   | 'media'
-  | 'backup';
+  | 'backup'
+  | 'debug';
 
 export interface MainNavItem {
   id: MainRoute;
@@ -20,4 +21,5 @@ export const MAIN_NAV: MainNavItem[] = [
   {id: 'files', label: 'File Server'},
   {id: 'media', label: 'Media'},
   {id: 'backup', label: 'Backup'},
+  {id: 'debug', label: 'Debug'},
 ];

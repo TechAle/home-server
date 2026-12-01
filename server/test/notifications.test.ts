@@ -1,11 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { computeAiredEpisode } from "../src/services/notifications/airing.js";
+import { configureHistoryPath } from "../src/services/notifications/history.js";
 import {
   broadcast,
-  recentNotifications,
-  subscribe,
-  subscriberCount,
+  getRecentNotifications,
+  pollNotifications,
+  resetNotificationsForTests,
 } from "../src/services/notifications/hub.js";
 
 const now = Date.UTC(2026, 11, 1, 12, 0, 0);
@@ -25,30 +29,39 @@ test("computeAiredEpisode catches up on episodes AniList already moved past", ()
   assert.equal(computeAiredEpisode(0, 1, null, now), 0);
 });
 
-test("broadcast sends the notification to subscribers and keeps it for late joiners", () => {
-  const received: unknown[] = [];
-  const unsubscribe = subscribe(payload => received.push(payload));
+test("broadcast persists notifications and poll returns the ones since a timestamp", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "home-server-notifications-"));
+  configureHistoryPath(join(directory, "history.json"));
+  resetNotificationsForTests();
 
-  assert.equal(subscriberCount(), 1);
-  const notification = broadcast({
+  const first = await broadcast({
     type: "episode-aired",
     title: "Haikyuu!!",
     body: "Episodio 17 disponibile",
     mediaId: 20464,
     episode: 17,
+    createdAt: "2026-12-01T10:00:00.000Z",
+  });
+  const second = await broadcast({
+    type: "test",
+    title: "Notifica di test",
+    body: "ciao",
+    createdAt: "2026-12-01T10:01:00.000Z",
   });
 
-  assert.equal(received.length, 1);
-  assert.deepEqual(
-    (received[0] as { type: string; notification: { id: string } }).type,
-    "notification",
-  );
-  assert.equal(
-    (received[0] as { notification: { id: string } }).notification.id,
-    notification.id,
-  );
-  assert.equal(recentNotifications()[0]?.id, notification.id);
+  const recent = await getRecentNotifications();
+  assert.deepEqual(recent.map(item => item.id), [second.id, first.id]);
 
-  unsubscribe();
-  assert.equal(subscriberCount(), 0);
+  const sinceFirst = await pollNotifications(first.createdAt);
+  assert.deepEqual(sinceFirst.map(item => item.id), [second.id, first.id]);
+
+  const sinceSecond = await pollNotifications(second.createdAt);
+  assert.deepEqual(sinceSecond.map(item => item.id), [second.id]);
+
+  // A restart reloads the file.
+  resetNotificationsForTests();
+  const reloaded = await getRecentNotifications();
+  assert.deepEqual(reloaded.map(item => item.id), [second.id, first.id]);
+
+  await rm(directory, { recursive: true, force: true });
 });

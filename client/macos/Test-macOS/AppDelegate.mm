@@ -3,6 +3,7 @@
 #import <React/RCTBundleURLProvider.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTEventEmitter.h>
+#import <UserNotifications/UserNotifications.h>
 
 @implementation AppDelegate
 
@@ -145,6 +146,47 @@ RCT_EXPORT_METHOD(setCursorHidden:(BOOL)hidden)
   dispatch_async(dispatch_get_main_queue(), ^{
     // Hides until the next mouse move; NO restores it immediately.
     [NSCursor setHiddenUntilMouseMoves:hidden];
+  });
+}
+
+@end
+
+
+/** Local Notification Center notifications for the polled server events. */
+@interface LocalNotifications : NSObject <RCTBridgeModule>
+@end
+
+@implementation LocalNotifications
+
+RCT_EXPORT_MODULE();
+
++ (BOOL)requiresMainQueueSetup
+{
+  return NO;
+}
+
+RCT_EXPORT_METHOD(show:(NSString *)title body:(NSString *)body)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+    UNAuthorizationOptions options = UNAuthorizationOptionAlert | UNAuthorizationOptionSound;
+    [center requestAuthorizationWithOptions:options
+                        completionHandler:^(BOOL granted, NSError *_Nullable error) {
+      if (!granted) {
+        return;
+      }
+
+      UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+      content.title = title.length > 0 ? title : @"Home Server";
+      content.body = body ?: @"";
+      content.sound = [UNNotificationSound defaultSound];
+
+      UNNotificationRequest *request =
+          [UNNotificationRequest requestWithIdentifier:[[NSUUID UUID] UUIDString]
+                                               content:content
+                                               trigger:nil];
+      [center addNotificationRequest:request withCompletionHandler:nil];
+    }];
   });
 }
 
