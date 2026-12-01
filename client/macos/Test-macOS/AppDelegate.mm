@@ -94,6 +94,24 @@ RCT_EXPORT_MODULE();
       return event;
     }
 
+    // The local monitor also sees moves while the pointer is outside our
+    // windows (and over another app) as long as this app is active. Only the
+    // player window should wake the controls; otherwise the X/next buttons
+    // appear when the mouse merely leaves the app.
+    if (![NSApp isActive]) {
+      return event;
+    }
+    NSWindow *window = event.window ?: NSApp.keyWindow;
+    if (window == nil || !window.isVisible) {
+      return event;
+    }
+    // Screen coordinates are reliable even when AppKit leaves event.window nil
+    // for a move outside every window.
+    NSPoint screenPoint = [NSEvent mouseLocation];
+    if (!NSPointInRect(screenPoint, window.frame)) {
+      return event;
+    }
+
     // ~12 events/s are enough to wake the controls without flooding the bridge.
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (now - strongSelf->_lastEvent >= 0.08) {

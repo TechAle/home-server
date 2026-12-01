@@ -2,7 +2,9 @@ import {FileSystem} from 'react-native-file-access';
 import {resolveAnimeMedia} from '@/api/anilist';
 import {
   downloadEpisode,
+  removeWatchedDownloads,
   useLocalDownloads,
+  type LocalDownload,
 } from '@/downloads/localDownloads';
 import type {AnimeDownloadRequest} from '@/types/api';
 
@@ -125,6 +127,51 @@ test('downloadEpisode starts up to three transfers at once', async () => {
   expect(jobs.filter(job => job.status === 'downloading')).toHaveLength(3);
   expect(jobs.filter(job => job.status === 'queued')).toHaveLength(1);
   expect(fileSystem.fetchManaged).toHaveBeenCalledTimes(3);
+});
+
+function makeJob(
+  episode: number,
+  overrides: Partial<LocalDownload> = {},
+): LocalDownload {
+  const title = overrides.title ?? request.title;
+  return {
+    id: `ep-test-${title.replace(/\s+/g, '-').toLowerCase()}-${episode}`,
+    title,
+    episode,
+    mediaId: request.mediaId,
+    episodeBase: request.episodeBase,
+    animeStatus: request.status,
+    animeProgress: request.progress,
+    filePath: `/tmp/home-server-tests/documents/downloads/ep-${episode}.mp4`,
+    status: 'done',
+    bytes: 1024,
+    total: 1024,
+    playUrl: `file:///tmp/home-server-tests/documents/downloads/ep-${episode}.mp4`,
+    createdAt: episode,
+    ...overrides,
+  };
+}
+
+test('removeWatchedDownloads deletes only completed episodes up to the given one', async () => {
+  for (const job of [
+    makeJob(1),
+    makeJob(2),
+    makeJob(4),
+    makeJob(3, {status: 'error'}),
+    makeJob(2, {title: 'Other anime'}),
+  ]) {
+    useLocalDownloads.getState().addJob(job);
+  }
+
+  await removeWatchedDownloads(request.title, 2);
+
+  const remaining = useLocalDownloads.getState().jobs;
+  expect(remaining.map(job => `${job.title}:${job.episode}`).sort()).toEqual([
+    'Mushoku Tensei:3',
+    'Mushoku Tensei:4',
+    'Other anime:2',
+  ]);
+  expect(fileSystem.unlink).toHaveBeenCalledTimes(2);
 });
 
 test('downloadEpisode does not enqueue the same episode twice', async () => {

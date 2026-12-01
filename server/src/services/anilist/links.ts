@@ -79,32 +79,40 @@ export function anisaturnEpisodeUrl(animeId: string, episode: number): string {
 }
 
 /**
- * Search queries to try, in order and without duplicates: the full title,
- * the title with the season word removed ("... Season 4" -> "... 4"), and the
- * main title before the first colon.
+ * Search queries to try, in order and without duplicates: the full title, the
+ * same title without punctuation (AniSaturn's search is punctuation-sensitive:
+ * "HAIKYU!!" misses season 1 while "HAIKYU" finds it), the title with the
+ * season word removed, and the main title before the first colon.
  */
 export function searchQueries(title: string): string[] {
   const queries: string[] = [];
   const add = (value: string): void => {
     const text = value.trim();
-    const key = normalizeTitle(text);
-    if (key && !queries.some((item) => normalizeTitle(item) === key)) queries.push(text);
+    if (text && !queries.includes(text)) queries.push(text);
   };
+  const withoutPunctuation = (value: string): string =>
+    value.replace(/[^A-Za-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  const withoutSeason = (value: string): string =>
+    value
+      .replace(/\b(?:Season|Cour|Cours|Part)\s+(\d+)/gi, "$1")
+      .replace(/\b(\d+)(?:st|nd|rd|th)\s+Season\b/gi, "$1");
+  const mainTitle = (value: string): string => value.split(":")[0];
 
   add(title);
-  add(
-    title
-      .replace(/\b(?:Season|Cour|Cours|Part)\s+(\d+)/gi, "$1")
-      .replace(/\b(\d+)(?:st|nd|rd|th)\s+Season\b/gi, "$1"),
-  );
-  add(title.split(":")[0]);
+  add(withoutPunctuation(title));
+  add(withoutSeason(title));
+  add(withoutPunctuation(withoutSeason(title)));
+  add(mainTitle(title));
+  add(withoutPunctuation(mainTitle(title)));
 
   return queries;
 }
 
 function hasYear(result: AnimeSearchResult, year: number): boolean {
   const value = Number(result.year);
-  return Number.isFinite(value) && value > 0 && Math.abs(value - year) <= 1;
+  // Exact only: adjacent seasons are exactly one year apart, so a ±1 window
+  // makes season 2 win for season 1 (Haikyuu!! 2014 vs Haikyuu!! 2 2015).
+  return Number.isFinite(value) && value > 0 && value === year;
 }
 
 /**
@@ -114,7 +122,9 @@ function hasYear(result: AnimeSearchResult, year: number): boolean {
  * - otherwise, when `year` is known, the first result that shares the query's
  *   first words and was released that year (how "Ascendance of a Bookworm"
  *   finds "... 4");
- * - otherwise the first exact match, then the first result.
+ * - a known year with no exact or same-year match returns null, so the caller
+ *   tries the next query instead of silently picking a different season;
+ * - without a year, the first exact match, then the first result.
  */
 export function pickAnime(
   results: unknown,
@@ -139,6 +149,8 @@ export function pickAnime(
       (item) => Boolean(words) && normalizeTitle(item.title).startsWith(words) && hasYear(item, year),
     );
     if (sameYear) return sameYear;
+
+    return exact[0] ?? null;
   }
 
   return exact[0] ?? list[0];
@@ -164,7 +176,9 @@ export function createAnisaturnResolver({
 
   /** Serialise and space out requests; cache answers for a few hours. */
   async function search(query: string): Promise<AnimeSearchResult[]> {
-    const key = normalizeTitle(query);
+    // AniSaturn's search is punctuation-sensitive, so "HAIKYU!!" and "HAIKYU"
+    // must not share a cache entry: the first can miss season 1 entirely.
+    const key = query.trim();
     const cached = cache.get(key);
     if (cached && Date.now() - cached.at < cacheTtlMs) return cached.results;
 

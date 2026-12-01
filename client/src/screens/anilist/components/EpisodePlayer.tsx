@@ -19,7 +19,12 @@ import {WebView} from 'react-native-webview';
 import {fetchAnimeDownloads} from '../../../api/anilist';
 import {Button} from '../../../components/ui/Button';
 import {Card} from '../../../components/ui/Card';
-import {DOWNLOADS_DIR, downloadId, useLocalDownloads} from '../../../downloads/localDownloads';
+import {
+  DOWNLOADS_DIR,
+  downloadId,
+  removeWatchedDownloads,
+  useLocalDownloads,
+} from '../../../downloads/localDownloads';
 import {resolveEpisodeEmbed} from '../../../lib/anisaturn';
 import {errorMessage} from '../../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../../queries/anilist';
@@ -512,8 +517,13 @@ export function EpisodePlayer({
       if (!playUrl || !playbackKey) {
         return;
       }
+      // A watched download may have just been deleted by "next"; don't
+      // resurrect its position after removeWatchedDownloads cleared it.
+      const stillDownloaded = useLocalDownloads
+        .getState()
+        .jobs.some(job => job.id === playbackKey);
       const position = lastPositionRef.current;
-      if (position > 0) {
+      if (stillDownloaded && position > 0) {
         usePlaybackStore.getState().save(playbackKey, position);
       }
     },
@@ -595,6 +605,7 @@ export function EpisodePlayer({
           episodes: nextEpisodes,
           episodeBase: nextBase,
         });
+        void removeWatchedDownloads(title, episode);
         return;
       }
 
@@ -617,6 +628,7 @@ export function EpisodePlayer({
         episodes: nextEpisodes,
         episodeBase: nextBase,
       });
+      void removeWatchedDownloads(title, episode);
     } catch (nextFailure) {
       setNextError(errorMessage(nextFailure));
     } finally {

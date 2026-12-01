@@ -478,6 +478,25 @@ export async function removeLocalDownload(id: string): Promise<void> {
   await cancelLocalDownload(id);
 }
 
+/** Delete completed local downloads for episodes up to `upToEpisode`. */
+export async function removeWatchedDownloads(
+  title: string,
+  upToEpisode: number,
+): Promise<void> {
+  const jobs = useLocalDownloads
+    .getState()
+    .jobs.filter(
+      job =>
+        job.title === title &&
+        job.status === 'done' &&
+        job.episode <= upToEpisode,
+    );
+
+  for (const job of jobs) {
+    await removeLocalDownload(job.id);
+  }
+}
+
 async function restoreAndroidDownloads(): Promise<void> {
   const downloader = getBackgroundDownloader();
   if (!downloader) {

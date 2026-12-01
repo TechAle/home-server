@@ -48,9 +48,14 @@ test("searchQueries shortens Season/Part and subtitle titles", () => {
   ]);
   assert.deepEqual(searchQueries("Ascendance of a Bookworm: Adopted Daughter of an Archduke"), [
     "Ascendance of a Bookworm: Adopted Daughter of an Archduke",
+    "Ascendance of a Bookworm Adopted Daughter of an Archduke",
     "Ascendance of a Bookworm",
   ]);
   assert.deepEqual(searchQueries("Naruto"), ["Naruto"]);
+});
+
+test("searchQueries strips punctuation because AniSaturn search is sensitive to it", () => {
+  assert.deepEqual(searchQueries("HAIKYU!!"), ["HAIKYU!!", "HAIKYU"]);
 });
 
 test("pickAnime uses the release year to tell seasons apart", () => {
@@ -66,6 +71,19 @@ test("pickAnime uses the release year to tell seasons apart", () => {
   assert.equal(pickAnime([], "Naruto"), null);
 });
 
+test("pickAnime rejects an adjacent season when the year differs", () => {
+  const season2 = [
+    { title: "Haikyuu!! 2", year: "2015", url: "/anime/haikyuu-2-vQpvn" },
+  ];
+  assert.equal(pickAnime(season2, "HAIKYU!!", 2014), null);
+
+  const bothSeasons = [
+    ...season2,
+    { title: "Haikyuu!!", year: "2014", url: "/anime/haikyuu-gfu5c" },
+  ];
+  assert.equal(pickAnime(bothSeasons, "HAIKYU!!", 2014).url, "/anime/haikyuu-gfu5c");
+});
+
 test("episodeLink retries without the Season word", async () => {
   const fetchImpl = fakeFetch({
     "Slime 4": [
@@ -77,6 +95,25 @@ test("episodeLink retries without the Season word", async () => {
   assert.deepEqual(
     await resolver.episodeLink("That Time I Got Reincarnated as a Slime Season 4", 0, 2026),
     ["https://www.animesaturn.net/anime/slime-4-ySAuE/ep-1"],
+  );
+  assert.equal(fetchImpl.calls.length, 2);
+});
+
+test("episodeLink retries without punctuation when AniSaturn misses the exact title", async () => {
+  const fetchImpl = fakeFetch({
+    "q=HAIKYU!!": [
+      { title: "Haikyuu!! 2", year: "2015", url: "/anime/haikyuu-2-vQpvn" },
+    ],
+    "q=HAIKYU": [
+      { title: "Haikyuu!!", year: "2014", url: "/anime/haikyuu-gfu5c" },
+      { title: "Haikyuu!! 2", year: "2015", url: "/anime/haikyuu-2-vQpvn" },
+    ],
+  });
+  const resolver = createAnisaturnResolver({ fetchImpl, spacingMs: 0 });
+
+  assert.deepEqual(
+    await resolver.episodeLink("HAIKYU!!", 16, 2014),
+    ["https://www.animesaturn.net/anime/haikyuu-gfu5c/ep-17"],
   );
   assert.equal(fetchImpl.calls.length, 2);
 });
