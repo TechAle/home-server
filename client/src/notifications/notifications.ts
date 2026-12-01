@@ -26,8 +26,10 @@ interface NotificationsState {
   status: NotificationStatus;
   connectedAt: string | null;
   lastError: string;
+  hydrated: boolean;
   addMany: (items: AppNotification[]) => void;
   setStatus: (status: NotificationStatus, error?: string) => void;
+  setHydrated: () => void;
   clear: () => void;
 }
 
@@ -40,6 +42,7 @@ export const useNotifications = create<NotificationsState>()(
       status: 'idle',
       connectedAt: null,
       lastError: '',
+      hydrated: false,
       addMany: incoming =>
         set(state => {
           const byId = new Map(state.items.map(item => [item.id, item]));
@@ -58,6 +61,7 @@ export const useNotifications = create<NotificationsState>()(
               ? state.connectedAt ?? new Date().toISOString()
               : null,
         })),
+      setHydrated: () => set({hydrated: true}),
       clear: () => set({items: []}),
     }),
     {
@@ -65,6 +69,9 @@ export const useNotifications = create<NotificationsState>()(
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: state => ({items: state.items}),
+      onRehydrateStorage: () => state => {
+        state?.setHydrated();
+      },
     },
   ),
 );

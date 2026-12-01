@@ -12,11 +12,19 @@ const VISIBLE_MS = 6_000;
 export function NotificationToast() {
   const theme = useTheme();
   const latest = useNotifications(state => state.items[0]);
+  const hydrated = useNotifications(state => state.hydrated);
   const [toast, setToast] = useState<AppNotification | null>(null);
-  // Do not replay the persisted history as a toast on app start.
-  const dismissed = useRef(new Set<string>(latest ? [latest.id] : []));
+  const dismissed = useRef(new Set<string>());
+  const seeded = useRef(false);
 
   useEffect(() => {
+    if (!hydrated) return;
+    if (!seeded.current) {
+      // The persisted history is not a new notification.
+      seeded.current = true;
+      if (latest) dismissed.current.add(latest.id);
+      return;
+    }
     if (!latest || dismissed.current.has(latest.id)) return;
 
     setToast(latest);
@@ -26,7 +34,7 @@ export function NotificationToast() {
     }, VISIBLE_MS);
 
     return () => clearTimeout(timer);
-  }, [latest]);
+  }, [hydrated, latest]);
 
   if (!toast) return null;
 
