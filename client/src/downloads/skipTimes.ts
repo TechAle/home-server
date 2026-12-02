@@ -60,6 +60,7 @@ export function refreshSkipTimes(
         malId: job.malId as number,
         episode: job.episode,
         duration,
+        refresh: force,
       });
       patch(id, {skip: toSkipData(times, duration)});
     } catch (error) {

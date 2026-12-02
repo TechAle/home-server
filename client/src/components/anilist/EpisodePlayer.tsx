@@ -129,6 +129,12 @@ export function EpisodePlayer({
       if (!playUrl || !playbackKey || !Number.isFinite(seconds)) {
         return;
       }
+      const stillDownloaded = useLocalDownloads
+        .getState()
+        .jobs.some(job => job.id === playbackKey);
+      if (!stillDownloaded) {
+        return;
+      }
       lastPositionRef.current = Math.max(0, Math.floor(seconds));
       const now = Date.now();
       if (!force && now - lastSavedAtRef.current < 30_000) {
@@ -148,6 +154,7 @@ export function EpisodePlayer({
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [activeSegment, setActiveSegment] = useState<{
+    key: string;
     kind: 'intro' | 'outro' | 'recap';
     end: number;
   } | null>(null);
@@ -327,10 +334,17 @@ export function EpisodePlayer({
         .jobs.find(item => item.id === playbackKey);
       setActiveSegment(previous => {
         const next = activeSkip(job?.skip, seconds);
-        if (previous?.kind === next?.kind && previous?.end === next?.end) {
+        if (!next) {
+          return previous === null ? previous : null;
+        }
+        if (
+          previous?.key === playbackKey &&
+          previous.kind === next.kind &&
+          previous.end === next.end
+        ) {
           return previous;
         }
-        return next;
+        return {key: playbackKey, kind: next.kind, end: next.end};
       });
     },
     [playbackKey],
@@ -436,6 +450,11 @@ export function EpisodePlayer({
         return;
       }
 
+      if (offline) {
+        setNextError('Episodio successivo non scaricato.');
+        return;
+      }
+
       const nextUrl = entry?.link[0] ?? (nextBase ? `${nextBase}/ep-${nextEpisode}` : '');
       if (!nextUrl) {
         setNextError(
@@ -485,7 +504,7 @@ export function EpisodePlayer({
   );
 
   useEffect(() => {
-    if (!activeSegment) {
+    if (!activeSegment || activeSegment.key !== playbackKey) {
       return;
     }
     const already = autoSkippedRef.current.has(activeSegment.kind);
@@ -500,7 +519,7 @@ export function EpisodePlayer({
       autoSkippedRef.current.add('outro');
       skipSegment(activeSegment);
     }
-  }, [activeSegment, autoSkipIntro, autoSkipOutro, skipSegment]);
+  }, [activeSegment, autoSkipIntro, autoSkipOutro, playbackKey, skipSegment]);
 
   /** Jump to any episode; a downloaded target wins over the stream. */
   const goToEpisode = async (target: number) => {
@@ -544,6 +563,11 @@ export function EpisodePlayer({
           episodes,
           episodeBase: base,
         });
+        return;
+      }
+
+      if (offline) {
+        setNextError('Episodio non scaricato.');
         return;
       }
 
@@ -754,7 +778,7 @@ export function EpisodePlayer({
           />
         ) : null}
 
-        {playUrl && activeSegment ? (
+        {playUrl && activeSegment && activeSegment.key === playbackKey ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={

@@ -66,7 +66,11 @@ export default class AnimeDownloadManager {
         { status: 400 },
       );
     }
-    return fetchSkipTimes(malId, episode, duration);
+    const refresh =
+      req.query.refresh === "1" || req.query.refresh === "true";
+    return fetchSkipTimes(malId, episode, duration, {
+      cacheEnabled: !refresh,
+    });
   });
 
   start = route("/anime/download", ["POST"])(async (req): Promise<DownloadView> => {

@@ -29,12 +29,16 @@ export function fetchAniSkipTimes(input: {
   malId: number;
   episode: number;
   duration: number;
+  refresh?: boolean;
 }): Promise<AniSkipTimes> {
   const params = new URLSearchParams({
     malId: String(input.malId),
     episode: String(input.episode),
     duration: String(input.duration),
   });
+  if (input.refresh) {
+    params.set('refresh', '1');
+  }
   return request<AniSkipTimes>(`/anime/skip-times?${params.toString()}`);
 }
 
