@@ -98,12 +98,13 @@ export async function removeLocalDownload(id: string): Promise<void> {
 export async function removeWatchedDownloads(
   title: string,
   upToEpisode: number,
+  mediaId?: number,
 ): Promise<void> {
   const jobs = useLocalDownloads
     .getState()
     .jobs.filter(
       job =>
-        job.title === title &&
+        (mediaId !== undefined ? job.mediaId === mediaId : job.title === title) &&
         job.status === 'done' &&
         job.episode <= upToEpisode,
     );

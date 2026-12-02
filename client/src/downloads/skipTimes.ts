@@ -47,12 +47,24 @@ export function refreshSkipTimes(
   if (running) return running;
 
   const task = (async () => {
-    patch(id, {skip: {status: 'loading', duration: knownDuration}});
+    const previous = job.skip;
+    patch(id, {
+      skip: {
+        ...(previous ?? {}),
+        status: 'loading',
+        duration: knownDuration,
+        error: undefined,
+      },
+    });
     try {
       const duration = knownDuration ?? (await readVideoDuration(job.filePath));
       if (!duration) {
         patch(id, {
-          skip: {status: 'error', error: 'Durata del video non disponibile.'},
+          skip: {
+            ...(previous ?? {}),
+            status: 'error',
+            error: 'Durata del video non disponibile.',
+          },
         });
         return;
       }
@@ -65,7 +77,11 @@ export function refreshSkipTimes(
       patch(id, {skip: toSkipData(times, duration)});
     } catch (error) {
       patch(id, {
-        skip: {status: 'error', error: errorMessage(error)},
+        skip: {
+          ...(previous ?? {}),
+          status: 'error',
+          error: errorMessage(error),
+        },
       });
     }
   })().finally(() => {
@@ -86,7 +102,7 @@ export function activeSkip(
   skip: LocalSkipData | undefined,
   seconds: number,
 ): ActiveSkip | null {
-  if (!skip || skip.status !== 'ok' || !Number.isFinite(seconds)) return null;
+  if (!skip || !Number.isFinite(seconds)) return null;
   // Outro first: a few community submissions put both OP and ED on the same
   // last interval, and in that case the credits are the safer label.
   const segments: Array<['intro' | 'outro' | 'recap', LocalSkipData['intro']]> = [

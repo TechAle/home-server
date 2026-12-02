@@ -71,7 +71,7 @@ export function EpisodeDownloadsOverlay({
   const [error, setError] = useState('');
 
   const downloads = request
-    ? jobs.filter(job => job.title === request.title)
+    ? jobs.filter(job => job.mediaId === request.mediaId)
     : [];
   const byEpisode = new Map<number, LocalDownload>(
     downloads.map(job => [job.episode, job]),

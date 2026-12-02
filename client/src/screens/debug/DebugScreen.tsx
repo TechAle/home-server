@@ -143,7 +143,7 @@ export function DebugScreen() {
       setFeedback(errorMessage(error));
     } finally {
       setBusy(false);
-      await statusQuery.refetch();
+      await statusQuery.refetch().catch(() => {});
     }
   };
 

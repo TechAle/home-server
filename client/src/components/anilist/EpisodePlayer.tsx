@@ -129,9 +129,10 @@ export function EpisodePlayer({
       if (!playUrl || !playbackKey || !Number.isFinite(seconds)) {
         return;
       }
-      const stillDownloaded = useLocalDownloads
-        .getState()
-        .jobs.some(job => job.id === playbackKey);
+      const localFile = playUrl.startsWith('file://');
+      const stillDownloaded =
+        !localFile ||
+        useLocalDownloads.getState().jobs.some(job => job.id === playbackKey);
       if (!stillDownloaded) {
         return;
       }
@@ -312,9 +313,10 @@ export function EpisodePlayer({
       }
       // A watched download may have just been deleted by "next"; don't
       // resurrect its position after removeWatchedDownloads cleared it.
-      const stillDownloaded = useLocalDownloads
-        .getState()
-        .jobs.some(job => job.id === playbackKey);
+      const localFile = playUrl.startsWith('file://');
+      const stillDownloaded =
+        !localFile ||
+        useLocalDownloads.getState().jobs.some(job => job.id === playbackKey);
       const position = lastPositionRef.current;
       if (stillDownloaded && position > 0) {
         usePlaybackStore.getState().save(playbackKey, position);
@@ -378,7 +380,7 @@ export function EpisodePlayer({
   const localPlayUrl = (target: number): string | undefined =>
     localJobs.find(
       job =>
-        job.title === title &&
+        job.mediaId === mediaId &&
         job.episode === target &&
         job.status === 'done' &&
         Boolean(job.playUrl),
@@ -446,7 +448,7 @@ export function EpisodePlayer({
           episodes: nextEpisodes,
           episodeBase: nextBase,
         });
-        void removeWatchedDownloads(title, episode);
+        void removeWatchedDownloads(title, episode, mediaId);
         return;
       }
 
@@ -474,7 +476,7 @@ export function EpisodePlayer({
         episodes: nextEpisodes,
         episodeBase: nextBase,
       });
-      void removeWatchedDownloads(title, episode);
+      void removeWatchedDownloads(title, episode, mediaId);
     } catch (nextFailure) {
       setNextError(errorMessage(nextFailure));
     } finally {

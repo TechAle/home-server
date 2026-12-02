@@ -40,6 +40,26 @@ const OK_TTL_MS = 24 * 60 * 60 * 1000;
 const MISSING_TTL_MS = 60 * 60 * 1000;
 
 const cache = new Map<string, { expires: number; value: SkipTimes }>();
+const MAX_CACHE_ENTRIES = 500;
+
+function remember(
+  key: string,
+  expires: number,
+  value: SkipTimes,
+  now: number,
+): void {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    for (const [storedKey, entry] of cache) {
+      if (entry.expires <= now) cache.delete(storedKey);
+    }
+    while (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+  }
+  cache.set(key, {expires, value});
+}
 
 function intervalOf(result: AniSkipResult | undefined): SkipInterval | undefined {
   const start = Number(result?.interval?.startTime);
@@ -110,7 +130,7 @@ export async function fetchSkipTimes(
 
   if (response.status === 404) {
     const missing: SkipTimes = { found: false, fetchedAt, source: "aniskip" };
-    cache.set(key, { expires: now + MISSING_TTL_MS, value: missing });
+    remember(key, now + MISSING_TTL_MS, missing, now);
     return missing;
   }
 
@@ -144,10 +164,7 @@ export async function fetchSkipTimes(
     value.episodeLength = episodeLength;
   }
 
-  cache.set(key, {
-    expires: now + (value.found ? OK_TTL_MS : MISSING_TTL_MS),
-    value,
-  });
+  remember(key, now + (value.found ? OK_TTL_MS : MISSING_TTL_MS), value, now);
   return value;
 }
 
