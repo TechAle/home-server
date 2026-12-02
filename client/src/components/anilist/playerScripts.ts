@@ -197,7 +197,7 @@ export function buildLocalVideoJs(startAt: number): string {
     video.addEventListener('timeupdate', function () { send(false); });
     video.addEventListener('pause', function () { send(true); });
     video.addEventListener('seeked', function () { send(true); });
-    video.addEventListener('ended', function () { send(true); });
+    video.addEventListener('ended', function () { send(true); post({type: 'player-ended'}); });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') send(true);
     });

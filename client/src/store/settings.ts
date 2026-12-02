@@ -11,10 +11,17 @@ interface SettingsState {
   theme: ThemeMode;
   /** How often the dashboard refreshes the Raspberry metrics. */
   pollingInterval: number;
+  /** Player preferences, persisted across restarts. */
+  autoSkipIntro: boolean;
+  autoSkipOutro: boolean;
+  autoNextEpisode: boolean;
   setBaseUrl: (baseUrl: string) => void;
   setServerMode: (mode: ServerMode) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
+  toggleAutoSkipIntro: () => void;
+  toggleAutoSkipOutro: () => void;
+  toggleAutoNextEpisode: () => void;
 }
 
 export function normalizeBaseUrl(value: string): string {
@@ -30,6 +37,9 @@ export const useSettingsStore = create<SettingsState>()(
       serverMode: 'local',
       theme: 'light',
       pollingInterval: 5000,
+      autoSkipIntro: false,
+      autoSkipOutro: false,
+      autoNextEpisode: false,
       setBaseUrl: baseUrl => set({baseUrl: normalizeBaseUrl(baseUrl)}),
       setServerMode: mode =>
         set({
@@ -40,6 +50,12 @@ export const useSettingsStore = create<SettingsState>()(
       setTheme: theme => set({theme}),
       toggleTheme: () =>
         set(state => ({theme: state.theme === 'light' ? 'dark' : 'light'})),
+      toggleAutoSkipIntro: () =>
+        set(state => ({autoSkipIntro: !state.autoSkipIntro})),
+      toggleAutoSkipOutro: () =>
+        set(state => ({autoSkipOutro: !state.autoSkipOutro})),
+      toggleAutoNextEpisode: () =>
+        set(state => ({autoNextEpisode: !state.autoNextEpisode})),
     }),
     {
       name: 'home-server:settings',

@@ -43,6 +43,7 @@ import {
 } from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
+import {useSettingsStore} from '../../store/settings';
 import {usePlaybackStore} from '../../store/playback';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
@@ -88,6 +89,9 @@ export function EpisodePlayer({
   const markWatched = useMarkWatched();
   const offline = useAuthStore(state => state.offline);
   const localJobs = useLocalDownloads(state => state.jobs);
+  const autoSkipIntro = useSettingsStore(state => state.autoSkipIntro);
+  const autoSkipOutro = useSettingsStore(state => state.autoSkipOutro);
+  const autoNextEpisode = useSettingsStore(state => state.autoNextEpisode);
   const playbackKey = playUrl ? downloadId(title, episode) : '';
   // Read once per file load: subscribing would re-render (and reload the
   // WebView) every time the position is saved.
@@ -145,6 +149,8 @@ export function EpisodePlayer({
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const webViewRef = useRef<ElementRef<typeof WebView>>(null);
   const positionRef = useRef(0);
+  const autoSkippedRef = useRef<Set<'intro' | 'outro' | 'recap'>>(new Set());
+  const nextTriggeredRef = useRef(false);
   const mouseEmitter = useMemo(() => {
     if (Platform.OS !== 'macos' || !NativeModules.MouseActivity) {
       return null;
@@ -327,6 +333,8 @@ export function EpisodePlayer({
 
   useEffect(() => {
     positionRef.current = 0;
+    autoSkippedRef.current.clear();
+    nextTriggeredRef.current = false;
     setActiveSegment(null);
   }, [playUrl, playbackKey]);
 
@@ -440,6 +448,45 @@ export function EpisodePlayer({
       setNextLoading(false);
     }
   };
+
+  const handleNextRef = useRef(handleNext);
+  handleNextRef.current = handleNext;
+
+  const triggerNext = useCallback(() => {
+    if (nextTriggeredRef.current) {
+      return;
+    }
+    nextTriggeredRef.current = true;
+    void handleNextRef.current();
+  }, []);
+
+  const skipSegment = useCallback(
+    (segment: {kind: 'intro' | 'outro' | 'recap'; end: number}) => {
+      seekTo(segment.end);
+      if (segment.kind === 'outro' && autoNextEpisode) {
+        triggerNext();
+      }
+    },
+    [autoNextEpisode, seekTo, triggerNext],
+  );
+
+  useEffect(() => {
+    if (!activeSegment) {
+      return;
+    }
+    const already = autoSkippedRef.current.has(activeSegment.kind);
+    if (activeSegment.kind === 'intro' && autoSkipIntro && !already) {
+      autoSkippedRef.current.add('intro');
+      skipSegment(activeSegment);
+    } else if (
+      activeSegment.kind === 'outro' &&
+      autoSkipOutro &&
+      !already
+    ) {
+      autoSkippedRef.current.add('outro');
+      skipSegment(activeSegment);
+    }
+  }, [activeSegment, autoSkipIntro, autoSkipOutro, skipSegment]);
 
   /** Jump to any episode; a downloaded target wins over the stream. */
   const goToEpisode = async (target: number) => {
@@ -662,6 +709,10 @@ export function EpisodePlayer({
                   positionRef.current = payload.value;
                   savePlayback(payload.value, Boolean(payload.final));
                   updateSkipButton(payload.value);
+                } else if (payload.type === 'player-ended') {
+                  if (autoNextEpisode) {
+                    triggerNext();
+                  }
                 } else if (
                   payload.type === 'player-duration' &&
                   typeof payload.value === 'number'
@@ -696,7 +747,7 @@ export function EpisodePlayer({
                   ? 'Skip outro'
                   : 'Skip recap'
             }
-            onPress={() => seekTo(activeSegment.end)}
+            onPress={() => skipSegment(activeSegment)}
             style={[styles.skipButton, cursorPointer]}>
             <Text pointerEvents="none" style={styles.skipText}>
               {activeSegment.kind === 'intro'

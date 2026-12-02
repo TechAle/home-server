@@ -114,6 +114,18 @@ export function DebugScreen() {
   const offline = useAuthStore(state => state.offline);
   const baseUrl = useSettingsStore(state => state.baseUrl);
   const serverMode = useSettingsStore(state => state.serverMode);
+  const autoSkipIntro = useSettingsStore(state => state.autoSkipIntro);
+  const autoSkipOutro = useSettingsStore(state => state.autoSkipOutro);
+  const autoNextEpisode = useSettingsStore(state => state.autoNextEpisode);
+  const toggleAutoSkipIntro = useSettingsStore(
+    state => state.toggleAutoSkipIntro,
+  );
+  const toggleAutoSkipOutro = useSettingsStore(
+    state => state.toggleAutoSkipOutro,
+  );
+  const toggleAutoNextEpisode = useSettingsStore(
+    state => state.toggleAutoNextEpisode,
+  );
   const jobs = useLocalDownloads(state => state.jobs);
 
   const activeJobs = jobs.filter(
@@ -257,6 +269,30 @@ export function DebugScreen() {
         />
 
         <View style={styles.grid}>
+          <Card style={styles.card}>
+            <Text style={[styles.cardTitle, {color: theme.colors.ink}]}>
+              Player
+            </Text>
+            <View style={styles.actions}>
+              <Action
+                label={`Auto skip intro: ${autoSkipIntro ? 'ON' : 'OFF'}`}
+                onPress={toggleAutoSkipIntro}
+              />
+              <Action
+                label={`Auto skip outro: ${autoSkipOutro ? 'ON' : 'OFF'}`}
+                onPress={toggleAutoSkipOutro}
+              />
+              <Action
+                label={`Auto next episode: ${autoNextEpisode ? 'ON' : 'OFF'}`}
+                onPress={toggleAutoNextEpisode}
+              />
+            </View>
+            <Text style={[styles.hint, {color: theme.colors.muted}]}>
+              Solo video scaricati. Auto next va al successivo a fine episodio
+              o dopo il salto dell’outro.
+            </Text>
+          </Card>
+
           <Card style={styles.card}>
             <Text style={[styles.cardTitle, {color: theme.colors.ink}]}>
               AniList
