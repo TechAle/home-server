@@ -909,7 +909,7 @@ const styles = StyleSheet.create({
   skipButton: {
     position: 'absolute',
     left: 16,
-    bottom: 16,
+    bottom: '25%',
     zIndex: 60,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     borderWidth: 1,
