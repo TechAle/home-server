@@ -207,14 +207,32 @@ export function buildLocalVideoJs(startAt: number): string {
     var video = player();
     if (!video) return;
     reportDuration(video);
+    var resuming = false;
     if (START_AT > 1) {
       var duration = video.duration;
       // Ignore a saved position that is basically the end of the video.
       if (!isFinite(duration) || START_AT < duration - 5) {
-        try { video.currentTime = START_AT; } catch (error) {}
+        try {
+          video.currentTime = START_AT;
+          resuming = true;
+        } catch (error) {}
       }
     }
-    attach(video);
+    if (!resuming) {
+      attach(video);
+      return;
+    }
+    // Do not report timeupdate until the resume seek lands: a first message at
+    // 0 would overwrite the saved position before the video moves.
+    var attached = false;
+    function attachAfterResume() {
+      if (attached) return;
+      attached = true;
+      video.removeEventListener('seeked', attachAfterResume);
+      attach(video);
+    }
+    video.addEventListener('seeked', attachAfterResume);
+    setTimeout(attachAfterResume, 1000);
   }
   var video = player();
   if (video) {

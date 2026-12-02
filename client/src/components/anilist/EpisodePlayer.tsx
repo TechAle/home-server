@@ -44,6 +44,7 @@ import {
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
 import {useSettingsStore} from '../../store/settings';
+import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
 import {usePlaybackStore} from '../../store/playback';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
@@ -92,15 +93,27 @@ export function EpisodePlayer({
   const autoSkipIntro = useSettingsStore(state => state.autoSkipIntro);
   const autoSkipOutro = useSettingsStore(state => state.autoSkipOutro);
   const autoNextEpisode = useSettingsStore(state => state.autoNextEpisode);
-  const playbackKey = playUrl ? downloadId(title, episode) : '';
-  // Read once per file load: subscribing would re-render (and reload the
-  // WebView) every time the position is saved.
+  // Prefer the download id: if AniList renamed the title, the old position is
+  // still stored under the id assigned when the file was downloaded.
+  const localJob = playUrl
+    ? localJobs.find(
+        job =>
+          job.playUrl === playUrl ||
+          (job.title === title && job.episode === episode),
+      )
+    : undefined;
+  const playbackKey = playUrl
+    ? localJob?.id ?? downloadId(title, episode)
+    : '';
+  const playbackReady = usePlaybackHydrated();
+  // Read once per file load (after hydration): subscribing would re-render
+  // and reload the WebView every time the position is saved.
   const startAt = useMemo(
     () =>
-      playUrl && playbackKey
+      playbackReady && playUrl && playbackKey
         ? usePlaybackStore.getState().positions[playbackKey] ?? 0
         : 0,
-    [playUrl, playbackKey],
+    [playbackReady, playUrl, playbackKey],
   );
   const injectedScript = useMemo(
     () =>
@@ -325,6 +338,7 @@ export function EpisodePlayer({
 
   const seekTo = useCallback((seconds: number) => {
     const target = Math.max(0, Number(seconds.toFixed(3)));
+    lastPositionRef.current = target;
     setActiveSegment(null);
     webViewRef.current?.injectJavaScript(
       `(function(){var v=document.querySelector('video'); if(v){v.currentTime=${target};}})(); true;`,
@@ -556,7 +570,10 @@ export function EpisodePlayer({
     }
   };
 
-  const loading = resolving || (Boolean(embedUrl) && !playUrl && webviewLoading);
+  const loading =
+    resolving ||
+    (Boolean(playUrl) && !playbackReady) ||
+    (Boolean(embedUrl) && !playUrl && webviewLoading);
 
   return (
     <SafeAreaView
@@ -650,7 +667,7 @@ export function EpisodePlayer({
       ) : null}
 
       <View style={styles.video}>
-        {embedUrl ? (
+        {embedUrl && (!playUrl || playbackReady) ? (
           <WebView
             ref={webViewRef}
             source={{uri: embedUrl}}
