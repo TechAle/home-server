@@ -71,6 +71,14 @@ token in `server/data/anilist-config.json`, che ha priorità su
 AniList deve essere `https://raspale.duckdns.org/anilist/oauth/callback`, come
 in `server/configuration.json`.
 
+### Skip sigle
+
+Per i video **scaricati**, il client legge la durata dal file MP4 locale e il
+server interroga AniSkip con MAL ID, episodio e durata; intro/outro/recap
+vengono salvati nel job del download. Il player mostra `Skip intro/outro/recap`
+e da **Debug → Player** si possono attivare auto-skip e auto-next. Gli stream in
+iframe non sono coperti. I dettagli sono in `docs/index.html` → Skip sigle.
+
 ### Notifiche
 
 Le notifiche di sistema usano [ntfy](https://ntfy.sh): il server pubblica i

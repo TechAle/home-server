@@ -58,6 +58,7 @@
           <span class="chip">Docker · Caddy · DuckDNS</span>
           <span class="chip">AniList GraphQL</span>
           <span class="chip">ntfy push</span>
+          <span class="chip">AniSkip</span>
         </div>
       </div>
 
@@ -85,7 +86,7 @@
           <div class="card">
             <span class="ico">▶</span>
             <h3>Player</h3>
-            <p>WebView con file locali, fullscreen, scorciatoie e ripresa dalla posizione salvata.</p>
+            <p>WebView con file locali, fullscreen, scorciatoie, ripresa e skip di intro/outro.</p>
           </div>
           <div class="card">
             <span class="ico">◐</span>
@@ -120,6 +121,7 @@
               <tr><td>Download Android</td><td>@kesha-antonov/react-native-background-downloader</td><td>DownloadManager + foreground service + MMKV</td></tr>
               <tr><td>Server</td><td>Node 22, Express 4, better-sqlite3</td><td>loader/registry con 6 servizi</td></tr>
               <tr><td>Notifiche</td><td>ntfy</td><td>push esterno; topic a runtime; nessun WebSocket/polling</td></tr>
+              <tr><td>Skip sigle</td><td>AniSkip + parser MP4 locale</td><td>solo video scaricati; niente iframe</td></tr>
               <tr><td>Infrastruttura</td><td>Docker Compose, Caddy, DuckDNS</td><td>Raspberry Pi, rete host, loopback</td></tr>
             </tbody>
           </table>
@@ -152,6 +154,7 @@
           <li><strong>Rete host nel container:</strong> l’API ascolta su loopback e raggiunge l’helper Foundry su <code class="inline">127.0.0.1:5050</code>.</li>
           <li><strong>Modalità offline separata:</strong> nessun token, query token-dependent disabilitate.</li>
           <li><strong>Notifiche push via ntfy:</strong> il server pubblica sul topic; i client si iscrivono dall’esterno. Niente WebSocket né polling.</li>
+          <li><strong>Skip solo sui download:</strong> AniSkip + durata del file locale; gli stream in iframe non sono controllabili.</li>
         </ul>
       </section>
 
@@ -211,8 +214,11 @@
               <tr><td>Fullscreen pieno</td><td>CSS iniettato: <code>html/body/video</code> a 100% con <code>object-fit: contain</code></td></tr>
               <tr><td>Spazio</td><td>play/pausa via <code>keydown</code></td></tr>
               <tr><td>← / →</td><td>seek ±5 secondi</td></tr>
-              <tr><td>Ripresa</td><td>posizione salvata per download, seek a <code>loadedmetadata</code></td></tr>
+              <tr><td>Ripresa</td><td>posizione salvata per download, letta dopo l’idratazione dello store e applicata a <code>loadedmetadata</code></td></tr>
               <tr><td>Salvataggio</td><td>ogni 30 s, più pausa/seek/fine/chiusura</td></tr>
+              <tr><td>Skip intro/outro/recap</td><td>pulsante in basso a sinistra; seek alla fine dell’intervallo</td></tr>
+              <tr><td>Auto skip</td><td>toggle in Debug; una volta per episodio</td></tr>
+              <tr><td>Auto next</td><td>a fine episodio o dopo lo skip dell’outro; solo file locali</td></tr>
             </tbody>
           </table>
         </div>
@@ -225,10 +231,31 @@
         <h3>Posizioni salvate</h3>
         <p>
           Store persistito <code class="inline">home-server:playback</code>, chiave
-          <code class="inline">downloadId(title, episode)</code>. Eliminando un
-          download viene cancellata anche la posizione. Se la posizione è a meno
-          di 5 secondi dalla fine, il video riparte dall’inizio.
+          dell’ID del download (derivato da titolo + episodio, ma stabile anche se
+          AniList rinomina il titolo). Eliminando un download viene cancellata
+          anche la posizione. Se la posizione è a meno di 5 secondi dalla fine,
+          il video riparte dall’inizio.
         </p>
+
+        <h3>Skip sigle</h3>
+        <p>
+          Funziona solo sui <strong>video scaricati</strong>: gli stream in iframe
+          non espongono il player alla WebView. Al termine del download il client
+          legge la durata reale dal file MP4 (box <code class="inline">moov/mvhd</code>)
+          e il server interroga <strong>AniSkip</strong> con MAL ID, episodio e
+          durata.
+        </p>
+        <ul>
+          <li><strong>Intro</strong>, <strong>outro</strong> e <strong>recap</strong> vengono salvati nel job del download.</li>
+          <li>Il player mostra in basso a sinistra <strong>Skip intro</strong>, <strong>Skip outro</strong> o <strong>Skip recap</strong> quando sei dentro l’intervallo.</li>
+          <li>Da <strong>Debug → Player</strong> puoi attivare <strong>Auto skip intro</strong>, <strong>Auto skip outro</strong> e <strong>Auto next episode</strong>.</li>
+          <li>L’auto-next scatta a fine episodio o subito dopo il salto dell’outro.</li>
+          <li><strong>Aggiorna timestamp</strong> in Debug rifà la ricerca per tutti i download completati con MAL ID, bypassando la cache del server.</li>
+        </ul>
+        <div class="callout warn">
+          <span class="dot"></span>
+          <p><strong>Limiti:</strong> AniSkip non copre tutti gli episodi e può avere tempi imprecisi; i download creati prima dell’introduzione di <code class="inline">idMal</code> non hanno timestamp. Gli stream in iframe restano senza skip.</p>
+        </div>
       </section>
 
       <!-- ============================================================ -->
@@ -246,6 +273,7 @@
             <tbody>
               <tr><td>Libreria dei video scaricati</td><td>✅ disponibile</td></tr>
               <tr><td>Riproduzione dei file locali</td><td>✅ disponibile</td></tr>
+              <tr><td>Skip intro/outro dei video scaricati</td><td>✅ disponibile (timestamp salvati)</td></tr>
               <tr><td>Eliminare un download</td><td>✅ disponibile</td></tr>
               <tr><td>Nuovi download</td><td>❌ richiede il token per <code>/anime/media</code></td></tr>
               <tr><td>Lista AniList e salvataggio progresso</td><td>❌ query disabilitate</td></tr>
@@ -361,9 +389,9 @@
             <thead><tr><th>Store</th><th>Chiave</th><th>Contenuto</th></tr></thead>
             <tbody>
               <tr><td>Zustand auth</td><td><code>home-server:auth</code></td><td>token, username, offline</td></tr>
-              <tr><td>Zustand settings</td><td><code>home-server:settings</code></td><td>base URL, modalità server, tema, polling</td></tr>
+              <tr><td>Zustand settings</td><td><code>home-server:settings</code></td><td>base URL, modalità server, tema, polling, auto skip intro/outro, auto next</td></tr>
               <tr><td>Zustand playback</td><td><code>home-server:playback</code></td><td>posizione per download</td></tr>
-              <tr><td>Zustand downloads</td><td><code>home-server:downloads</code></td><td>job, stato, bytes, filePath, playUrl</td></tr>
+              <tr><td>Zustand downloads</td><td><code>home-server:downloads</code></td><td>job, stato, bytes, filePath, playUrl, malId, timestamp skip</td></tr>
             </tbody>
           </table>
         </div>
@@ -527,6 +555,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
             <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
             <tbody>
               <tr><td>POST</td><td><code>/anime/media</code></td><td><strong>nuovo flusso</strong>: risolve l’MP4 firmato</td></tr>
+              <tr><td>GET</td><td><code>/anime/skip-times</code></td><td>intro/outro/recap da AniSkip; <code>malId</code>, <code>episode</code>, <code>duration</code>; <code>refresh=1</code> bypassa la cache</td></tr>
               <tr><td>POST</td><td><code>/anime/download</code></td><td>download server legacy</td></tr>
               <tr><td>GET</td><td><code>/anime/downloads</code></td><td>lista download legacy</td></tr>
               <tr><td>GET</td><td><code>/anime/download/:id</code></td><td>stato di un download legacy</td></tr>

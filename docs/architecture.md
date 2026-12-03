@@ -53,6 +53,13 @@ sequenceDiagram
 
 Versione SVG: [`architecture-download.svg`](architecture-download.svg)
 
+## 2b. Skip sigle
+
+Solo per i video scaricati: il client legge la durata dal file MP4 locale, il
+server interroga AniSkip con MAL ID + episodio + durata e salva intro/outro/recap
+nel job del download. Il player mostra i pulsanti `Skip intro/outro/recap`; da
+Debug si attivano auto-skip e auto-next. Gli stream in iframe restano esclusi.
+
 ## 3. Rotte del server
 
 ```mermaid
@@ -74,6 +81,7 @@ flowchart LR
   end
   subgraph Anime["Anime"]
     MED["POST /anime/media\nresolver MP4"]
+    SK["GET /anime/skip-times\nAniSkip"]
     D1["POST /anime/download\nlegacy"]
     D2["GET /anime/downloads"]
     D3["GET /downloads/:file"]
@@ -102,6 +110,7 @@ Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
 | Utenti e sessioni | SQLite `server/data/home-server.db` |
 | Video scaricati | dispositivo: `<DocumentDir>/downloads` |
 | Coda/posizioni download | AsyncStorage (macOS/Android) |
+| Timestamp skip | job del download + AsyncStorage |
 | Downloader Android | MMKV del background downloader |
 | Impostazioni e sessione | AsyncStorage |
 | Download legacy del server | `server/data/downloads` |
@@ -116,6 +125,8 @@ Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
 - Il login offline non ottiene un token: solo la schermata AniList resta attiva.
 - Le query che richiedono token (`/get_anime`, ecc.) non partono.
 - La libreria locale mostra i video scaricati; il player usa il file `file://`.
+- Skip intro/outro/recap e auto-next funzionano anche offline, perché i timestamp
+  sono salvati con il download.
 - Le azioni che richiedono il server (nuovi download, salvataggio progresso su
   AniList) sono disabilitate o saltate.
 
