@@ -101,7 +101,7 @@ flowchart LR
   end
 ```
 
-Versione SVG: [`architecture-routes.svg`](architecture-routes.svg)
+Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 
 ## 4. Dove vivono i dati
 
