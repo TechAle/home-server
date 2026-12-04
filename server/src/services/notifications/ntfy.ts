@@ -93,6 +93,31 @@ export function saveNtfyConfig(input: {
   return ntfyConfig();
 }
 
+/**
+ * Node's fetch only accepts Latin-1 header values. ntfy decodes RFC 2047
+ * encoded words, so non-ASCII titles keep their characters instead of making
+ * the request throw before it is sent.
+ */
+export function encodeNtfyHeader(value: string): string {
+  if (/^[\x20-\x7E]*$/.test(value)) return value;
+
+  const words: string[] = [];
+  let chunk = '';
+  for (const character of value) {
+    if (chunk && Buffer.byteLength(chunk + character, 'utf8') > 45) {
+      words.push(chunk);
+      chunk = character;
+    } else {
+      chunk += character;
+    }
+  }
+  if (chunk) words.push(chunk);
+
+  return words
+    .map(part => `=?UTF-8?B?${Buffer.from(part, 'utf8').toString('base64')}?=`)
+    .join(' ');
+}
+
 /** Publish to ntfy; returns false when the bridge is not configured. */
 export async function publishToNtfy(notification: {
   title: string;
@@ -103,7 +128,7 @@ export async function publishToNtfy(notification: {
   if (!config) return false;
 
   const headers: Record<string, string> = {
-    Title: notification.title,
+    Title: encodeNtfyHeader(notification.title),
     Tags: notification.type === "episode-aired" ? "tv" : "bell",
     Priority: "default",
   };

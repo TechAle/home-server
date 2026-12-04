@@ -16,6 +16,11 @@ test('falls back to the initialVideoUrl in the x-data attribute', () => {
   expect(extractEmbedUrl(html)).toBe(expected);
 });
 
+test('decodes an HTML-escaped initialVideoUrl with &amp; in the query', () => {
+  const html = `<div>&quot;initialVideoUrl&quot;:&quot;https:\\/\\/play.saturncdn.net\\/embed\\/84648?token=a1b2c3&amp;expires=1795825117&quot;</div>`;
+  expect(extractEmbedUrl(html)).toBe(expected);
+});
+
 test('returns null when there is no player', () => {
   expect(extractEmbedUrl('<html><body>nope</body></html>')).toBeNull();
 });

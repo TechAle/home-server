@@ -24,7 +24,16 @@ export async function downloadEpisode(
       if (await FileSystem.exists(existing.filePath)) {
         return;
       }
-      patch(id, {status: 'queued', playUrl: undefined});
+      // The file disappeared outside the app: the old skip timestamps may not
+      // match the new file, so drop them and let the queue fetch them again.
+      patch(id, {
+        status: 'queued',
+        playUrl: undefined,
+        bytes: 0,
+        total: 0,
+        error: undefined,
+        skip: undefined,
+      });
     } else if (existing.status === 'downloading') {
       return;
     } else if (existing.status === 'queued') {
@@ -32,7 +41,13 @@ export async function downloadEpisode(
       downloadQueue.schedule(existing);
       return;
     } else {
-      patch(id, {status: 'queued', bytes: 0, total: 0, error: undefined});
+      patch(id, {
+        status: 'queued',
+        bytes: 0,
+        total: 0,
+        error: undefined,
+        skip: undefined,
+      });
     }
     downloadQueue.schedule(
       useLocalDownloads.getState().jobs.find(job => job.id === id),

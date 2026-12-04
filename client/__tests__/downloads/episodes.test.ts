@@ -1,6 +1,6 @@
 import {FileSystem} from 'react-native-file-access';
 import {resolveAnimeMedia} from '@/api/anilist';
-import {downloadEpisode, removeWatchedDownloads} from '@/downloads';
+import {downloadEpisode, downloadId, removeWatchedDownloads} from '@/downloads';
 import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
 import type {AnimeDownloadRequest} from '@/types/api';
@@ -163,6 +163,42 @@ test('removeWatchedDownloads deletes only completed episodes up to the given one
     'Other anime:2',
   ]);
   expect(fileSystem.unlink).toHaveBeenCalledTimes(2);
+});
+
+test('re-downloading a lost file drops stale skip timestamps', async () => {
+  const id = downloadId(request.title, 1);
+  useLocalDownloads.getState().addJob(
+    makeJob(1, {
+      id,
+      skip: {
+        status: 'ok',
+        intro: {start: 5, end: 90},
+        duration: 24 * 60,
+      },
+    }),
+  );
+
+  // The file disappeared, so downloadEpisode has to fetch it again.
+  fileSystem.exists.mockResolvedValueOnce(false);
+  resolveMedia.mockResolvedValue({
+    url: 'https://cdn.example/ep-1.mp4',
+    headers: {},
+  });
+  fileSystem.fetchManaged.mockReturnValue({
+    cancel: jest.fn(async () => {}),
+    result: new Promise(() => {}),
+  });
+
+  await downloadEpisode(request, 1);
+  await waitFor(
+    () => useLocalDownloads.getState().jobs[0]?.status === 'downloading',
+  );
+
+  const job = useLocalDownloads.getState().jobs[0];
+  // Old timestamps belong to the deleted file and the preview URL is stale.
+  expect(job.skip).toBeUndefined();
+  expect(job.playUrl).toBeUndefined();
+  expect(job.bytes).toBe(0);
 });
 
 test('downloadEpisode does not enqueue the same episode twice', async () => {

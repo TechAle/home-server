@@ -22,7 +22,7 @@ export function extractEmbedUrl(html: string): string | null {
     /<iframe[^>]*\bid=["']watch-iframe["'][^>]*\bsrc=["']([^"']+)["']/i,
     /<iframe[^>]*\bsrc=["']([^"']*play\.saturncdn\.net\/embed\/[^"']+)["']/i,
     /"initialVideoUrl"\s*:\s*"([^"]+)"/i,
-    /&quot;initialVideoUrl&quot;\s*:\s*&quot;([^&]+)&quot;/i,
+    /&quot;initialVideoUrl&quot;\s*:\s*&quot;(.+?)&quot;/i,
   ];
 
   for (const pattern of patterns) {

@@ -5,7 +5,7 @@ import type {AniSkipTimes} from '../types/api';
 import type {LocalDownload, LocalSkipData} from '../types/downloads';
 import {readVideoDuration} from './metadata';
 
-const inFlight = new Map<string, Promise<void>>();
+const inFlight = new Map<string, {task: Promise<void>; force: boolean}>();
 
 const patch = (id: string, changes: Partial<LocalDownload>) =>
   useLocalDownloads.getState().patchJob(id, changes);
@@ -44,7 +44,14 @@ export function refreshSkipTimes(
   if (!job.malId) return Promise.resolve();
 
   const running = inFlight.get(id);
-  if (running) return running;
+  if (running) {
+    // A forced refresh (Debug) must not be swallowed by an automatic lookup:
+    // wait for it, then bypass the server cache with a second request.
+    if (!force || running.force) return running.task;
+    return running.task.then(() =>
+      refreshSkipTimes(id, {force: true, duration: knownDuration}),
+    );
+  }
 
   const task = (async () => {
     const previous = job.skip;
@@ -88,7 +95,7 @@ export function refreshSkipTimes(
     inFlight.delete(id);
   });
 
-  inFlight.set(id, task);
+  inFlight.set(id, {task, force});
   return task;
 }
 
