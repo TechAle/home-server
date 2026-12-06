@@ -1,5 +1,6 @@
 import {
   createEpisodeNavigator,
+  planSavedEpisode,
   type EpisodeNavigatorContext,
 } from '@/components/anilist/episodeNavigator';
 import {useLocalDownloads} from '@/store/downloads';
@@ -57,16 +58,13 @@ function makeJob(overrides: Partial<LocalDownload> = {}): LocalDownload {
 function setup({
   overrides = {},
   entry,
-  cached,
 }: {
   overrides?: Partial<EpisodeNavigatorContext>;
   entry?: AnimeToWatch;
-  cached?: AnimeToWatch;
 } = {}) {
   const effects = {
     markWatched: jest.fn(async () => {}),
     refetchEntry: jest.fn(async () => entry),
-    getEntry: jest.fn(() => cached),
     removeWatched: jest.fn(),
   };
   const navigator = createEpisodeNavigator({
@@ -303,22 +301,19 @@ describe('open', () => {
   });
 });
 
-describe('openSaved', () => {
+describe('planSavedEpisode', () => {
   test('uses the cached AniList entry', () => {
-    const {navigator} = setup({
-      cached: makeEntry({
+    const result = planSavedEpisode(
+      makeJob({
+        episode: 7,
+        playUrl: 'file:///tmp/downloads/ep-7.mp4',
+      }),
+      makeEntry({
         mediaId: 99,
         progress: 6,
         status: 'REPEATING',
         episodes: 12,
         episodeBase: 'https://cache/base',
-      }),
-    });
-
-    const result = navigator.openSaved(
-      makeJob({
-        episode: 7,
-        playUrl: 'file:///tmp/downloads/ep-7.mp4',
       }),
     );
 
@@ -339,9 +334,7 @@ describe('openSaved', () => {
   });
 
   test('falls back to the job fields without a cached entry', () => {
-    const {navigator} = setup();
-
-    const result = navigator.openSaved(
+    const result = planSavedEpisode(
       makeJob({
         episode: 7,
         mediaId: 123,
@@ -350,6 +343,7 @@ describe('openSaved', () => {
         episodeBase: 'https://job/base',
         playUrl: 'file:///tmp/downloads/ep-7.mp4',
       }),
+      undefined,
     );
 
     expect(result).toEqual({
@@ -365,9 +359,10 @@ describe('openSaved', () => {
   });
 
   test('refuses a job without a play URL', () => {
-    const {navigator} = setup();
-
-    const result = navigator.openSaved(makeJob({playUrl: undefined}));
+    const result = planSavedEpisode(
+      makeJob({playUrl: undefined}),
+      undefined,
+    );
 
     expect(result).toEqual({error: 'Download non disponibile.'});
   });

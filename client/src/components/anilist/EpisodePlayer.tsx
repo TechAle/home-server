@@ -315,7 +315,6 @@ export function EpisodePlayer({
           const result = await anime.refetch();
           return result.data?.[entryTitle];
         },
-        getEntry: entryTitle => anime.data?.[entryTitle],
         removeWatched: current =>
           void removeWatchedDownloads(title, current, mediaId),
       },

@@ -27,7 +27,6 @@ export interface EpisodeNavigatorEffects {
     status: 'CURRENT' | 'REPEATING';
   }) => Promise<void>;
   refetchEntry: (title: string) => Promise<AnimeToWatch | undefined>;
-  getEntry: (title: string) => AnimeToWatch | undefined;
   removeWatched: (episode: number) => void;
 }
 
@@ -38,7 +37,6 @@ export type NavigationResult =
 export interface EpisodeNavigator {
   next: () => Promise<NavigationResult>;
   open: (target: number) => Promise<NavigationResult>;
-  openSaved: (job: LocalDownload) => NavigationResult;
 }
 
 function localDownload(mediaId: number, episode: number): LocalDownload | undefined {
@@ -211,28 +209,31 @@ export function createEpisodeNavigator({
     };
   }
 
-  function openSaved(job: LocalDownload): NavigationResult {
-    if (!job.playUrl) {
-      return {error: 'Download non disponibile.'};
-    }
+  return {next, open};
+}
 
-    const entry = effects.getEntry(job.title);
-    const episodeBase = entry?.episodeBase ?? job.episodeBase;
-    return {
-      plan: {
-        title: job.title,
-        url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
-        mediaId: entry?.mediaId ?? job.mediaId,
-        progress: entry?.progress ?? job.animeProgress,
-        episode: job.episode,
-        status: entry?.status ?? statusOf(job.animeStatus),
-        mode: 'file',
-        playUrl: job.playUrl,
-        episodes: entry?.episodes ?? Math.max(job.episode, job.animeProgress),
-        episodeBase,
-      },
-    };
+/** Resolve a stored download, using the cached AniList entry when present. */
+export function planSavedEpisode(
+  job: LocalDownload,
+  entry: AnimeToWatch | undefined,
+): NavigationResult {
+  if (!job.playUrl) {
+    return {error: 'Download non disponibile.'};
   }
 
-  return {next, open, openSaved};
+  const episodeBase = entry?.episodeBase ?? job.episodeBase;
+  return {
+    plan: {
+      title: job.title,
+      url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
+      mediaId: entry?.mediaId ?? job.mediaId,
+      progress: entry?.progress ?? job.animeProgress,
+      episode: job.episode,
+      status: entry?.status ?? statusOf(job.animeStatus),
+      mode: 'file',
+      playUrl: job.playUrl,
+      episodes: entry?.episodes ?? Math.max(job.episode, job.animeProgress),
+      episodeBase,
+    },
+  };
 }

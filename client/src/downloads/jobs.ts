@@ -73,7 +73,9 @@ export function startDownload(
   patch(id, {
     status: 'downloading',
     ...(resetBytes ? {bytes: 0, total: 0} : null),
-    ...(Number.isFinite(total) && (total as number) > 0 ? {total} : null),
+    ...(typeof total === 'number' && Number.isFinite(total) && total > 0
+      ? {total}
+      : null),
     error: undefined,
     playUrl: undefined,
     skip: undefined,
@@ -178,6 +180,8 @@ export function adoptDownload(
     return;
   }
 
+  // The native adapter restores a full job from its metadata; this cast is
+  // safe because the guard above only rejects metadata without a title/episode.
   const base = (existing ?? metadata) as LocalDownload;
   const bytes =
     Number.isFinite(input.bytes) && input.bytes > 0 ? input.bytes : base.bytes;

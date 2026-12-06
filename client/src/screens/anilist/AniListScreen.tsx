@@ -24,7 +24,7 @@ import type {EpisodeSelection, EpisodeStream} from '../../types/anilist';
 import type {LocalDownload} from '../../types/downloads';
 import {EpisodeActions} from '../../components/anilist/EpisodeActions';
 import {EpisodeDownloadsOverlay} from '../../components/anilist/EpisodeDownloadsOverlay';
-import {createEpisodeNavigator} from '../../components/anilist/episodeNavigator';
+import {planSavedEpisode} from '../../components/anilist/episodeNavigator';
 
 interface AniListScreenProps {
   onPlay: (stream: EpisodeStream) => void;
@@ -75,26 +75,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
   };
 
   const playSaved = (job: LocalDownload) => {
-    const navigator = createEpisodeNavigator({
-      context: {
-        title: job.title,
-        mediaId: job.mediaId,
-        progress: job.animeProgress,
-        episode: job.episode,
-        status: 'CURRENT',
-        episodes: 0,
-        episodeBase: job.episodeBase,
-        url: '',
-        offline,
-      },
-      effects: {
-        markWatched: async () => {},
-        refetchEntry: async () => undefined,
-        getEntry: title => anime.data?.[title],
-        removeWatched: () => {},
-      },
-    });
-    const result = navigator.openSaved(job);
+    const result = planSavedEpisode(job, anime.data?.[job.title]);
     if ('error' in result) {
       return;
     }

@@ -80,8 +80,14 @@ export function NotificationPanel({style}: {style?: StyleProp<ViewStyle>}) {
       title="ntfy"
       status={
         <DebugPill
-          online={configured}
-          label={configured ? 'configurato' : 'non configurato'}
+          online={!offline && configured}
+          label={
+            offline
+              ? 'offline'
+              : configured
+                ? 'configurato'
+                : 'non configurato'
+          }
         />
       }
       style={style}>

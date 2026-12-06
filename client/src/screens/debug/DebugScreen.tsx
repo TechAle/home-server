@@ -9,8 +9,7 @@ import {RecentPanel} from './panels/RecentPanel';
 import {StatusPanel} from './panels/StatusPanel';
 
 export function DebugScreen() {
-  const statusQuery = useNotificationStatus();
-  const status = statusQuery.data;
+  const status = useNotificationStatus().data;
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>

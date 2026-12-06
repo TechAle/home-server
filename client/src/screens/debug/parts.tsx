@@ -115,16 +115,18 @@ export function DebugNotice({
   tone = 'muted',
 }: {
   children: ReactNode;
-  tone?: 'muted' | 'danger' | 'ok';
+  tone?: 'muted' | 'danger';
 }) {
   const theme = useTheme();
-  const color =
-    tone === 'danger'
-      ? theme.colors.danger
-      : tone === 'ok'
-        ? theme.colors.ok
-        : theme.colors.muted;
-  return <Text style={[styles.notice, {color}]}>{children}</Text>;
+  return (
+    <Text
+      style={[
+        styles.notice,
+        {color: tone === 'danger' ? theme.colors.danger : theme.colors.muted},
+      ]}>
+      {children}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({
