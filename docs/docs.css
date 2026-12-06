@@ -276,6 +276,22 @@ h4 {
 p { margin: 10px 0; color: var(--text); }
 .lead, .muted { color: var(--muted); }
 
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
 ul, ol { padding-left: 22px; }
 li { margin: 4px 0; }
 

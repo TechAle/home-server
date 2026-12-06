@@ -171,7 +171,7 @@ flowchart TB
     downloads["downloads"]
   end
 
-  subgraph data["Stato e dati"]
+  subgraph data["Stato e API"]
     stores["Zustand stores"]
     query["React Query"]
     hydration["hydration"]
@@ -204,7 +204,35 @@ flowchart TB
   query --> http
   http --> server
   stores -->|persist| native
+
+  classDef shell fill:#e8f0fe,stroke:#2563eb,color:#10233f,stroke-width:1.5px
+  classDef ui fill:#eef2ff,stroke:#6366f1,color:#1e1b4b,stroke-width:1.5px
+  classDef domain fill:#ecfdf5,stroke:#059669,color:#052e24,stroke-width:1.5px
+  classDef state fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.5px
+  classDef api fill:#fff1f2,stroke:#e11d48,color:#4c0519,stroke-width:1.5px
+
+  class providers,root,main shell
+  class screens,features,player ui
+  class session,navigator,downloads domain
+  class stores,query,hydration state
+  class http,server,native api
+
+  linkStyle 0,1,2,3 stroke:#2563eb,stroke-width:2.2px
+  linkStyle 4,5,6,7,8 stroke:#6366f1,stroke-width:2.2px
+  linkStyle 9,10,11,12,13,14,15,16,17 stroke:#059669,stroke-width:2.2px
+  linkStyle 18,19,20 stroke:#d97706,stroke-width:2.2px
+  linkStyle 21,23 stroke:#7c3aed,stroke-width:2.2px
+  linkStyle 22 stroke:#e11d48,stroke-width:2.2px
+
+  style shell fill:#f8fbff,stroke:#c7d9f5
+  style ui fill:#fafaff,stroke:#dcdcfb
+  style domain fill:#f6fdfa,stroke:#c7ebdd
+  style data fill:#fcf9ff,stroke:#e8d9f8
 ```
+
+Colori delle frecce: **blu** = avvio/shell, **indaco** = UI/navigazione,
+**verde** = player/dominio, **ambra** = download, **viola** = stato,
+**rosso** = API/IO. I nodi usano la stessa palette.
 
 Punti chiave:
 
@@ -251,7 +279,27 @@ flowchart LR
   embed -->|stream| anisaturn
   embed -->|script| view
   view --> webview
+
+  classDef player fill:#eff6ff,stroke:#2563eb,color:#10233f,stroke-width:1.5px
+  classDef domain fill:#ecfdf5,stroke:#059669,color:#052e24,stroke-width:1.5px
+  classDef media fill:#fffbeb,stroke:#d97706,color:#451a03,stroke-width:1.5px
+  classDef state fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.5px
+  classDef api fill:#fff1f2,stroke:#e11d48,color:#4c0519,stroke-width:1.5px
+
+  class player player
+  class session,navigator domain
+  class embed,view,chrome media
+  class positions,skip,query,jobStore,settings state
+  class anisaturn,webview api
+
+  linkStyle 0,1,2,3,4,5 stroke:#2563eb,stroke-width:2.2px
+  linkStyle 6,7,8,9,10,11,12,13 stroke:#059669,stroke-width:2.2px
+  linkStyle 14,15,16 stroke:#d97706,stroke-width:2.2px
 ```
+
+Colori delle frecce: **blu** = composizione di `EpisodePlayer`, **verde** =
+sessione e navigazione, **ambra** = media/WebView. I nodi seguono lo stesso
+schema.
 
 `EpisodePlayer` è la composizione: non contiene né le regole di playback né
 quelle di navigazione. `playerSession` riceve gli effetti (`seek`, `save`,
