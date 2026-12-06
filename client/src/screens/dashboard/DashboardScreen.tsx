@@ -14,6 +14,7 @@ import {ServiceCard} from '../../components/cards/ServiceCard';
 import type {StatusTone} from '../../components/ui/StatusBadge';
 import {useNotificationStatus} from '../../queries/notifications';
 import {useWindowSize} from '../../hooks/useWindowSize';
+import {selectAniList} from '../../lib/anilistSummary';
 import {formatGib, formatPercent, formatTemperature} from '../../lib/format';
 import {useAniListStatus, useAnimeLinks} from '../../queries/anilist';
 import {
@@ -57,14 +58,7 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
     }
   };
 
-  const titles = Object.values(anime.data ?? {});
-  const watching = titles.filter(
-    item => item.status === 'CURRENT' || item.status === 'REPEATING',
-  ).length;
-  const planning = titles.filter(item => item.status === 'PLANNING').length;
-  const waiting = titles.filter(
-    item => Boolean(item.nextEpisode) && item.link.length === 0,
-  ).length;
+  const {summary} = selectAniList(anime.data, 'all');
   const hostname = info.data?.hostname ?? info.data?.node_name ?? '—';
   const system = info.data?.system ?? '';
   const updatedAt = Math.max(resources.dataUpdatedAt, info.dataUpdatedAt);
@@ -111,9 +105,9 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
     <AniListCard
       key="anilist"
       anime={anime}
-      watching={watching}
-      planning={planning}
-      waiting={waiting}
+      watching={summary.watching}
+      planning={summary.planning}
+      waiting={summary.waiting}
       onOpen={() => onOpen('anilist')}
     />,
     <FoundryCard key="foundry" />,

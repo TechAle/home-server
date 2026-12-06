@@ -14,6 +14,7 @@ import {PageHead} from '../../components/ui/PageHead';
 import {StatusBadge} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
+import {selectAniList, type AnimeFilter} from '../../lib/anilistSummary';
 import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
@@ -28,8 +29,6 @@ import {createEpisodeNavigator} from '../../components/anilist/episodeNavigator'
 interface AniListScreenProps {
   onPlay: (stream: EpisodeStream) => void;
 }
-
-type AnimeFilter = 'all' | 'watching' | 'planning' | 'rewatch';
 
 const FILTERS: {id: AnimeFilter; label: string}[] = [
   {id: 'all', label: 'Tutto'},
@@ -180,24 +179,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
     }
   };
 
-  const entries = Object.entries(anime.data ?? {});
-  const watching = entries.filter(
-    ([, item]) => item.status === 'CURRENT' || item.status === 'REPEATING',
-  ).length;
-  const planning = entries.filter(
-    ([, item]) => item.status === 'PLANNING',
-  ).length;
-  const waiting = entries.filter(
-    ([, item]) => Boolean(item.nextEpisode) && item.link.length === 0,
-  ).length;
-  const visible = entries.filter(([, item]) => {
-    if (filter === 'watching') {
-      return item.status === 'CURRENT' || item.status === 'REPEATING';
-    }
-    if (filter === 'planning') {return item.status === 'PLANNING';}
-    if (filter === 'rewatch') {return item.status === 'REPEATING';}
-    return true;
-  });
+  const {summary, visible} = selectAniList(anime.data, filter);
 
   return (
     <View style={styles.root}>
@@ -223,7 +205,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
         <View style={styles.summary}>
           <Card style={styles.summaryCard}>
             <Text style={[styles.summaryValue, {color: theme.colors.ink}]}>
-              {watching}
+              {summary.watching}
             </Text>
             <Text style={[styles.summaryLabel, {color: theme.colors.muted}]}>
               In visione
@@ -231,7 +213,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           </Card>
           <Card style={styles.summaryCard}>
             <Text style={[styles.summaryValue, {color: theme.colors.ink}]}>
-              {planning}
+              {summary.planning}
             </Text>
             <Text style={[styles.summaryLabel, {color: theme.colors.muted}]}>
               Pianificati
@@ -239,7 +221,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           </Card>
           <Card style={styles.summaryCard}>
             <Text style={[styles.summaryValue, {color: theme.colors.ink}]}>
-              {waiting}
+              {summary.waiting}
             </Text>
             <Text style={[styles.summaryLabel, {color: theme.colors.muted}]}>
               In attesa
