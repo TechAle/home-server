@@ -48,7 +48,8 @@ export function refreshSkipTimes(
   const job = useLocalDownloads.getState().jobs.find(item => item.id === id);
   if (!job || job.status !== 'done') return Promise.resolve();
   if (!force && job.skip?.status === 'ok') return Promise.resolve();
-  if (!job.malId) return Promise.resolve();
+  const malId = job.malId;
+  if (!malId) return Promise.resolve();
 
   const running = inFlight.get(id);
   if (running) {
@@ -80,7 +81,7 @@ export function refreshSkipTimes(
         return;
       }
       const times = await deps.fetchTimes({
-        malId: job.malId as number,
+        malId,
         episode: job.episode,
         duration,
         refresh: force,

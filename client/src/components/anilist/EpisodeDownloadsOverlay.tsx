@@ -264,7 +264,11 @@ export function EpisodeDownloadsOverlay({
                           <Action
                             label="Guarda"
                             tone="accent"
-                            onPress={() => onWatch?.(episode, job.playUrl as string)}
+                            onPress={() => {
+                              if (job.playUrl) {
+                                onWatch?.(episode, job.playUrl);
+                              }
+                            }}
                           />
                           <Action
                             label="Elimina"
