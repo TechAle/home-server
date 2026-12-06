@@ -4,7 +4,6 @@
     "ios/build",
     "android/build",
     "android/.gradle",
-    "build",
-    "node_modules"
+    "build"
   ]
 }
