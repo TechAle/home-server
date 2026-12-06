@@ -145,65 +145,24 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 ## 7. Client: componenti e flussi
 
 Come si parlano i moduli del client. Il client è organizzato in strati: shell →
-schermate → feature → dominio (player/download) → stato → API/piattaforma. Le
-frecce attraversano gli strati solo dove serve davvero: per esempio una
-schermata non parla mai direttamente con `api/client`, ma passa da React Query.
+schermate → feature → dominio (player/download) → stato → API/piattaforma. Il
+flusso principale attraversa strati adiacenti; gli accessi secondari sono
+descritti nel testo per non incrociare le frecce.
 
 ### 7.1 Mappa dei componenti
 
 ```mermaid
 flowchart TB
-  subgraph shell["Shell"]
-    providers["AppProviders"]
-    root["RootNavigator"]
-    main["MainNavigator"]
-  end
+  shell["Shell<br/>AppProviders · RootNavigator<br/>MainNavigator"]
+  ui["UI<br/>Screens · Features<br/>EpisodePlayer"]
+  domain["Dominio<br/>playerSession · episodeNavigator<br/>downloads"]
+  state["Stato<br/>Zustand stores · hydration<br/>React Query"]
+  api["API / piattaforma<br/>api/client · server<br/>native / WebView"]
 
-  subgraph ui["UI"]
-    screens["Screens"]
-    features["Features"]
-    player["EpisodePlayer"]
-  end
-
-  subgraph domain["Dominio"]
-    session["playerSession"]
-    navigator["episodeNavigator"]
-    downloads["downloads"]
-  end
-
-  subgraph data["Stato e API"]
-    stores["Zustand stores"]
-    query["React Query"]
-    hydration["hydration"]
-    http["api/client"]
-    server["server Express"]
-    native["native / WebView"]
-  end
-
-  providers -->|boot| root
-  providers -->|init| downloads
-  providers --> hydration
-  root --> main
-  main -->|route| screens
-  main -->|onPlay| player
-  screens --> features
-  features --> player
-  features --> downloads
-  player --> session
-  player --> navigator
-  player --> query
-  player --> hydration
-  player --> stores
-  session --> stores
-  session --> downloads
-  navigator --> stores
-  navigator --> query
-  downloads --> stores
-  downloads --> http
-  downloads -->|file IO| native
-  query --> http
-  http --> server
-  stores -->|persist| native
+  shell -->|route / onPlay| ui
+  ui -->|play / download| domain
+  domain -->|read / write| state
+  state -->|HTTP / IO| api
 
   classDef shell fill:#e8f0fe,stroke:#2563eb,color:#10233f,stroke-width:1.5px
   classDef ui fill:#eef2ff,stroke:#6366f1,color:#1e1b4b,stroke-width:1.5px
@@ -211,28 +170,26 @@ flowchart TB
   classDef state fill:#f5f3ff,stroke:#7c3aed,color:#2e1065,stroke-width:1.5px
   classDef api fill:#fff1f2,stroke:#e11d48,color:#4c0519,stroke-width:1.5px
 
-  class providers,root,main shell
-  class screens,features,player ui
-  class session,navigator,downloads domain
-  class stores,query,hydration state
-  class http,server,native api
+  class shell shell
+  class ui ui
+  class domain domain
+  class state state
+  class api api
 
-  linkStyle 0,1,2,3 stroke:#2563eb,stroke-width:2.2px
-  linkStyle 4,5,6,7,8 stroke:#6366f1,stroke-width:2.2px
-  linkStyle 9,10,11,12,13,14,15,16,17 stroke:#059669,stroke-width:2.2px
-  linkStyle 18,19,20 stroke:#d97706,stroke-width:2.2px
-  linkStyle 21,23 stroke:#7c3aed,stroke-width:2.2px
-  linkStyle 22 stroke:#e11d48,stroke-width:2.2px
-
-  style shell fill:#f8fbff,stroke:#c7d9f5
-  style ui fill:#fafaff,stroke:#dcdcfb
-  style domain fill:#f6fdfa,stroke:#c7ebdd
-  style data fill:#fcf9ff,stroke:#e8d9f8
+  linkStyle 0 stroke:#2563eb,stroke-width:2.2px
+  linkStyle 1 stroke:#6366f1,stroke-width:2.2px
+  linkStyle 2 stroke:#059669,stroke-width:2.2px
+  linkStyle 3 stroke:#e11d48,stroke-width:2.2px
 ```
 
 Colori delle frecce: **blu** = avvio/shell, **indaco** = UI/navigazione,
-**verde** = player/dominio, **ambra** = download, **viola** = stato,
-**rosso** = API/IO. I nodi usano la stessa palette.
+**verde** = player/download, **viola** = stato, **rosso** = API/IO. I nodi
+usano la stessa palette.
+
+Il diagramma mostra solo il flusso principale, così le frecce non si
+incrociano. Restano fuori tre accessi secondari, descritti qui invece che con
+altre linee: `initLocalDownloads` (Shell → Dominio), le query delle schermate
+(UI → Stato) e media/AnkiSkip (Dominio → API).
 
 Punti chiave:
 
@@ -267,17 +224,12 @@ flowchart LR
   player --> embed
   player --> view
   player --> chrome
-  player -->|startAt| positions
-  session -->|save / read| positions
-  session -->|refresh| skip
+  session --> positions
+  session --> skip
   session --> jobStore
-  session -->|auto-skip / next| settings
-  session -->|seek| view
-  session -->|next| navigator
-  navigator --> jobStore
-  navigator -->|mark / refetch| query
-  embed -->|stream| anisaturn
-  embed -->|script| view
+  session --> settings
+  navigator --> query
+  embed --> anisaturn
   view --> webview
 
   classDef player fill:#eff6ff,stroke:#2563eb,color:#10233f,stroke-width:1.5px
@@ -292,14 +244,20 @@ flowchart LR
   class positions,skip,query,jobStore,settings state
   class anisaturn,webview api
 
-  linkStyle 0,1,2,3,4,5 stroke:#2563eb,stroke-width:2.2px
-  linkStyle 6,7,8,9,10,11,12,13 stroke:#059669,stroke-width:2.2px
-  linkStyle 14,15,16 stroke:#d97706,stroke-width:2.2px
+  linkStyle 0,1,2,3,4 stroke:#2563eb,stroke-width:2.2px
+  linkStyle 5,6,7,8,9 stroke:#059669,stroke-width:2.2px
+  linkStyle 10,11 stroke:#d97706,stroke-width:2.2px
 ```
 
 Colori delle frecce: **blu** = composizione di `EpisodePlayer`, **verde** =
 sessione e navigazione, **ambra** = media/WebView. I nodi seguono lo stesso
 schema.
+
+Per non incrociare le frecce il disegno omette cinque richieste, tutte
+descritte qui: `EpisodePlayer` legge `startAt` da `positions`; `playerSession`
+chiama `seek` su `PlayerWebView` e `next` su `episodeNavigator`;
+`episodeNavigator` legge il download locale da `downloads store`;
+`useEmbedResolution` inietta lo script in `PlayerWebView`.
 
 `EpisodePlayer` è la composizione: non contiene né le regole di playback né
 quelle di navigazione. `playerSession` riceve gli effetti (`seek`, `save`,

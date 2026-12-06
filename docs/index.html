@@ -387,8 +387,8 @@
           <code class="inline">api/client</code>, ma passa da React Query.
         </p>
 
-        <figure class="diagram">
-          <img src="client-components.svg" alt="Mappa dei componenti del client: shell, schermate, feature, dominio player/download, stato e API" />
+        <figure class="diagram compact">
+          <img src="client-components.svg" alt="Mappa dei livelli del client: shell, UI, dominio player/download, stato e API" />
           <figcaption>
             <span>Componenti del client e strati</span>
             <span><a href="architecture.md">sorgente Mermaid · sez. 7.1</a></span>
@@ -396,12 +396,17 @@
         </figure>
 
         <p class="legend">
-          <span><i style="background:#2563eb"></i>Avvio</span>
+          <span><i style="background:#2563eb"></i>Avvio / shell</span>
           <span><i style="background:#6366f1"></i>UI / navigazione</span>
-          <span><i style="background:#059669"></i>Player / dominio</span>
-          <span><i style="background:#d97706"></i>Download</span>
+          <span><i style="background:#059669"></i>Player / download</span>
           <span><i style="background:#7c3aed"></i>Stato</span>
           <span><i style="background:#e11d48"></i>API / IO</span>
+        </p>
+        <p class="muted">
+          Il diagramma mostra solo il flusso principale, così le frecce non si
+          incrociano. Restano fuori tre accessi secondari, descritti qui:
+          <code class="inline">initLocalDownloads</code> (Shell → Dominio), le
+          query delle schermate (UI → Stato) e media/AnkiSkip (Dominio → API).
         </p>
 
         <p>
@@ -437,6 +442,13 @@
           altrimenti stream) e gestisce mark watched/rewatch;
           <code class="inline">PlayerWebView</code> è l’unico punto che conosce
           le props di <code class="inline">react-native-webview</code>.
+        </p>
+        <p class="muted">
+          Per non incrociare le frecce il disegno omette cinque richieste:
+          <code class="inline">startAt</code> (EpisodePlayer → positions),
+          <code class="inline">seek</code> (session → WebView),
+          <code class="inline">next</code> (session → navigator), il download
+          locale (navigator → store) e lo script (embed → WebView).
         </p>
 
         <h4>Apertura e riproduzione</h4>
