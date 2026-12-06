@@ -29,11 +29,16 @@ import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
 import {
   DOWNLOADS_DIR,
-  activeSkip,
   downloadId,
   refreshSkipTimes,
   removeWatchedDownloads,
 } from '../../downloads';
+import {
+  createPlayerSession,
+  type PlayerSession,
+  type PlayerSessionState,
+} from './playerSession';
+import type {ActiveSkip} from '../../downloads/skipTimes';
 import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 import {
@@ -43,7 +48,6 @@ import {
 } from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
-import {useSettingsStore} from '../../store/settings';
 import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
 import {usePlaybackStore} from '../../store/playback';
 import {cursorPointer, useTheme} from '../../theme';
@@ -90,9 +94,6 @@ export function EpisodePlayer({
   const markWatched = useMarkWatched();
   const offline = useAuthStore(state => state.offline);
   const localJobs = useLocalDownloads(state => state.jobs);
-  const autoSkipIntro = useSettingsStore(state => state.autoSkipIntro);
-  const autoSkipOutro = useSettingsStore(state => state.autoSkipOutro);
-  const autoNextEpisode = useSettingsStore(state => state.autoNextEpisode);
   // Prefer the download id: if AniList renamed the title, the old position is
   // still stored under the id assigned when the file was downloaded.
   const localJob = playUrl
@@ -106,6 +107,7 @@ export function EpisodePlayer({
     ? localJob?.id ?? downloadId(title, episode)
     : '';
   const playbackReady = usePlaybackHydrated();
+  const isLocalFile = Boolean(playUrl?.startsWith('file://'));
   // Read once per file load (after hydration): subscribing would re-render
   // and reload the WebView every time the position is saved.
   const startAt = useMemo(
@@ -118,33 +120,11 @@ export function EpisodePlayer({
   const injectedScript = useMemo(
     () =>
       playUrl
-        ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${buildLocalVideoJs(startAt)}`
+        ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${
+            isLocalFile ? buildLocalVideoJs(startAt) : ''
+          }`
         : NO_POPUPS_JS,
-    [playUrl, startAt],
-  );
-  const lastPositionRef = useRef(0);
-  const lastSavedAtRef = useRef(0);
-  const savePlayback = useCallback(
-    (seconds: number, force = false) => {
-      if (!playUrl || !playbackKey || !Number.isFinite(seconds)) {
-        return;
-      }
-      const localFile = playUrl.startsWith('file://');
-      const stillDownloaded =
-        !localFile ||
-        useLocalDownloads.getState().jobs.some(job => job.id === playbackKey);
-      if (!stillDownloaded) {
-        return;
-      }
-      lastPositionRef.current = Math.max(0, Math.floor(seconds));
-      const now = Date.now();
-      if (!force && now - lastSavedAtRef.current < 30_000) {
-        return;
-      }
-      lastSavedAtRef.current = now;
-      usePlaybackStore.getState().save(playbackKey, lastPositionRef.current);
-    },
-    [playUrl, playbackKey],
+    [isLocalFile, playUrl, startAt],
   );
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
   const [resolving, setResolving] = useState(true);
@@ -154,11 +134,7 @@ export function EpisodePlayer({
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
-  const [activeSegment, setActiveSegment] = useState<{
-    key: string;
-    kind: 'intro' | 'outro' | 'recap';
-    end: number;
-  } | null>(null);
+  const [activeSegment, setActiveSegment] = useState<ActiveSkip | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const cursorNone =
     Platform.OS === 'macos'
@@ -169,9 +145,22 @@ export function EpisodePlayer({
   const [controlsVisible, setControlsVisible] = useState(true);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const webViewRef = useRef<ElementRef<typeof WebView>>(null);
-  const positionRef = useRef(0);
-  const autoSkippedRef = useRef<Set<'intro' | 'outro' | 'recap'>>(new Set());
-  const nextTriggeredRef = useRef(false);
+  const sessionRef = useRef<PlayerSession | null>(null);
+  const seekInPlayer = useCallback((seconds: number) => {
+    const target = Math.max(0, Number(seconds.toFixed(3)));
+    webViewRef.current?.injectJavaScript(
+      `(function(){var v=document.querySelector('video'); if(v){v.currentTime=${target};}})(); true;`,
+    );
+  }, []);
+  const savePosition = useCallback((key: string, seconds: number) => {
+    usePlaybackStore.getState().save(key, seconds);
+  }, []);
+  const refreshSkipFor = useCallback((id: string, duration?: number) => {
+    void refreshSkipTimes(id, {duration});
+  }, []);
+  const onSessionState = useCallback((state: PlayerSessionState) => {
+    setActiveSegment(state.activeSegment);
+  }, []);
   const mouseEmitter = useMemo(() => {
     if (Platform.OS !== 'macos' || !NativeModules.MouseActivity) {
       return null;
@@ -299,79 +288,10 @@ export function EpisodePlayer({
     };
   }, [url, playUrl, attempt]);
 
-  // A new file starts a new session; the old one was flushed by the cleanup.
+  // A new file starts a new session; clear the previous skip button.
   useEffect(() => {
-    lastPositionRef.current = 0;
-    lastSavedAtRef.current = 0;
-  }, [playUrl]);
-
-  // Flush the position when the player closes or switches episode.
-  useEffect(
-    () => () => {
-      if (!playUrl || !playbackKey) {
-        return;
-      }
-      // A watched download may have just been deleted by "next"; don't
-      // resurrect its position after removeWatchedDownloads cleared it.
-      const localFile = playUrl.startsWith('file://');
-      const stillDownloaded =
-        !localFile ||
-        useLocalDownloads.getState().jobs.some(job => job.id === playbackKey);
-      const position = lastPositionRef.current;
-      if (stillDownloaded && position > 0) {
-        usePlaybackStore.getState().save(playbackKey, position);
-      }
-    },
-    [playUrl, playbackKey],
-  );
-
-  const updateSkipButton = useCallback(
-    (seconds: number) => {
-      if (!playbackKey) {
-        setActiveSegment(null);
-        return;
-      }
-      const job = useLocalDownloads
-        .getState()
-        .jobs.find(item => item.id === playbackKey);
-      setActiveSegment(previous => {
-        const next = activeSkip(job?.skip, seconds);
-        if (!next) {
-          return previous === null ? previous : null;
-        }
-        if (
-          previous?.key === playbackKey &&
-          previous.kind === next.kind &&
-          previous.end === next.end
-        ) {
-          return previous;
-        }
-        return {key: playbackKey, kind: next.kind, end: next.end};
-      });
-    },
-    [playbackKey],
-  );
-
-  const seekTo = useCallback((seconds: number) => {
-    const target = Math.max(0, Number(seconds.toFixed(3)));
-    lastPositionRef.current = target;
-    setActiveSegment(null);
-    webViewRef.current?.injectJavaScript(
-      `(function(){var v=document.querySelector('video'); if(v){v.currentTime=${target};}})(); true;`,
-    );
-  }, []);
-
-  useEffect(() => {
-    positionRef.current = 0;
-    autoSkippedRef.current.clear();
-    nextTriggeredRef.current = false;
     setActiveSegment(null);
   }, [playUrl, playbackKey]);
-
-  // Skip data can arrive after the player is already paused in the intro.
-  useEffect(() => {
-    updateSkipButton(positionRef.current);
-  }, [localJobs, updateSkipButton]);
 
   const openInBrowser = () => {
     Linking.openURL(playUrl ?? url).catch(() => {});
@@ -487,41 +407,51 @@ export function EpisodePlayer({
   const handleNextRef = useRef(handleNext);
   handleNextRef.current = handleNext;
 
-  const triggerNext = useCallback(() => {
-    if (nextTriggeredRef.current) {
-      return;
-    }
-    nextTriggeredRef.current = true;
+  const requestNext = useCallback(() => {
     void handleNextRef.current();
   }, []);
 
-  const skipSegment = useCallback(
-    (segment: {kind: 'intro' | 'outro' | 'recap'; end: number}) => {
-      seekTo(segment.end);
-      if (segment.kind === 'outro' && autoNextEpisode) {
-        triggerNext();
-      }
-    },
-    [autoNextEpisode, seekTo, triggerNext],
-  );
-
+  // The session is local-file only: iframe streams and server-hosted MP4 have
+  // no injected progress, so there is nothing to resume or skip.
   useEffect(() => {
-    if (!activeSegment || activeSegment.key !== playbackKey) {
+    if (!isLocalFile || !playbackKey || !playbackReady) {
+      sessionRef.current = null;
       return;
     }
-    const already = autoSkippedRef.current.has(activeSegment.kind);
-    if (activeSegment.kind === 'intro' && autoSkipIntro && !already) {
-      autoSkippedRef.current.add('intro');
-      skipSegment(activeSegment);
-    } else if (
-      activeSegment.kind === 'outro' &&
-      autoSkipOutro &&
-      !already
-    ) {
-      autoSkippedRef.current.add('outro');
-      skipSegment(activeSegment);
-    }
-  }, [activeSegment, autoSkipIntro, autoSkipOutro, playbackKey, skipSegment]);
+    const session = createPlayerSession({
+      playbackKey,
+      startAt,
+      effects: {
+        seek: seekInPlayer,
+        savePlayback: savePosition,
+        refreshSkip: refreshSkipFor,
+        next: requestNext,
+      },
+      onState: onSessionState,
+    });
+    sessionRef.current = session;
+    return () => {
+      session.dispose();
+      if (sessionRef.current === session) {
+        sessionRef.current = null;
+      }
+    };
+  }, [
+    isLocalFile,
+    playbackKey,
+    playbackReady,
+    startAt,
+    seekInPlayer,
+    savePosition,
+    refreshSkipFor,
+    requestNext,
+    onSessionState,
+  ]);
+
+  // Skip data can arrive after the player is already paused in the intro.
+  useEffect(() => {
+    sessionRef.current?.refresh();
+  }, [localJobs]);
 
   /** Jump to any episode; a downloaded target wins over the stream. */
   const goToEpisode = async (target: number) => {
@@ -749,29 +679,17 @@ export function EpisodePlayer({
                   payload.type === 'player-progress' &&
                   typeof payload.value === 'number'
                 ) {
-                  positionRef.current = payload.value;
-                  savePlayback(payload.value, Boolean(payload.final));
-                  updateSkipButton(payload.value);
+                  sessionRef.current?.onProgress(
+                    payload.value,
+                    Boolean(payload.final),
+                  );
                 } else if (payload.type === 'player-ended') {
-                  if (autoNextEpisode) {
-                    triggerNext();
-                  }
+                  sessionRef.current?.onEnded();
                 } else if (
                   payload.type === 'player-duration' &&
                   typeof payload.value === 'number'
                 ) {
-                  const job = useLocalDownloads
-                    .getState()
-                    .jobs.find(item => item.id === playbackKey);
-                  if (
-                    playbackKey &&
-                    job &&
-                    (!job.skip || job.skip.status === 'error')
-                  ) {
-                    void refreshSkipTimes(job.id, {
-                      duration: payload.value,
-                    });
-                  }
+                  sessionRef.current?.onDuration(payload.value);
                 }
               } catch {
                 // Other injected scripts may post non-JSON messages.
@@ -780,7 +698,7 @@ export function EpisodePlayer({
           />
         ) : null}
 
-        {playUrl && activeSegment && activeSegment.key === playbackKey ? (
+        {playUrl && activeSegment ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
@@ -790,7 +708,7 @@ export function EpisodePlayer({
                   ? 'Skip outro'
                   : 'Skip recap'
             }
-            onPress={() => skipSegment(activeSegment)}
+            onPress={() => sessionRef.current?.skip()}
             style={[styles.skipButton, cursorPointer]}>
             <Text pointerEvents="none" style={styles.skipText}>
               {activeSegment.kind === 'intro'
