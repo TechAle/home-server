@@ -109,7 +109,7 @@ export const androidTransfer: TransferAdapter = {
 
   async restore(
     eventsFor: (id: string) => TransferEvents,
-    jobs: LocalDownload[],
+    _jobs: LocalDownload[],
     onAttached: (id: string, cancel: () => void) => void,
   ): Promise<Set<string>> {
     const downloader = getBackgroundDownloader();

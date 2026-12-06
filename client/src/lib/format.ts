@@ -1,30 +1,26 @@
 /** Server values that mean "not available" on this platform. */
 const UNAVAILABLE = [-591, -590];
 
-export function isUnavailable(value: number | null | undefined): boolean {
+export function isAvailable(value: number | null | undefined): value is number {
   return (
-    value == null || !Number.isFinite(value) || UNAVAILABLE.includes(value)
+    value != null && Number.isFinite(value) && !UNAVAILABLE.includes(value)
   );
 }
 
 export function formatPercent(value: number | null | undefined): string {
-  if (isUnavailable(value)) {
+  if (!isAvailable(value)) {
     return '—';
   }
-  const rounded = Math.round((value as number) * 10) / 10;
+  const rounded = Math.round(value * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
 }
 
 export function formatTemperature(value: number | null | undefined): string {
-  return isUnavailable(value) ? '—' : `${(value as number).toFixed(1)}°C`;
+  return isAvailable(value) ? `${value.toFixed(1)}°C` : '—';
 }
 
 export function formatGib(value: number | null | undefined): string {
-  return isUnavailable(value) ? '—' : `${(value as number).toFixed(1)} GB`;
-}
-
-export function formatCount(value: number): string {
-  return String(value);
+  return isAvailable(value) ? `${value.toFixed(1)} GB` : '—';
 }
 
 /** "adesso", "12s fa", "5 min fa", "2 h fa". */

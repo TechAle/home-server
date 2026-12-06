@@ -3,7 +3,6 @@ import {
   clearAniListToken,
   fetchAniListStatus,
   fetchAnimeLinks,
-  markAnimeRewatch,
   markAnimeWatched,
   startAniListOAuth,
   updateAniListToken,
@@ -72,18 +71,6 @@ export function useMarkWatched() {
       progress: number;
       status?: 'CURRENT' | 'REPEATING';
     }) => markAnimeWatched(mediaId, progress, status),
-    onSuccess: () =>
-      queryClient.invalidateQueries({queryKey: queryKeys.anilist.toWatch}),
-  });
-}
-
-/** Move an anime to AniList's REPEATING status from a given progress. */
-export function useRewatchAnime() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({mediaId, progress}: {mediaId: number; progress: number}) =>
-      markAnimeRewatch(mediaId, progress),
     onSuccess: () =>
       queryClient.invalidateQueries({queryKey: queryKeys.anilist.toWatch}),
   });

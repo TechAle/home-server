@@ -15,7 +15,7 @@ import {
   formatGib,
   formatPercent,
   formatTemperature,
-  isUnavailable,
+  isAvailable,
 } from '../../lib/format';
 import {
   useComputerInfo,
@@ -24,13 +24,13 @@ import {
 import {useTheme} from '../../theme';
 
 function ratio(value: number | undefined, max = 100): number {
-  if (isUnavailable(value) || !value) {return 0;}
+  if (!isAvailable(value) || value === 0) {return 0;}
   return value / max;
 }
 
 function externalIp(value: string | number | undefined): string {
   if (value == null) {return '—';}
-  if (typeof value === 'number') {return isUnavailable(value) ? '—' : String(value);}
+  if (typeof value === 'number') {return isAvailable(value) ? String(value) : '—';}
   return value;
 }
 

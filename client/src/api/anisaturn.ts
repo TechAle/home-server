@@ -3,7 +3,7 @@
  * `<iframe id="watch-iframe" src="https://play.saturncdn.net/embed/…">`.
  * The app fetches the page, extracts that URL and shows only the player.
  */
-const ANISATURN_USER_AGENT =
+export const ANISATURN_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 
 const EMBED_HOST = /(^|\.)saturncdn\.net$/i;

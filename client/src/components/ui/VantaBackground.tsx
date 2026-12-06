@@ -109,7 +109,6 @@ export const VantaBackground = memo(function VantaBackground() {
         onError={event =>
           console.warn('[vanta] WebView error', event.nativeEvent)
         }
-        onMessage={event => console.warn('[vanta]', event.nativeEvent.data)}
       />
     </View>
   );

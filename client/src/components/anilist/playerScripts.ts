@@ -1,10 +1,3 @@
-/**
- * WebView identity and injected scripts for the AniSaturn player.
- * Same browser identity the server uses for AniSaturn.
- */
-export const ANISATURN_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
-
 /** Disable popups, alerts and target=_blank links inside the player. */
 export const NO_POPUPS_JS = `
 (function () {
@@ -210,7 +203,7 @@ export function buildLocalVideoJs(startAt: number): string {
     var resuming = false;
     if (START_AT > 1) {
       var duration = video.duration;
-      // Ignore a saved position that is basically the end of the video.
+      // Ignore a saved position near the end of the video.
       if (!isFinite(duration) || START_AT < duration - 5) {
         try {
           video.currentTime = START_AT;

@@ -17,13 +17,7 @@ function RootShell() {
     void initLocalDownloads();
   }, []);
 
-  /**
-   * Vanta is REALLY HEAVY, so we need to be sure to disable it when the theme is not dark
-   * Or the app is not active, or we are not in the login home (!token)
-   * This will make so that, for less then 1 second when you go from home to login
-   * the background is not using vanta
-   * But it's a cost i accept; because vanta consumes a lot of energy
-   */
+  // Vanta is expensive: only run it on the dark login screen while active.
   const vantaVisible = theme.mode === 'dark' && appActive && !token;
 
   return (

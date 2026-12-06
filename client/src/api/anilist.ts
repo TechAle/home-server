@@ -63,16 +63,6 @@ export function resolveAnimeMedia(pageUrl: string): Promise<AnimeMedia> {
   });
 }
 
-export function markAnimeRewatch(
-  mediaId: number,
-  progress: number,
-): Promise<MarkWatchedResult> {
-  return request<MarkWatchedResult>('/anime/rewatch', {
-    method: 'POST',
-    body: {mediaId, progress},
-  });
-}
-
 /** Mark the given progress on the user's AniList entry. */
 export function markAnimeWatched(
   mediaId: number,

@@ -45,3 +45,14 @@ export const cursorPointer: ViewStyle =
     web: {cursor: 'pointer'},
     default: {},
   }) ?? {};
+
+/** Hide the cursor over a fullscreen video on desktop. */
+// `cursor: none` is valid on desktop but missing from RN's CursorValue union.
+const hiddenCursor = {cursor: 'none'} as unknown as ViewStyle;
+export const cursorNone: ViewStyle =
+  Platform.select<ViewStyle>({
+    macos: hiddenCursor,
+    windows: hiddenCursor,
+    web: hiddenCursor,
+    default: {},
+  }) ?? {};

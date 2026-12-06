@@ -1,7 +1,6 @@
 /**
- * The project also targets macOS, where react-native-screens (and therefore
- * React Navigation's native stack) is not supported. This keeps the same
- * structure — app/navigation owns the routes, screens stay dumb
+ * macOS does not support react-native-screens (React Navigation's native
+ * stack), so navigation is a small custom router.
  */
 import {useQueryClient} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
@@ -19,25 +18,21 @@ import {MainNavigator} from './MainNavigator';
 import type {PublicRoute} from '../../types/navigation';
 
 export function RootNavigator() {
-  // Hydrated = If false then we dont know yet if we are logged in or not
   const hydrated = useAuthHydrated();
   const token = useAuthStore(state => state.token);
   const offline = useAuthStore(state => state.offline);
   const queryClient = useQueryClient();
 
-  // If the token gets cleared, then we need to clear also the token on context
   useEffect(() => {
     if (!token) {
       queryClient.clear();
     }
   }, [token, queryClient]);
 
-  // Splash is the transition screen
   if (!hydrated) {
     return <Splash />;
   }
 
-  // If we have to login
   if (!token && !offline) {
     return <PublicNavigator />;
   }
@@ -45,7 +40,6 @@ export function RootNavigator() {
   if (offline && !token) {
     return <MainNavigator />;
   }
-  // Else
   return <AuthenticatedApp />;
 }
 

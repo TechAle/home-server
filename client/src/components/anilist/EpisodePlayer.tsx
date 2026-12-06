@@ -14,11 +14,9 @@ import {
   StyleSheet,
   Text,
   View,
-  type ViewStyle,
 } from 'react-native';
 import {WebView} from 'react-native-webview';
 import {
-  ANISATURN_USER_AGENT,
   FILL_LOCAL_VIDEO_JS,
   NO_POPUPS_JS,
   buildLocalVideoJs,
@@ -40,7 +38,10 @@ import {
 } from './playerSession';
 import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skip';
-import {resolveEpisodeEmbed} from '../../api/anisaturn';
+import {
+  ANISATURN_USER_AGENT,
+  resolveEpisodeEmbed,
+} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
@@ -50,7 +51,7 @@ import {
   readPosition,
   savePosition as persistPosition,
 } from '../../downloads/positions';
-import {cursorPointer, useTheme} from '../../theme';
+import {cursorNone, cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
 import type {EpisodeStream} from '../../types/anilist';
 
@@ -133,10 +134,6 @@ export function EpisodePlayer({
   const [fullscreen, setFullscreen] = useState(false);
   const [activeSegment, setActiveSegment] = useState<ActiveSkip | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const cursorNone =
-    Platform.OS === 'macos'
-      ? ({cursor: 'none'} as unknown as ViewStyle)
-      : undefined;
   const controlsOpacity = useRef(new Animated.Value(1)).current;
   const controlsVisibleRef = useRef(true);
   const [controlsVisible, setControlsVisible] = useState(true);
