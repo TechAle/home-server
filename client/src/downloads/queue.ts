@@ -1,6 +1,5 @@
 import {Platform} from 'react-native';
 import {resolveAnimeMedia} from '../api/anilist';
-import {errorMessage} from '../lib/errors';
 import type {
   LocalDownload,
   TransferAdapter,
@@ -8,11 +7,28 @@ import type {
   TransferResult,
 } from '../types/downloads';
 import {MAX_CONCURRENT_DOWNLOADS} from './constants';
-import {ensureDownloadsDir, fileUri, removeFile} from './paths';
+import {ensureDownloadsDir, removeFile} from './paths';
 import {useLocalDownloads} from '../store/downloads';
+import {usePlaybackStore} from '../store/playback';
 import {refreshSkipTimes} from './skipTimes';
+import {
+  completeDownload,
+  failDownload,
+  reportProgress as reportJobProgress,
+  retryDownload,
+  startDownload,
+  type DownloadJobDeps,
+} from './jobs';
 import {androidTransfer} from './transfers/android';
 import {macosTransfer} from './transfers/macos';
+
+const jobDeps: DownloadJobDeps = {
+  removeFile,
+  clearPlayback: id => usePlaybackStore.getState().clear(id),
+  refreshSkip: id => {
+    void refreshSkipTimes(id);
+  },
+};
 
 export interface DownloadQueue {
   schedule: (job: LocalDownload | undefined) => void;
@@ -30,7 +46,6 @@ export interface DownloadQueue {
 export function createDownloadQueue(
   adapter: TransferAdapter,
   concurrency = MAX_CONCURRENT_DOWNLOADS,
-  onDone?: (id: string) => void,
 ): DownloadQueue {
   const activeTasks = new Map<string, () => Promise<void> | void>();
   const starting = new Set<string>();
@@ -38,19 +53,13 @@ export function createDownloadQueue(
   const lastProgress = new Map<string, number>();
   let pumping = false;
 
-  const patch = (id: string, changes: Partial<LocalDownload>) =>
-    useLocalDownloads.getState().patchJob(id, changes);
-
   function reportProgress(id: string, bytes: number, total: number): void {
     const now = Date.now();
     if (now - (lastProgress.get(id) ?? 0) < 1000) {
       return;
     }
     lastProgress.set(id, now);
-    patch(id, {
-      bytes,
-      ...(total > 0 ? {total} : null),
-    });
+    reportJobProgress(id, bytes, total);
   }
 
   function finishJob(
@@ -59,49 +68,28 @@ export function createDownloadQueue(
     total: number,
     location?: string,
   ): void {
-    const job = useLocalDownloads.getState().jobs.find(item => item.id === id);
-    if (!job) {
+    if (!useLocalDownloads.getState().jobs.some(item => item.id === id)) {
       return;
     }
-    const filePath = location
-      ? location.replace(/^file:\/\//, '')
-      : job.filePath;
     lastProgress.delete(id);
     activeTasks.delete(id);
-    patch(id, {
-      status: 'done',
-      bytes,
-      total: total || bytes,
-      filePath,
-      playUrl: fileUri(filePath),
-      error: undefined,
-    });
-    onDone?.(id);
+    completeDownload(id, {bytes, total, location}, jobDeps);
     void pump();
   }
 
   function failJob(id: string, error: unknown): void {
-    const job = useLocalDownloads.getState().jobs.find(item => item.id === id);
-    if (!job) {
+    if (!useLocalDownloads.getState().jobs.some(item => item.id === id)) {
       return;
     }
     lastProgress.delete(id);
     activeTasks.delete(id);
-    patch(id, {
-      status: 'error',
-      error: errorMessage(error),
-    });
-    void removeFile(job.filePath);
+    failDownload(id, error, jobDeps);
     void pump();
   }
 
   function eventsFor(id: string): TransferEvents {
     return {
-      started: total =>
-        patch(id, {
-          status: 'downloading',
-          ...(total && total > 0 ? {total} : null),
-        }),
+      started: total => startDownload(id, total),
       progress: (bytes, total) => reportProgress(id, bytes, total),
       done: (result: TransferResult) =>
         finishJob(id, result.bytes, result.total, result.location),
@@ -110,19 +98,22 @@ export function createDownloadQueue(
   }
 
   async function startJob(job: LocalDownload): Promise<void> {
-    if (activeTasks.has(job.id) || starting.has(job.id)) {
+    if (starting.has(job.id)) {
       return;
+    }
+    // A job can be queued again while an older transfer for the same id is
+    // still registered (retry, restore or a test reusing the id). Stop the
+    // stale task, otherwise the queued job can never leave the queue.
+    const stale = activeTasks.get(job.id);
+    if (stale) {
+      activeTasks.delete(job.id);
+      await Promise.resolve(stale()).catch(() => {});
     }
     starting.add(job.id);
     cancelled.delete(job.id);
     // Native queues keep the job "queued" until the system scheduler starts it.
     if (!adapter.queuesNatively) {
-      patch(job.id, {
-        status: 'downloading',
-        bytes: 0,
-        total: 0,
-        error: undefined,
-      });
+      startDownload(job.id, undefined, true);
     }
 
     try {
@@ -167,7 +158,7 @@ export function createDownloadQueue(
           break;
         }
         const next = jobs
-          .filter(job => job.status === 'queued')
+          .filter(job => job.status === 'queued' && !starting.has(job.id))
           .sort((a, b) => a.createdAt - b.createdAt)[0];
         if (!next) {
           break;
@@ -179,7 +170,9 @@ export function createDownloadQueue(
     }
     const jobs = useLocalDownloads.getState().jobs;
     if (
-      jobs.some(job => job.status === 'queued') &&
+      jobs.some(
+        job => job.status === 'queued' && !starting.has(job.id),
+      ) &&
       jobs.filter(job => job.status === 'downloading').length < concurrency
     ) {
       void pump();
@@ -214,12 +207,7 @@ export function createDownloadQueue(
       for (const job of jobs) {
         if (job.status === 'downloading') {
           // A desktop download cannot survive a restart: queue it again.
-          patch(job.id, {
-            status: 'queued',
-            bytes: 0,
-            total: 0,
-            error: undefined,
-          });
+          retryDownload(job.id);
         }
       }
       return;
@@ -235,12 +223,7 @@ export function createDownloadQueue(
       }
       // Native queue lost this job (app updated/killed): start it again.
       if (job.status === 'downloading') {
-        patch(job.id, {
-          status: 'queued',
-          bytes: 0,
-          total: 0,
-          error: undefined,
-        });
+        retryDownload(job.id);
       }
       const current = useLocalDownloads
         .getState()
@@ -260,7 +243,4 @@ export function createDownloadQueue(
 export const downloadQueue = createDownloadQueue(
   Platform.OS === 'android' ? androidTransfer : macosTransfer,
   MAX_CONCURRENT_DOWNLOADS,
-  id => {
-    void refreshSkipTimes(id);
-  },
 );
