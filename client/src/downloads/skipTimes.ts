@@ -2,13 +2,11 @@ import {fetchAniSkipTimes} from '../api/anilist';
 import {errorMessage} from '../lib/errors';
 import {useLocalDownloads} from '../store/downloads';
 import type {AniSkipTimes} from '../types/api';
-import type {LocalDownload, LocalSkipData} from '../types/downloads';
+import type {LocalSkipData} from '../types/downloads';
 import {readVideoDuration} from './metadata';
+import {setDownloadSkip} from './jobs';
 
 const inFlight = new Map<string, {task: Promise<void>; force: boolean}>();
-
-const patch = (id: string, changes: Partial<LocalDownload>) =>
-  useLocalDownloads.getState().patchJob(id, changes);
 
 function toSkipData(times: AniSkipTimes, duration: number): LocalSkipData {
   if (!times.found) {
@@ -55,23 +53,19 @@ export function refreshSkipTimes(
 
   const task = (async () => {
     const previous = job.skip;
-    patch(id, {
-      skip: {
-        ...(previous ?? {}),
-        status: 'loading',
-        duration: knownDuration,
-        error: undefined,
-      },
+    setDownloadSkip(id, {
+      ...(previous ?? {}),
+      status: 'loading',
+      duration: knownDuration,
+      error: undefined,
     });
     try {
       const duration = knownDuration ?? (await readVideoDuration(job.filePath));
       if (!duration) {
-        patch(id, {
-          skip: {
-            ...(previous ?? {}),
-            status: 'error',
-            error: 'Durata del video non disponibile.',
-          },
+        setDownloadSkip(id, {
+          ...(previous ?? {}),
+          status: 'error',
+          error: 'Durata del video non disponibile.',
         });
         return;
       }
@@ -81,14 +75,12 @@ export function refreshSkipTimes(
         duration,
         refresh: force,
       });
-      patch(id, {skip: toSkipData(times, duration)});
+      setDownloadSkip(id, toSkipData(times, duration));
     } catch (error) {
-      patch(id, {
-        skip: {
-          ...(previous ?? {}),
-          status: 'error',
-          error: errorMessage(error),
-        },
+      setDownloadSkip(id, {
+        ...(previous ?? {}),
+        status: 'error',
+        error: errorMessage(error),
       });
     }
   })().finally(() => {
