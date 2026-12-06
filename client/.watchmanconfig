@@ -1,1 +1,10 @@
-{}
+{
+  "ignore_dirs": [
+    "macos/build",
+    "ios/build",
+    "android/build",
+    "android/.gradle",
+    "build",
+    "node_modules"
+  ]
+}
