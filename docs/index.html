@@ -361,12 +361,16 @@
 │  ├─ components/
 │  │  ├─ ui/            # Button, Card, TextField, Background, Vanta...
 │  │  ├─ cards/         # ServiceCard, FoundryCard, AniListCard
-│  │  └─ anilist/       # EpisodePlayer, EpisodeActions, overlay, playerScripts
+│  │  └─ anilist/       # EpisodePlayer + PlayerWebView, PlayerToolbar,
+│  │                    # FullscreenChrome, EpisodePicker, EpisodeActions,
+│  │                    # EpisodeDownloadsOverlay, playerSession,
+│  │                    # episodeNavigator, useEmbedResolution, playerScripts
 │  ├─ api/              # client HTTP, endpoint per dominio, anisaturn
 │  ├─ queries/          # hook React Query
 │  ├─ store/            # Zustand: auth, settings, downloads, playback
 │  │                    # + storage.ts (AsyncStorage) e hydrate.ts
-│  ├─ downloads/        # coda, path, episodi, transfer macOS/Android
+│  ├─ downloads/        # episodes, queue, jobs, deps, init, skip, skipTimes,
+│  │                    # positions, metadata, paths, transfers/
 │  ├─ lib/              # errors, format, platform
 │  ├─ theme/            # colori e tema
 │  └─ types/            # tipi condivisi: api, downloads, anilist, navigation,
@@ -374,6 +378,69 @@
 ├─ macos/               # progetto Xcode + Podfile
 ├─ android/             # progetto Gradle
 └─ __tests__/           # Jest</code></pre>
+
+        <h3>Componenti</h3>
+        <p>
+          Il client è a strati: shell → schermate → feature → dominio
+          (player/download) → stato → API. Le frecce attraversano gli strati
+          solo dove serve: una schermata non chiama mai direttamente
+          <code class="inline">api/client</code>, ma passa da React Query.
+        </p>
+
+        <figure class="diagram">
+          <img src="client-components.svg" alt="Mappa dei componenti del client: shell, schermate, feature, dominio player/download, stato e API" />
+          <figcaption>
+            <span>Componenti del client e strati</span>
+            <span><a href="architecture.md">sorgente Mermaid · sez. 7.1</a></span>
+          </figcaption>
+        </figure>
+
+        <p>
+          <code class="inline">AppProviders</code> avvia
+          <code class="inline">initLocalDownloads</code> una volta:
+          attende l’idratazione degli store, riconcilia i job interrotti e
+          riprende la coda. <code class="inline">MainNavigator</code> possiede
+          il player globale, quindi <code class="inline">EpisodePlayer</code>
+          resta aperto sopra qualunque schermata e
+          <code class="inline">onPlay</code>/<code class="inline">onNext</code>
+          sostituiscono solo lo stream corrente.
+        </p>
+
+        <h4>Player: dettaglio del dominio</h4>
+        <figure class="diagram">
+          <img src="client-player.svg" alt="Dettaglio del player: EpisodePlayer, playerSession, episodeNavigator, WebView, posizioni, skip, React Query e store" />
+          <figcaption>
+            <span>Composizione del player e moduli di dominio</span>
+            <span><a href="architecture.md">sorgente Mermaid · sez. 7.2</a></span>
+          </figcaption>
+        </figure>
+        <p>
+          <code class="inline">EpisodePlayer</code> compone soltanto:
+          <code class="inline">playerSession</code> possiede resume,
+          salvataggio ogni 30 s, segmento attivo e auto-skip/auto-next;
+          <code class="inline">episodeNavigator</code> produce sempre un
+          <code class="inline">EpisodeStream</code> (file locale se presente,
+          altrimenti stream) e gestisce mark watched/rewatch;
+          <code class="inline">PlayerWebView</code> è l’unico punto che conosce
+          le props di <code class="inline">react-native-webview</code>.
+        </p>
+
+        <h4>Apertura e riproduzione</h4>
+        <figure class="diagram">
+          <img src="client-playback.svg" alt="Sequenza di apertura episodio: AniListScreen, EpisodeActions, MainNavigator, EpisodePlayer, WebView, playerSession e episodeNavigator" />
+          <figcaption>
+            <span>Dalla scelta dell’episodio al player</span>
+            <span><a href="architecture.md">sorgente Mermaid · sez. 7.3</a></span>
+          </figcaption>
+        </figure>
+        <p>
+          La posizione viene letta una sola volta per file, dopo l’idratazione
+          di <code class="inline">playback</code>: senza quell’attesa un cold
+          start ripartirebbe da 0 e sovrascriverebbe il resume. Il download
+          sceglie <code class="inline">mode: 'file'</code> e passa
+          <code class="inline">playUrl</code>: il player salta l’embed e
+          inietta solo il contratto di resume/progress.
+        </p>
 
         <h3>Navigazione</h3>
         <ul>

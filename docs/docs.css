@@ -266,6 +266,13 @@ h3 {
   letter-spacing: -0.01em;
 }
 
+h4 {
+  margin: 24px 0 6px;
+  font-size: 14.5px;
+  letter-spacing: -0.005em;
+  color: var(--text);
+}
+
 p { margin: 10px 0; color: var(--text); }
 .lead, .muted { color: var(--muted); }
 

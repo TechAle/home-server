@@ -141,3 +141,168 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
   default del `.env`; vuoto = ntfy disattivato.
 - Su ntfy.sh il topic è pubblico: per privacy usare un'istanza self-hosted con
   `NTFY_TOKEN`.
+
+## 7. Client: componenti e flussi
+
+Come si parlano i moduli del client. Il client è organizzato in strati: shell →
+schermate → feature → dominio (player/download) → stato → API/piattaforma. Le
+frecce attraversano gli strati solo dove serve davvero: per esempio una
+schermata non parla mai direttamente con `api/client`, ma passa da React Query.
+
+### 7.1 Mappa dei componenti
+
+```mermaid
+flowchart TB
+  subgraph shell["Shell"]
+    providers["AppProviders"]
+    root["RootNavigator"]
+    main["MainNavigator"]
+  end
+
+  subgraph ui["UI"]
+    screens["Screens"]
+    features["Features"]
+    player["EpisodePlayer"]
+  end
+
+  subgraph domain["Dominio"]
+    session["playerSession"]
+    navigator["episodeNavigator"]
+    downloads["downloads"]
+  end
+
+  subgraph data["Stato e dati"]
+    stores["Zustand stores"]
+    query["React Query"]
+    hydration["hydration"]
+    http["api/client"]
+    server["server Express"]
+    native["native / WebView"]
+  end
+
+  providers -->|boot| root
+  providers -->|init| downloads
+  providers --> hydration
+  root --> main
+  main -->|route| screens
+  main -->|onPlay| player
+  screens --> features
+  features --> player
+  features --> downloads
+  player --> session
+  player --> navigator
+  player --> query
+  player --> hydration
+  player --> stores
+  session --> stores
+  session --> downloads
+  navigator --> stores
+  navigator --> query
+  downloads --> stores
+  downloads --> http
+  downloads -->|file IO| native
+  query --> http
+  http --> server
+  stores -->|persist| native
+```
+
+Punti chiave:
+
+- `AppProviders` avvia `initLocalDownloads` una volta: attende l’idratazione
+  degli store, riconcilia i job interrotti e riprende la coda.
+- `MainNavigator` possiede il player globale, quindi `EpisodePlayer` resta
+  aperto sopra qualunque schermata. `onPlay` / `onNext` sostituiscono solo lo
+  stream corrente.
+- AniList non parla direttamente con il server: `selectAniList` è puro,
+  `EpisodeActions` è solo UI e le query passano da React Query → `api/client`.
+
+### 7.2 Player: dettaglio del dominio
+
+```mermaid
+flowchart LR
+  player["EpisodePlayer"]
+  session["playerSession"]
+  navigator["episodeNavigator"]
+  embed["useEmbedResolution<br/>+ playerScripts"]
+  view["PlayerWebView"]
+  chrome["Toolbar · FullscreenChrome<br/>EpisodePicker"]
+  positions["positions"]
+  skip["skip + skipTimes"]
+  query["React Query"]
+  jobStore["downloads store"]
+  settings["settings store"]
+  anisaturn["api/anisaturn"]
+  webview["react-native-webview"]
+
+  player --> session
+  player --> navigator
+  player --> embed
+  player --> view
+  player --> chrome
+  player -->|startAt| positions
+  session -->|save / read| positions
+  session -->|refresh| skip
+  session --> jobStore
+  session -->|auto-skip / next| settings
+  session -->|seek| view
+  session -->|next| navigator
+  navigator --> jobStore
+  navigator -->|mark / refetch| query
+  embed -->|stream| anisaturn
+  embed -->|script| view
+  view --> webview
+```
+
+`EpisodePlayer` è la composizione: non contiene né le regole di playback né
+quelle di navigazione. `playerSession` riceve gli effetti (`seek`, `save`,
+`refresh`, `next`) e decide resume, salvataggio ogni 30 s, segmento attivo e
+auto-skip/auto-next. `episodeNavigator` produce sempre un `EpisodeStream`
+(locale se disponibile, altrimenti stream) e gestisce mark watched/rewatch.
+`PlayerWebView` è l’unico punto che conosce le props di `react-native-webview`.
+
+### 7.3 Apertura e riproduzione
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Utente
+  participant AL as AniListScreen
+  participant AC as EpisodeActions
+  participant MN as MainNavigator
+  participant P as EpisodePlayer
+  participant E as useEmbedResolution
+  participant W as PlayerWebView
+  participant S as playerSession
+  participant PS as positions
+  participant N as episodeNavigator
+
+  U->>AL: sceglie un episodio
+  AL->>AC: apre EpisodeActions
+  alt Guarda
+    U->>AC: Guarda
+    AC-->>AL: onStream
+    AL->>MN: onPlay(EpisodeStream)
+    MN->>P: monta EpisodePlayer
+    P->>PS: readPosition dopo hydration
+    P->>E: resolve(url, playUrl)
+    E-->>P: embedUrl
+    P->>W: carica embed o file locale
+    W-->>S: progress / ended / duration
+    S->>PS: save (max ogni 30 s)
+    S->>N: next alla fine
+    N-->>MN: onNext(EpisodeStream)
+  else Scarica
+    U->>AC: Scarica
+    AC-->>AL: onDownload
+    AL->>AL: apre EpisodeDownloadsOverlay
+  end
+```
+
+La posizione viene letta una sola volta per file, dopo l’idratazione di
+`playback`; senza quell’attesa un cold start ripartirebbe da 0 e
+sovrascriverebbe il resume. Il download sceglie `mode: 'file'` e passa
+`playUrl`: il player salta l’embed e inietta solo il contratto di
+resume/progress.
+
+Gli SVG `client-components.svg`, `client-player.svg` e `client-playback.svg`
+sono l’export dei tre blocchi Mermaid qui sopra (Mermaid 11, tema default).
