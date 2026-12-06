@@ -86,34 +86,7 @@ export interface AnimeDownloadRequest {
   status: AnimeListStatus;
 }
 
-export interface AnimeDownload {
-  id: string;
-  title: string;
-  episode: number;
-  status: AnimeDownloadStatus;
-  progress: number;
-  bytes: number;
-  total: number;
-  error?: string;
-  playUrl?: string;
-  mediaId: number;
-  episodeBase: string;
-  animeStatus: string;
-  animeProgress: number;
-}
-
 export type ToWatch = Record<string, AnimeToWatch>;
-
-/** Payload for POST /anime/download. */
-export interface AnimeDownloadStart {
-  url: string;
-  title: string;
-  episode: number;
-  mediaId: number;
-  episodeBase: string;
-  status: string;
-  animeProgress: number;
-}
 
 /** Generic `{ok}` acknowledgment returned by action endpoints. */
 export interface OkResponse {

@@ -1,6 +1,6 @@
 import {errorMessage} from '../../lib/errors';
 import {useLocalDownloads} from '../../store/downloads';
-import type {AnimeDownload, AnimeListStatus, AnimeToWatch} from '../../types/api';
+import type {AnimeListStatus, AnimeToWatch} from '../../types/api';
 import type {EpisodeStream} from '../../types/anilist';
 import type {LocalDownload} from '../../types/downloads';
 
@@ -28,7 +28,6 @@ export interface EpisodeNavigatorEffects {
   }) => Promise<void>;
   refetchEntry: (title: string) => Promise<AnimeToWatch | undefined>;
   getEntry: (title: string) => AnimeToWatch | undefined;
-  getServerDownloads: () => Promise<AnimeDownload[]>;
   removeWatched: (episode: number) => void;
 }
 
@@ -54,18 +53,6 @@ function localDownload(mediaId: number, episode: number): LocalDownload | undefi
     );
 }
 
-function serverDownload(
-  downloads: AnimeDownload[],
-  episode: number,
-): AnimeDownload | undefined {
-  return downloads.find(
-    job =>
-      job.episode === episode &&
-      job.status === 'done' &&
-      Boolean(job.playUrl),
-  );
-}
-
 function statusOf(value: string): AnimeListStatus {
   return value === 'REPEATING'
     ? 'REPEATING'
@@ -75,9 +62,9 @@ function statusOf(value: string): AnimeListStatus {
 }
 
 /**
- * Resolve what to play for one episode: a local file, a server file or a
- * stream. The module owns progress arithmetic, rewatch monotonicity, the
- * offline policy and the local-file cleanup; the caller only renders the plan.
+ * Resolve what to play for one episode: a local file or a stream. The module
+ * owns progress arithmetic, rewatch monotonicity, the offline policy and the
+ * local-file cleanup; the caller only renders the plan.
  */
 export function createEpisodeNavigator({
   context,
@@ -115,21 +102,18 @@ export function createEpisodeNavigator({
     }
 
     let entry: AnimeToWatch | undefined;
-    let downloads: AnimeDownload[] = [];
     if (!context.offline) {
-      const [refetched, listed] = await Promise.all([
-        effects.refetchEntry(context.title).catch(() => undefined),
-        effects.getServerDownloads().catch(() => []),
-      ]);
-      entry = refetched;
-      downloads = listed;
+      entry = await effects
+        .refetchEntry(context.title)
+        .catch(() => undefined);
     }
 
     const nextBase = base(entry);
     const nextEpisodes = entry?.episodes ?? context.episodes;
-    const downloadedUrl =
-      localDownload(context.mediaId, nextEpisode)?.playUrl ??
-      serverDownload(downloads, nextEpisode)?.playUrl;
+    const downloadedUrl = localDownload(
+      context.mediaId,
+      nextEpisode,
+    )?.playUrl;
 
     if (downloadedUrl) {
       const plan: EpisodeStream = {
@@ -207,26 +191,7 @@ export function createEpisodeNavigator({
       return {error: 'Episodio non scaricato.'};
     }
 
-    const downloads = await effects.getServerDownloads().catch(() => []);
-    const server = serverDownload(downloads, target);
     const nextBase = base();
-    if (server?.playUrl) {
-      return {
-        plan: {
-          title: context.title,
-          url: nextBase ? `${nextBase}/ep-${target}` : '',
-          mediaId: context.mediaId,
-          progress: context.progress,
-          episode: target,
-          status: context.status,
-          mode: 'file',
-          playUrl: server.playUrl,
-          episodes: context.episodes,
-          episodeBase: nextBase,
-        },
-      };
-    }
-
     if (!nextBase) {
       return {error: 'Link episodio non disponibile.'};
     }

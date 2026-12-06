@@ -4,7 +4,7 @@ import {
 } from '@/components/anilist/episodeNavigator';
 import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
-import type {AnimeDownload, AnimeToWatch} from '@/types/api';
+import type {AnimeToWatch} from '@/types/api';
 import type {LocalDownload} from '@/types/downloads';
 
 const BASE = 'https://www.animesaturn.net/anime/mushoku-tensei';
@@ -54,42 +54,19 @@ function makeJob(overrides: Partial<LocalDownload> = {}): LocalDownload {
   };
 }
 
-function makeServerDownload(
-  episode: number,
-  playUrl: string,
-): AnimeDownload {
-  return {
-    id: `server-${episode}`,
-    title: 'Mushoku Tensei',
-    episode,
-    status: 'done',
-    progress: 100,
-    bytes: 1024,
-    total: 1024,
-    playUrl,
-    mediaId: 178789,
-    episodeBase: BASE,
-    animeStatus: 'CURRENT',
-    animeProgress: 0,
-  };
-}
-
 function setup({
   overrides = {},
   entry,
-  downloads = [],
   cached,
 }: {
   overrides?: Partial<EpisodeNavigatorContext>;
   entry?: AnimeToWatch;
-  downloads?: AnimeDownload[];
   cached?: AnimeToWatch;
 } = {}) {
   const effects = {
     markWatched: jest.fn(async () => {}),
     refetchEntry: jest.fn(async () => entry),
     getEntry: jest.fn(() => cached),
-    getServerDownloads: jest.fn(async () => downloads),
     removeWatched: jest.fn(),
   };
   const navigator = createEpisodeNavigator({
@@ -205,14 +182,13 @@ describe('next', () => {
     expect(effects.removeWatched).not.toHaveBeenCalled();
   });
 
-  test('a local download wins over a server download', async () => {
+  test('a local download is preferred over a stream', async () => {
     useLocalDownloads.getState().addJob(
       makeJob({episode: 6, playUrl: 'file:///tmp/downloads/local-6.mp4'}),
     );
     const {navigator} = setup({
       overrides: {progress: 4, episode: 5},
       entry: makeEntry({link: [`${BASE}/ep-6`]}),
-      downloads: [makeServerDownload(6, 'https://server/ep-6.mp4')],
     });
 
     const result = await navigator.next();
@@ -221,23 +197,6 @@ describe('next', () => {
       plan: expect.objectContaining({
         mode: 'file',
         playUrl: 'file:///tmp/downloads/local-6.mp4',
-      }),
-    });
-  });
-
-  test('a server download is preferred over a stream', async () => {
-    const {navigator} = setup({
-      overrides: {progress: 4, episode: 5},
-      entry: makeEntry({link: [`${BASE}/ep-6`]}),
-      downloads: [makeServerDownload(6, 'https://server/ep-6.mp4')],
-    });
-
-    const result = await navigator.next();
-
-    expect(result).toEqual({
-      plan: expect.objectContaining({
-        mode: 'file',
-        playUrl: 'https://server/ep-6.mp4',
       }),
     });
   });
@@ -259,12 +218,11 @@ describe('next', () => {
     expect(effects.removeWatched).toHaveBeenCalledWith(5);
   });
 
-  test('refetch and server-list failures fall back to the context base', async () => {
+  test('a refetch failure falls back to the context base', async () => {
     const {navigator, effects} = setup({
       overrides: {progress: 4, episode: 5},
     });
     effects.refetchEntry.mockRejectedValue(new Error('network'));
-    effects.getServerDownloads.mockRejectedValue(new Error('network'));
 
     const result = await navigator.next();
 
@@ -312,22 +270,6 @@ describe('open', () => {
         progress: 4,
         mode: 'stream',
         url: `${BASE}/ep-3`,
-      }),
-    });
-  });
-
-  test('prefers a server download over a stream', async () => {
-    const {navigator} = setup({
-      overrides: {progress: 4, episode: 5},
-      downloads: [makeServerDownload(3, 'https://server/ep-3.mp4')],
-    });
-
-    const result = await navigator.open(3);
-
-    expect(result).toEqual({
-      plan: expect.objectContaining({
-        mode: 'file',
-        playUrl: 'https://server/ep-3.mp4',
       }),
     });
   });

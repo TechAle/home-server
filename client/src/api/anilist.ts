@@ -4,22 +4,11 @@ import type {
   AniListOAuthStart,
   AniListTokenResult,
   AniSkipTimes,
-  AnimeDownload,
-  AnimeDownloadStart,
   AnimeMedia,
   MarkWatchedResult,
-  OkResponse,
   ToWatch,
 } from '../types/api';
-import {useSettingsStore} from '../store/settings';
 import {request} from './client';
-
-function withAbsolutePlayUrl(job: AnimeDownload): AnimeDownload {
-  if (!job.playUrl || /^https?:\/\//i.test(job.playUrl)) {
-    return job;
-  }
-  return {...job, playUrl: `${useSettingsStore.getState().baseUrl}${job.playUrl}`};
-}
 
 export function fetchAnimeLinks(): Promise<ToWatch> {
   return request<ToWatch>('/get_anime');
@@ -71,39 +60,6 @@ export function resolveAnimeMedia(pageUrl: string): Promise<AnimeMedia> {
   return request<AnimeMedia>('/anime/media', {
     method: 'POST',
     body: {url: pageUrl},
-  });
-}
-
-export function startAnimeDownload(
-  input: AnimeDownloadStart,
-): Promise<AnimeDownload> {
-  return request<AnimeDownload>('/anime/download', {
-    method: 'POST',
-    body: input,
-  }).then(withAbsolutePlayUrl);
-}
-
-export async function fetchAnimeDownload(id: string): Promise<AnimeDownload> {
-  const job = await request<AnimeDownload>(`/anime/download/${encodeURIComponent(id)}`);
-  return withAbsolutePlayUrl(job);
-}
-
-export async function fetchAnimeDownloads(title: string): Promise<AnimeDownload[]> {
-  const jobs = await request<AnimeDownload[]>(
-    `/anime/downloads?title=${encodeURIComponent(title)}`,
-  );
-  return jobs.map(withAbsolutePlayUrl);
-}
-
-/** The completed library across every anime. */
-export async function fetchAllAnimeDownloads(): Promise<AnimeDownload[]> {
-  const jobs = await request<AnimeDownload[]>('/anime/downloads');
-  return jobs.map(withAbsolutePlayUrl);
-}
-
-export function deleteAnimeDownload(id: string): Promise<OkResponse> {
-  return request<OkResponse>(`/anime/download/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
   });
 }
 

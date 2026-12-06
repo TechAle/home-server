@@ -1,6 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {ElementRef} from 'react';
-import {useQueryClient} from '@tanstack/react-query';
 import {
   ActivityIndicator,
   Animated,
@@ -43,11 +42,7 @@ import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skip';
 import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
-import {
-  getAnimeDownloads,
-  useAnimeLinks,
-  useMarkWatched,
-} from '../../queries/anilist';
+import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
 import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
@@ -95,7 +90,6 @@ export function EpisodePlayer({
 }: EpisodePlayerProps) {
   const theme = useTheme();
   const anime = useAnimeLinks();
-  const queryClient = useQueryClient();
   const markWatched = useMarkWatched();
   const offline = useAuthStore(state => state.offline);
   const localJobs = useLocalDownloads(state => state.jobs);
@@ -322,8 +316,6 @@ export function EpisodePlayer({
           return result.data?.[entryTitle];
         },
         getEntry: entryTitle => anime.data?.[entryTitle],
-        getServerDownloads: () =>
-          getAnimeDownloads(queryClient, title).catch(() => []),
         removeWatched: current =>
           void removeWatchedDownloads(title, current, mediaId),
       },

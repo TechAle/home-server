@@ -91,7 +91,6 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
         markWatched: async () => {},
         refetchEntry: async () => undefined,
         getEntry: title => anime.data?.[title],
-        getServerDownloads: async () => [],
         removeWatched: () => {},
       },
     });
