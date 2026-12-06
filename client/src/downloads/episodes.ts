@@ -2,12 +2,25 @@ import {FileSystem} from 'react-native-file-access';
 import type {AnimeDownloadRequest} from '../types/api';
 import type {LocalDownload} from '../types/downloads';
 import {usePlaybackStore} from '../store/playback';
-import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, fileUri, removeFile} from './paths';
+import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, removeFile} from './paths';
 import {downloadQueue} from './queue';
 import {useLocalDownloads} from '../store/downloads';
+import {refreshSkipTimes} from './skipTimes';
+import {
+  adoptDownload,
+  enqueueDownload,
+  removeDownload,
+  retryDownload,
+  type DownloadJobDeps,
+} from './jobs';
 
-const patch = (id: string, changes: Partial<LocalDownload>) =>
-  useLocalDownloads.getState().patchJob(id, changes);
+const deps: DownloadJobDeps = {
+  removeFile,
+  clearPlayback: id => usePlaybackStore.getState().clear(id),
+  refreshSkip: id => {
+    void refreshSkipTimes(id);
+  },
+};
 
 export async function downloadEpisode(
   request: AnimeDownloadRequest,
@@ -24,16 +37,8 @@ export async function downloadEpisode(
       if (await FileSystem.exists(existing.filePath)) {
         return;
       }
-      // The file disappeared outside the app: the old skip timestamps may not
-      // match the new file, so drop them and let the queue fetch them again.
-      patch(id, {
-        status: 'queued',
-        playUrl: undefined,
-        bytes: 0,
-        total: 0,
-        error: undefined,
-        skip: undefined,
-      });
+      // The file disappeared outside the app: retry clears the old skip data.
+      retryDownload(id);
     } else if (existing.status === 'downloading') {
       return;
     } else if (existing.status === 'queued') {
@@ -41,13 +46,7 @@ export async function downloadEpisode(
       downloadQueue.schedule(existing);
       return;
     } else {
-      patch(id, {
-        status: 'queued',
-        bytes: 0,
-        total: 0,
-        error: undefined,
-        skip: undefined,
-      });
+      retryDownload(id);
     }
     downloadQueue.schedule(
       useLocalDownloads.getState().jobs.find(job => job.id === id),
@@ -75,33 +74,34 @@ export async function downloadEpisode(
   try {
     const info = await FileSystem.stat(filePath);
     if (info.size > 0) {
-      useLocalDownloads.getState().addJob({
-        ...job,
-        status: 'done',
-        bytes: info.size,
-        total: info.size,
-        playUrl: fileUri(filePath),
-      });
+      adoptDownload(
+        {
+          id,
+          status: 'done',
+          bytes: info.size,
+          total: info.size,
+          metadata: job,
+          filePath,
+        },
+        deps,
+      );
       return;
     }
   } catch {
     // Not downloaded yet.
   }
 
-  useLocalDownloads.getState().addJob(job);
+  enqueueDownload(job);
   downloadQueue.schedule(job);
 }
 
 export async function cancelLocalDownload(id: string): Promise<void> {
-  const job = useLocalDownloads.getState().jobs.find(item => item.id === id);
-  if (!job) {
+  if (!useLocalDownloads.getState().jobs.some(item => item.id === id)) {
     return;
   }
 
   await downloadQueue.cancel(id);
-  await removeFile(job.filePath);
-  useLocalDownloads.getState().removeJob(id);
-  usePlaybackStore.getState().clear(job.id);
+  await removeDownload(id, deps);
   void downloadQueue.pump();
 }
 
