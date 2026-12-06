@@ -1,8 +1,19 @@
 import {PermissionsAndroid, Platform} from 'react-native';
 import {MAX_CONCURRENT_DOWNLOADS} from '../constants';
-import {fileUri} from '../paths';
+import {removeFile} from '../paths';
 import {useLocalDownloads} from '../../store/downloads';
+import {usePlaybackStore} from '../../store/playback';
+import {refreshSkipTimes} from '../skipTimes';
+import {adoptDownload, type DownloadJobDeps} from '../jobs';
 import type {LocalDownload, TransferAdapter, TransferEvents} from '../../types/downloads';
+
+const jobDeps: DownloadJobDeps = {
+  removeFile,
+  clearPlayback: id => usePlaybackStore.getState().clear(id),
+  refreshSkip: id => {
+    void refreshSkipTimes(id);
+  },
+};
 
 type BackgroundDownloader = typeof import('@kesha-antonov/react-native-background-downloader');
 
@@ -116,56 +127,56 @@ export const androidTransfer: TransferAdapter = {
       // No native state available; reconcile the persisted jobs in the queue.
     }
 
-    const store = useLocalDownloads.getState();
     const known = new Set<string>();
 
     for (const task of tasks) {
       known.add(task.id);
       const metadata = task.metadata as Partial<LocalDownload> | undefined;
-      const job = jobs.find(item => item.id === task.id);
 
       if (task.state === 'DONE') {
-        if (!job && metadata?.title && metadata.episode) {
-          store.addJob({
-            ...(metadata as LocalDownload),
+        adoptDownload(
+          {
+            id: task.id,
             status: 'done',
             bytes: task.bytesDownloaded,
             total: task.bytesTotal,
-            filePath: task.destination ?? (metadata as LocalDownload).filePath,
-            playUrl: task.destination
-              ? fileUri(task.destination.replace(/^file:\/\//, ''))
-              : (metadata as LocalDownload).playUrl,
-          });
-        }
-        eventsFor(task.id).done({
-          bytes: task.bytesDownloaded,
-          total: task.bytesTotal,
-          location: task.destination ?? undefined,
-        });
+            metadata,
+            filePath: task.destination
+              ? task.destination.replace(/^file:\/\//, '')
+              : undefined,
+            playUrl: task.destination ? undefined : metadata?.playUrl,
+          },
+          jobDeps,
+        );
         continue;
       }
       if (task.state === 'FAILED' || task.state === 'STOPPED') {
-        eventsFor(task.id).error(new Error('Download interrotto.'));
+        adoptDownload(
+          {
+            id: task.id,
+            status: 'error',
+            bytes: task.bytesDownloaded,
+            total: task.bytesTotal,
+            metadata,
+            error: 'Download interrotto.',
+          },
+          jobDeps,
+        );
         continue;
       }
 
       const state =
         task.state === 'DOWNLOADING' ? ('downloading' as const) : ('queued' as const);
-
-      if (job) {
-        useLocalDownloads.getState().patchJob(task.id, {
+      adoptDownload(
+        {
+          id: task.id,
           status: state,
           bytes: task.bytesDownloaded,
           total: task.bytesTotal,
-        });
-      } else if (metadata?.title && metadata.episode) {
-        store.addJob({
-          ...(metadata as LocalDownload),
-          status: state,
-          bytes: task.bytesDownloaded,
-          total: task.bytesTotal,
-        });
-      }
+          metadata,
+        },
+        jobDeps,
+      );
 
       const current = useLocalDownloads
         .getState()
