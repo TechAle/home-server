@@ -6,10 +6,10 @@ import type {
   LocalSkipData,
 } from '../types/downloads';
 import {fileUri} from './paths';
+import {clearPosition} from './positions';
 
 export interface DownloadJobDeps {
   removeFile: (path: string) => Promise<void> | void;
-  clearPlayback: (id: string) => void;
   refreshSkip: (id: string) => void;
 }
 
@@ -157,7 +157,7 @@ export async function removeDownload(
     return;
   }
   await deps.removeFile(job.filePath);
-  deps.clearPlayback(id);
+  clearPosition(id);
   useLocalDownloads.getState().removeJob(id);
 }
 

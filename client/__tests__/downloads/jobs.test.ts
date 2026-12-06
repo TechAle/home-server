@@ -1,4 +1,5 @@
 import * as jobs from '@/downloads/jobs';
+import {readPosition, savePosition} from '@/downloads/positions';
 import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
 import type {LocalDownload} from '@/types/downloads';
@@ -13,7 +14,6 @@ const skip = {
 
 const deps = {
   removeFile: jest.fn(async () => {}),
-  clearPlayback: jest.fn(),
   refreshSkip: jest.fn(),
 };
 
@@ -226,6 +226,7 @@ test('removeDownload deletes the file, the position and the job', async () => {
   useLocalDownloads.getState().addJob(
     makeJob({filePath: '/tmp/downloads/ep-test-1.mp4'}),
   );
+  savePosition(KEY, 42);
 
   await jobs.removeDownload(KEY, deps);
 
@@ -233,7 +234,7 @@ test('removeDownload deletes the file, the position and the job', async () => {
   expect(deps.removeFile).toHaveBeenCalledWith(
     '/tmp/downloads/ep-test-1.mp4',
   );
-  expect(deps.clearPlayback).toHaveBeenCalledWith(KEY);
+  expect(readPosition(KEY)).toBe(0);
 });
 
 test('adoptDownload rebuilds a missing done job from metadata', () => {

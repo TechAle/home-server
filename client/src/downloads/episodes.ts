@@ -1,7 +1,6 @@
 import {FileSystem} from 'react-native-file-access';
 import type {AnimeDownloadRequest} from '../types/api';
 import type {LocalDownload} from '../types/downloads';
-import {usePlaybackStore} from '../store/playback';
 import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, removeFile} from './paths';
 import {downloadQueue} from './queue';
 import {useLocalDownloads} from '../store/downloads';
@@ -16,7 +15,6 @@ import {
 
 const deps: DownloadJobDeps = {
   removeFile,
-  clearPlayback: id => usePlaybackStore.getState().clear(id),
   refreshSkip: id => {
     void refreshSkipTimes(id, skipDeps);
   },

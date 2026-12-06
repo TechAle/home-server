@@ -51,7 +51,10 @@ import {
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
 import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
-import {usePlaybackStore} from '../../store/playback';
+import {
+  readPosition,
+  savePosition as persistPosition,
+} from '../../downloads/positions';
 import {cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
 import type {EpisodeStream} from '../../types/anilist';
@@ -114,9 +117,7 @@ export function EpisodePlayer({
   // and reload the WebView every time the position is saved.
   const startAt = useMemo(
     () =>
-      playbackReady && playUrl && playbackKey
-        ? usePlaybackStore.getState().positions[playbackKey] ?? 0
-        : 0,
+      playbackReady && playUrl && playbackKey ? readPosition(playbackKey) : 0,
     [playbackReady, playUrl, playbackKey],
   );
   const injectedScript = useMemo(
@@ -155,7 +156,7 @@ export function EpisodePlayer({
     );
   }, []);
   const savePosition = useCallback((key: string, seconds: number) => {
-    usePlaybackStore.getState().save(key, seconds);
+    persistPosition(key, seconds);
   }, []);
   const refreshSkipFor = useCallback((id: string, duration?: number) => {
     void refreshSkipTimes(id, skipDeps, {duration});
