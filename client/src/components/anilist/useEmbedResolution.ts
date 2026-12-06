@@ -1,0 +1,66 @@
+import {useEffect, useState} from 'react';
+import {resolveEpisodeEmbed} from '../../api/anisaturn';
+import {errorMessage} from '../../lib/errors';
+
+/**
+ * Resolve the embed document for an episode, or use the direct MP4 when the
+ * download is local. Retry is an attempt counter so the effect can re-run.
+ */
+export function useEmbedResolution(url: string, playUrl: string | undefined) {
+  const [embedUrl, setEmbedUrl] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(true);
+  const [webviewLoading, setWebviewLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setResolving(true);
+    setEmbedUrl(null);
+    setError('');
+
+    if (playUrl) {
+      setEmbedUrl(playUrl);
+      setResolving(false);
+      // A local MP4 is a media document, which may never fire onLoadEnd.
+      setWebviewLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    resolveEpisodeEmbed(url)
+      .then(resolvedUrl => {
+        if (!cancelled) {
+          setEmbedUrl(resolvedUrl);
+          setWebviewLoading(true);
+        }
+      })
+      .catch(reason => {
+        if (!cancelled) {
+          setError(errorMessage(reason));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setResolving(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [url, playUrl, attempt]);
+
+  return {
+    embedUrl,
+    resolving,
+    webviewLoading,
+    error,
+    attempt,
+    setError,
+    setWebviewLoading,
+    retry: () => setAttempt(value => value + 1),
+  };
+}

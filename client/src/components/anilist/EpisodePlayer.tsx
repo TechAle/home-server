@@ -1,31 +1,15 @@
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import type {ElementRef} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Animated,
   Linking,
-  NativeEventEmitter,
-  NativeModules,
   Platform,
   Pressable,
   SafeAreaView,
-  ScrollView,
   StatusBar,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
-import {WebView} from 'react-native-webview';
 import {
-  FILL_LOCAL_VIDEO_JS,
-  NO_POPUPS_JS,
-  buildLocalVideoJs,
-  isAllowedEmbedRequest,
-} from './playerScripts';
-import {Button} from '../ui/Button';
-import {Card} from '../ui/Card';
-import {
-  DOWNLOADS_DIR,
   downloadId,
   refreshSkipTimes,
   removeWatchedDownloads,
@@ -38,10 +22,6 @@ import {
 } from './playerSession';
 import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skip';
-import {
-  ANISATURN_USER_AGENT,
-  resolveEpisodeEmbed,
-} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
 import {useAuthStore} from '../../store/auth';
@@ -54,6 +34,18 @@ import {
 import {cursorNone, cursorPointer, useTheme} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
 import type {EpisodeStream} from '../../types/anilist';
+import {EpisodePicker} from './EpisodePicker';
+import {FullscreenChrome} from './FullscreenChrome';
+import {PlayerToolbar} from './PlayerToolbar';
+import {PlayerWebView, type PlayerWebViewRef} from './PlayerWebView';
+import {
+  FILL_LOCAL_VIDEO_JS,
+  NO_POPUPS_JS,
+  buildLocalVideoJs,
+} from './playerScripts';
+import {useEmbedResolution} from './useEmbedResolution';
+import {usePlayerChrome} from './usePlayerChrome';
+import {styles} from './playerStyles';
 
 interface EpisodePlayerProps {
   /** AniSaturn episode page; the client extracts the player iframe from it. */
@@ -124,22 +116,19 @@ export function EpisodePlayer({
         : NO_POPUPS_JS,
     [isLocalFile, playUrl, startAt],
   );
-  const [embedUrl, setEmbedUrl] = useState<string | null>(null);
-  const [resolving, setResolving] = useState(true);
-  const [webviewLoading, setWebviewLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+
+  const {embedUrl, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
+    useEmbedResolution(url, playUrl);
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
   const [activeSegment, setActiveSegment] = useState<ActiveSkip | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const controlsOpacity = useRef(new Animated.Value(1)).current;
-  const controlsVisibleRef = useRef(true);
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const webViewRef = useRef<ElementRef<typeof WebView>>(null);
+  const webViewRef = useRef<PlayerWebViewRef>(null);
   const sessionRef = useRef<PlayerSession | null>(null);
+  const {controlsOpacity, controlsVisible, onActivity} =
+    usePlayerChrome(fullscreen);
+
   const seekInPlayer = useCallback((seconds: number) => {
     const target = Math.max(0, Number(seconds.toFixed(3)));
     webViewRef.current?.injectJavaScript(
@@ -155,131 +144,9 @@ export function EpisodePlayer({
   const onSessionState = useCallback((state: PlayerSessionState) => {
     setActiveSegment(state.activeSegment);
   }, []);
-  const mouseEmitter = useMemo(() => {
-    if (Platform.OS !== 'macos' || !NativeModules.MouseActivity) {
-      return null;
-    }
-    return new NativeEventEmitter(NativeModules.MouseActivity);
-  }, []);
-
-  const hideControls = useCallback(() => {
-    controlsVisibleRef.current = false;
-    setControlsVisible(false);
-    Animated.timing(controlsOpacity, {
-      toValue: 0,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-  }, [controlsOpacity]);
-
-  const scheduleHide = useCallback(() => {
-    if (hideTimer.current) {
-      clearTimeout(hideTimer.current);
-    }
-    hideTimer.current = setTimeout(hideControls, 5000);
-  }, [hideControls]);
-
-  const showControls = useCallback(() => {
-    if (hideTimer.current) {
-      clearTimeout(hideTimer.current);
-      hideTimer.current = null;
-    }
-    if (!controlsVisibleRef.current) {
-      controlsVisibleRef.current = true;
-      setControlsVisible(true);
-      Animated.timing(controlsOpacity, {
-        toValue: 1,
-        duration: 220,
-        useNativeDriver: true,
-      }).start();
-    }
-    scheduleHide();
-  }, [controlsOpacity, scheduleHide]);
-
-  const onActivity = useCallback(() => {
-    if (fullscreen) {
-      showControls();
-    }
-  }, [fullscreen, showControls]);
-
-  // Native-driven opacity: stop it before the Animated.View detaches, or the
-  // native side keeps emitting `onAnimatedValueUpdate` with no JS listeners.
-  useLayoutEffect(
-    () => () => {
-      controlsOpacity.stopAnimation();
-      if (hideTimer.current) {
-        clearTimeout(hideTimer.current);
-        hideTimer.current = null;
-      }
-    },
-    [controlsOpacity],
-  );
 
   useEffect(() => {
-    if (!fullscreen) {
-      if (hideTimer.current) {
-        clearTimeout(hideTimer.current);
-        hideTimer.current = null;
-      }
-      controlsOpacity.setValue(1);
-      controlsVisibleRef.current = true;
-      setControlsVisible(true);
-      return;
-    }
-
-    showControls();
-    return () => {
-      if (hideTimer.current) {
-        clearTimeout(hideTimer.current);
-        hideTimer.current = null;
-      }
-    };
-  }, [fullscreen, controlsOpacity, showControls]);
-
-  useEffect(() => {
-    if (!fullscreen || !mouseEmitter) {
-      return;
-    }
-    const subscription = mouseEmitter.addListener('mouseMoved', onActivity);
-    return () => subscription.remove();
-  }, [fullscreen, mouseEmitter, onActivity]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    setResolving(true);
-    setEmbedUrl(null);
-    setError('');
     setNextError('');
-
-    if (playUrl) {
-      setEmbedUrl(playUrl);
-      setResolving(false);
-      // A local MP4 is rendered as a media document, which may never fire
-      // onLoadEnd; don't leave the spinner on top of the video.
-      setWebviewLoading(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    resolveEpisodeEmbed(url)
-      .then(resolvedUrl => {
-        if (!cancelled) {
-          setEmbedUrl(resolvedUrl);
-          setWebviewLoading(true);
-        }
-      })
-      .catch(reason => {
-        if (!cancelled) {setError(errorMessage(reason));}
-      })
-      .finally(() => {
-        if (!cancelled) {setResolving(false);}
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, [url, playUrl, attempt]);
 
   // A new file starts a new session; clear the previous skip button.
@@ -421,6 +288,36 @@ export function EpisodePlayer({
     }
   };
 
+  const onPlayerMessage = useCallback((data: string) => {
+    try {
+      const payload = JSON.parse(data) as {
+        type?: string;
+        value?: boolean | number;
+        final?: boolean;
+      };
+      if (payload.type === 'player-fullscreen') {
+        setFullscreen(Boolean(payload.value));
+      } else if (
+        payload.type === 'player-progress' &&
+        typeof payload.value === 'number'
+      ) {
+        sessionRef.current?.onProgress(
+          payload.value,
+          Boolean(payload.final),
+        );
+      } else if (payload.type === 'player-ended') {
+        sessionRef.current?.onEnded();
+      } else if (
+        payload.type === 'player-duration' &&
+        typeof payload.value === 'number'
+      ) {
+        sessionRef.current?.onDuration(payload.value);
+      }
+    } catch {
+      // Other injected scripts may post non-JSON messages.
+    }
+  }, []);
+
   const loading =
     resolving ||
     (Boolean(playUrl) && !playbackReady) ||
@@ -437,78 +334,21 @@ export function EpisodePlayer({
         Platform.OS === 'android' && {paddingTop: StatusBar.currentHeight ?? 0},
       ]}>
       {!fullscreen ? (
-        <>
-          <View style={styles.bar}>
-        <Text numberOfLines={1} style={styles.title}>
-          {title}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Schermo intero"
-          onPress={() => setFullscreen(true)}
-          style={cursorPointer}>
-          <Text pointerEvents="none" style={styles.action}>⛶</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={openInBrowser}
-          style={cursorPointer}>
-          <Text pointerEvents="none" style={[styles.action, {color: theme.colors.accent}]}>
-            Browser
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Chiudi"
-          onPress={onClose}
-          style={cursorPointer}>
-          <Text pointerEvents="none" style={styles.action}>✕</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.controls}>
-        <Pressable
-          accessibilityRole="button"
-          disabled={episode <= 1 || nextLoading}
-          onPress={() => goToEpisode(episode - 1)}
-          style={episode <= 1 ? undefined : cursorPointer}>
-          <Text
-            pointerEvents="none"
-            style={[
-              styles.controlText,
-              {color: theme.colors.accent, opacity: episode <= 1 ? 0.4 : 1},
-            ]}>
-            ‹ Prec.
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Scegli episodio"
-          onPress={() => setPickerOpen(true)}
-          style={[styles.episodeButton, cursorPointer]}>
-          <Text pointerEvents="none" style={styles.controlText}>
-            Ep. {episode}
-            {episodes > 0 ? ` / ${episodes}` : ''}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Prossimo episodio"
-          disabled={nextLoading}
-          onPress={handleNext}
-          style={nextLoading ? undefined : cursorPointer}>
-          <Text
-            pointerEvents="none"
-            style={[
-              styles.controlText,
-              {color: theme.colors.accent, opacity: nextLoading ? 0.6 : 1},
-            ]}>
-            {nextLoading ? '…' : 'Pross. ›'}
-          </Text>
-        </Pressable>
-        {playUrl ? <Text style={styles.keyHint}>Spazio · ←/→ 5s</Text> : null}
-      </View>
-        </>
+        <PlayerToolbar
+          title={title}
+          episode={episode}
+          episodes={episodes}
+          nextLoading={nextLoading}
+          hasLocalFile={Boolean(playUrl)}
+          onFullscreen={() => setFullscreen(true)}
+          onOpenBrowser={openInBrowser}
+          onClose={onClose}
+          onPrev={() => {
+            void goToEpisode(episode - 1);
+          }}
+          onNext={handleNext}
+          onPick={() => setPickerOpen(true)}
+        />
       ) : null}
 
       {nextError && !fullscreen ? (
@@ -519,77 +359,22 @@ export function EpisodePlayer({
 
       <View style={styles.video}>
         {embedUrl && (!playUrl || playbackReady) ? (
-          <WebView
-            ref={webViewRef}
-            source={{uri: embedUrl}}
-            style={styles.webview}
-            userAgent={ANISATURN_USER_AGENT}
-            originWhitelist={['*']}
-            javaScriptEnabled
-            domStorageEnabled
-            allowsInlineMediaPlayback
-            allowFileAccess={Boolean(playUrl?.startsWith('file://'))}
-            allowFileAccessFromFileURLs={Boolean(playUrl?.startsWith('file://'))}
-            allowingReadAccessToURL={
-              playUrl?.startsWith('file://')
-                ? encodeURI(`file://${DOWNLOADS_DIR}`)
-                : undefined
-            }
-            mediaPlaybackRequiresUserAction={false}
-            allowsFullscreenVideo
-            setSupportMultipleWindows={false}
-            javaScriptCanOpenWindowsAutomatically={false}
-            onShouldStartLoadWithRequest={request =>
-              playUrl ? true : isAllowedEmbedRequest(request.url, embedUrl ?? '')
-            }
-            injectedJavaScriptBeforeContentLoaded={NO_POPUPS_JS}
-            injectedJavaScript={injectedScript}
-            injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
-            injectedJavaScriptForMainFrameOnly={false}
-            sharedCookiesEnabled
-            thirdPartyCookiesEnabled
+          <PlayerWebView
+            webViewRef={webViewRef}
+            embedUrl={embedUrl}
+            playUrl={playUrl}
+            injectedScript={injectedScript}
             onLoadStart={() => setWebviewLoading(true)}
             onLoadEnd={() => setWebviewLoading(false)}
-            onError={event => {
+            onError={description => {
               setWebviewLoading(false);
-              setError(
-                event.nativeEvent.description ??
-                  'Impossibile caricare il player.',
-              );
+              setError(description ?? 'Impossibile caricare il player.');
             }}
-            onHttpError={event => {
+            onHttpError={status => {
               setWebviewLoading(false);
-              setError(`HTTP ${event.nativeEvent.statusCode}`);
+              setError(`HTTP ${status}`);
             }}
-            onMessage={event => {
-              try {
-                const payload = JSON.parse(event.nativeEvent.data) as {
-                  type?: string;
-                  value?: boolean | number;
-                  final?: boolean;
-                };
-                if (payload.type === 'player-fullscreen') {
-                  setFullscreen(Boolean(payload.value));
-                } else if (
-                  payload.type === 'player-progress' &&
-                  typeof payload.value === 'number'
-                ) {
-                  sessionRef.current?.onProgress(
-                    payload.value,
-                    Boolean(payload.final),
-                  );
-                } else if (payload.type === 'player-ended') {
-                  sessionRef.current?.onEnded();
-                } else if (
-                  payload.type === 'player-duration' &&
-                  typeof payload.value === 'number'
-                ) {
-                  sessionRef.current?.onDuration(payload.value);
-                }
-              } catch {
-                // Other injected scripts may post non-JSON messages.
-              }
-            }}
+            onMessage={onPlayerMessage}
           />
         ) : null}
 
@@ -629,9 +414,11 @@ export function EpisodePlayer({
             <Text style={styles.error}>{error}</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setAttempt(value => value + 1)}
+              onPress={retry}
               style={cursorPointer}>
-              <Text pointerEvents="none" style={[styles.action, {color: theme.colors.accent}]}>
+              <Text
+                pointerEvents="none"
+                style={[styles.action, {color: theme.colors.accent}]}>
                 Riprova
               </Text>
             </Pressable>
@@ -639,7 +426,9 @@ export function EpisodePlayer({
               accessibilityRole="button"
               onPress={openInBrowser}
               style={cursorPointer}>
-              <Text pointerEvents="none" style={[styles.action, {color: theme.colors.accent}]}>
+              <Text
+                pointerEvents="none"
+                style={[styles.action, {color: theme.colors.accent}]}>
                 Apri nel browser
               </Text>
             </Pressable>
@@ -647,44 +436,22 @@ export function EpisodePlayer({
               accessibilityRole="button"
               onPress={onClose}
               style={cursorPointer}>
-              <Text pointerEvents="none" style={styles.action}>Chiudi</Text>
+              <Text pointerEvents="none" style={styles.action}>
+                Chiudi
+              </Text>
             </Pressable>
           </View>
         ) : null}
       </View>
 
       {fullscreen ? (
-        <Animated.View
-          pointerEvents={controlsVisible ? 'box-none' : 'none'}
-          style={[StyleSheet.absoluteFill, {opacity: controlsOpacity}]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Prossimo episodio"
-            disabled={nextLoading}
-            onPress={handleNext}
-            style={[
-              styles.fsNext,
-              nextLoading ? styles.fsNextLoading : cursorPointer,
-            ]}>
-            <Text pointerEvents="none" style={styles.fsNextText}>
-              {nextLoading ? '…' : '→'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Esci da schermo intero"
-            onPress={() => setFullscreen(false)}
-            style={[styles.fsExit, cursorPointer]}>
-            <Text pointerEvents="none" style={styles.fsExitText}>✕</Text>
-          </Pressable>
-          {nextError ? <Text style={styles.fsError}>{nextError}</Text> : null}
-        </Animated.View>
-      ) : null}
-
-      {fullscreen && !controlsVisible && cursorNone ? (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, cursorNone]}
+        <FullscreenChrome
+          controlsOpacity={controlsOpacity}
+          controlsVisible={controlsVisible}
+          nextLoading={nextLoading}
+          nextError={nextError}
+          onNext={handleNext}
+          onExit={() => setFullscreen(false)}
         />
       ) : null}
 
@@ -699,210 +466,3 @@ export function EpisodePlayer({
     </SafeAreaView>
   );
 }
-
-function EpisodePicker({
-  current,
-  total,
-  onSelect,
-  onClose,
-}: {
-  current: number;
-  total: number;
-  onSelect: (episode: number) => void;
-  onClose: () => void;
-}) {
-  const theme = useTheme();
-  const numbers = Array.from({length: Math.max(1, total)}, (_, index) => index + 1);
-
-  return (
-    <View style={[StyleSheet.absoluteFill, styles.pickerOverlay]} accessibilityViewIsModal>
-      <Card style={styles.pickerCard}>
-        <Text style={[styles.pickerEyebrow, {color: theme.colors.accent}]}>
-          Episodi
-        </Text>
-        <Text style={[styles.pickerTitle, {color: theme.colors.ink}]}>
-          Scegli episodio
-        </Text>
-        <Text style={[styles.pickerHint, {color: theme.colors.muted}]}>
-          Episodio {current} di {total}
-        </Text>
-        <ScrollView style={styles.pickerScroll} contentContainerStyle={styles.pickerGrid}>
-          {numbers.map(number => {
-            const selected = number === current;
-            return (
-              <Pressable
-                key={number}
-                accessibilityRole="button"
-                accessibilityState={{selected}}
-                onPress={() => onSelect(number)}
-                style={[
-                  styles.pickerNumber,
-                  cursorPointer,
-                  {
-                    borderColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.line,
-                    backgroundColor: selected
-                      ? theme.colors.accent
-                      : theme.colors.card,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[
-                    styles.pickerNumberText,
-                    {
-                      color: selected
-                        ? theme.colors.onAccent
-                        : theme.colors.ink2,
-                    },
-                  ]}>
-                  {number}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        <Button label="Chiudi" variant="ghost" onPress={onClose} />
-      </Card>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  root: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 40,
-    backgroundColor: '#000',
-  },
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#0b1420',
-  },
-  title: {flex: 1, fontSize: 13.5, fontWeight: '600', color: '#e8f0fc'},
-  keyHint: {fontSize: 11, fontWeight: '600', color: '#93a9c9'},
-  action: {fontSize: 13, fontWeight: '600', color: '#e8f0fc'},
-  controls: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: '#0b1420',
-    borderBottomWidth: 1,
-    borderBottomColor: '#152238',
-  },
-  controlText: {fontSize: 12.5, fontWeight: '600', color: '#e8f0fc'},
-  episodeButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#24344d',
-  },
-  notice: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(229, 72, 77, 0.16)',
-  },
-  noticeText: {fontSize: 12, color: '#ff8f95'},
-  video: {flex: 1},
-  webview: {flex: 1, backgroundColor: '#000'},
-  skipButton: {
-    position: 'absolute',
-    left: 16,
-    bottom: '25%',
-    zIndex: 60,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  skipText: {
-    color: '#fff',
-    fontSize: 12.5,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  fsNext: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 52,
-  },
-  fsNextLoading: {opacity: 0.6},
-  fsNextText: {color: '#fff', fontSize: 16, fontWeight: '700', lineHeight: 18},
-  fsExit: {
-    position: 'absolute',
-    top: 10,
-    right: 42,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 52,
-  },
-  fsExitText: {color: '#fff', fontSize: 13},
-  fsError: {
-    position: 'absolute',
-    top: 44,
-    left: 20,
-    right: 20,
-    color: '#ff8f95',
-    textAlign: 'center',
-    fontSize: 12.5,
-    zIndex: 51,
-  },
-  pickerOverlay: {
-    zIndex: 60,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: 'rgba(4, 9, 18, 0.65)',
-  },
-  pickerCard: {width: '100%', maxWidth: 520, maxHeight: '82%', gap: 10},
-  pickerEyebrow: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-  },
-  pickerTitle: {fontSize: 18, fontWeight: '700', letterSpacing: -0.3},
-  pickerHint: {fontSize: 12},
-  pickerScroll: {maxHeight: 420, flexShrink: 1},
-  pickerGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 4},
-  pickerNumber: {
-    width: 46,
-    height: 42,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pickerNumberText: {fontSize: 13.5, fontWeight: '700'},
-  center: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 24,
-  },
-  loadingText: {fontSize: 12.5, color: '#93a9c9'},
-  errorOverlay: {backgroundColor: 'rgba(0, 0, 0, 0.82)'},
-  error: {fontSize: 13, color: '#ff8f95', textAlign: 'center'},
-});

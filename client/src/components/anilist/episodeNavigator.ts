@@ -51,6 +51,15 @@ function localDownload(mediaId: number, episode: number): LocalDownload | undefi
     );
 }
 
+function makePlan(
+  source: Omit<EpisodeStream, 'mode' | 'url' | 'playUrl'>,
+  mode: EpisodeStream['mode'],
+  url: string,
+  playUrl?: string,
+): EpisodeStream {
+  return {...source, mode, url, ...(playUrl ? {playUrl} : {})};
+}
+
 function statusOf(value: string): AnimeListStatus {
   return value === 'REPEATING'
     ? 'REPEATING'
@@ -114,18 +123,20 @@ export function createEpisodeNavigator({
     )?.playUrl;
 
     if (downloadedUrl) {
-      const plan: EpisodeStream = {
-        title: context.title,
-        url: nextBase ? `${nextBase}/ep-${nextEpisode}` : '',
-        mediaId: context.mediaId,
-        progress: newProgress,
-        episode: nextEpisode,
-        status: nextStatus,
-        mode: 'file',
-        playUrl: downloadedUrl,
-        episodes: nextEpisodes,
-        episodeBase: nextBase,
-      };
+      const plan = makePlan(
+        {
+          title: context.title,
+          mediaId: context.mediaId,
+          progress: newProgress,
+          episode: nextEpisode,
+          status: nextStatus,
+          episodes: nextEpisodes,
+          episodeBase: nextBase,
+        },
+        'file',
+        nextBase ? `${nextBase}/ep-${nextEpisode}` : '',
+        downloadedUrl,
+      );
       effects.removeWatched(context.episode);
       return warning ? {plan, warning} : {plan};
     }
@@ -142,17 +153,19 @@ export function createEpisodeNavigator({
       };
     }
 
-    const plan: EpisodeStream = {
-      title: context.title,
-      url: nextUrl,
-      mediaId: context.mediaId,
-      progress: newProgress,
-      episode: nextEpisode,
-      status: nextStatus,
-      mode: 'stream',
-      episodes: nextEpisodes,
-      episodeBase: nextBase,
-    };
+    const plan = makePlan(
+      {
+        title: context.title,
+        mediaId: context.mediaId,
+        progress: newProgress,
+        episode: nextEpisode,
+        status: nextStatus,
+        episodes: nextEpisodes,
+        episodeBase: nextBase,
+      },
+      'stream',
+      nextUrl,
+    );
     effects.removeWatched(context.episode);
     return warning ? {plan, warning} : {plan};
   }
@@ -170,18 +183,20 @@ export function createEpisodeNavigator({
     if (local?.playUrl) {
       const nextBase = base();
       return {
-        plan: {
-          title: context.title,
-          url: nextBase ? `${nextBase}/ep-${target}` : '',
-          mediaId: context.mediaId,
-          progress: context.progress,
-          episode: target,
-          status: context.status,
-          mode: 'file',
-          playUrl: local.playUrl,
-          episodes: context.episodes,
-          episodeBase: nextBase,
-        },
+        plan: makePlan(
+          {
+            title: context.title,
+            mediaId: context.mediaId,
+            progress: context.progress,
+            episode: target,
+            status: context.status,
+            episodes: context.episodes,
+            episodeBase: nextBase,
+          },
+          'file',
+          nextBase ? `${nextBase}/ep-${target}` : '',
+          local.playUrl,
+        ),
       };
     }
 
@@ -195,17 +210,19 @@ export function createEpisodeNavigator({
     }
 
     return {
-      plan: {
-        title: context.title,
-        url: `${nextBase}/ep-${target}`,
-        mediaId: context.mediaId,
-        progress: context.progress,
-        episode: target,
-        status: context.status,
-        mode: 'stream',
-        episodes: context.episodes,
-        episodeBase: nextBase,
-      },
+      plan: makePlan(
+        {
+          title: context.title,
+          mediaId: context.mediaId,
+          progress: context.progress,
+          episode: target,
+          status: context.status,
+          episodes: context.episodes,
+          episodeBase: nextBase,
+        },
+        'stream',
+        `${nextBase}/ep-${target}`,
+      ),
     };
   }
 
@@ -223,17 +240,19 @@ export function planSavedEpisode(
 
   const episodeBase = entry?.episodeBase ?? job.episodeBase;
   return {
-    plan: {
-      title: job.title,
-      url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
-      mediaId: entry?.mediaId ?? job.mediaId,
-      progress: entry?.progress ?? job.animeProgress,
-      episode: job.episode,
-      status: entry?.status ?? statusOf(job.animeStatus),
-      mode: 'file',
-      playUrl: job.playUrl,
-      episodes: entry?.episodes ?? Math.max(job.episode, job.animeProgress),
-      episodeBase,
-    },
+    plan: makePlan(
+      {
+        title: job.title,
+        mediaId: entry?.mediaId ?? job.mediaId,
+        progress: entry?.progress ?? job.animeProgress,
+        episode: job.episode,
+        status: entry?.status ?? statusOf(job.animeStatus),
+        episodes: entry?.episodes ?? Math.max(job.episode, job.animeProgress),
+        episodeBase,
+      },
+      'file',
+      episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
+      job.playUrl,
+    ),
   };
 }

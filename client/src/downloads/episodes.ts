@@ -1,24 +1,16 @@
 import {FileSystem} from 'react-native-file-access';
 import type {AnimeDownloadRequest} from '../types/api';
 import type {LocalDownload} from '../types/downloads';
-import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, removeFile} from './paths';
+import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir} from './paths';
 import {downloadQueue} from './queue';
 import {useLocalDownloads} from '../store/downloads';
-import {refreshSkipTimes, skipDeps} from './skipTimes';
+import {jobDeps} from './deps';
 import {
   adoptDownload,
   enqueueDownload,
   removeDownload,
   retryDownload,
-  type DownloadJobDeps,
 } from './jobs';
-
-const deps: DownloadJobDeps = {
-  removeFile,
-  refreshSkip: id => {
-    void refreshSkipTimes(id, skipDeps);
-  },
-};
 
 export async function downloadEpisode(
   request: AnimeDownloadRequest,
@@ -81,7 +73,7 @@ export async function downloadEpisode(
           metadata: job,
           filePath,
         },
-        deps,
+        jobDeps,
       );
       return;
     }
@@ -99,7 +91,7 @@ export async function cancelLocalDownload(id: string): Promise<void> {
   }
 
   await downloadQueue.cancel(id);
-  await removeDownload(id, deps);
+  await removeDownload(id, jobDeps);
   void downloadQueue.pump();
 }
 

@@ -7,26 +7,18 @@ import type {
   TransferResult,
 } from '../types/downloads';
 import {MAX_CONCURRENT_DOWNLOADS} from './constants';
-import {ensureDownloadsDir, removeFile} from './paths';
+import {jobDeps} from './deps';
+import {ensureDownloadsDir} from './paths';
 import {useLocalDownloads} from '../store/downloads';
-import {refreshSkipTimes, skipDeps} from './skipTimes';
 import {
   completeDownload,
   failDownload,
   reportProgress as reportJobProgress,
   retryDownload,
   startDownload,
-  type DownloadJobDeps,
 } from './jobs';
 import {androidTransfer} from './transfers/android';
 import {macosTransfer} from './transfers/macos';
-
-const jobDeps: DownloadJobDeps = {
-  removeFile,
-  refreshSkip: id => {
-    void refreshSkipTimes(id, skipDeps);
-  },
-};
 
 export interface DownloadQueue {
   schedule: (job: LocalDownload | undefined) => void;

@@ -1,17 +1,9 @@
 import {PermissionsAndroid, Platform} from 'react-native';
 import {MAX_CONCURRENT_DOWNLOADS} from '../constants';
-import {removeFile} from '../paths';
+import {jobDeps} from '../deps';
 import {useLocalDownloads} from '../../store/downloads';
-import {refreshSkipTimes, skipDeps} from '../skipTimes';
-import {adoptDownload, type DownloadJobDeps} from '../jobs';
+import {adoptDownload} from '../jobs';
 import type {LocalDownload, TransferAdapter, TransferEvents} from '../../types/downloads';
-
-const jobDeps: DownloadJobDeps = {
-  removeFile,
-  refreshSkip: id => {
-    void refreshSkipTimes(id, skipDeps);
-  },
-};
 
 type BackgroundDownloader = typeof import('@kesha-antonov/react-native-background-downloader');
 
