@@ -38,6 +38,7 @@ import {
   type PlayerSession,
   type PlayerSessionState,
 } from './playerSession';
+import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skipTimes';
 import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
@@ -297,106 +298,52 @@ export function EpisodePlayer({
     Linking.openURL(playUrl ?? url).catch(() => {});
   };
 
-  const localPlayUrl = (target: number): string | undefined =>
-    localJobs.find(
-      job =>
-        job.mediaId === mediaId &&
-        job.episode === target &&
-        job.status === 'done' &&
-        Boolean(job.playUrl),
-    )?.playUrl;
+  const createNavigator = () =>
+    createEpisodeNavigator({
+      context: {
+        title,
+        mediaId,
+        progress,
+        episode,
+        status,
+        episodes,
+        episodeBase,
+        url,
+        offline,
+      },
+      effects: {
+        markWatched: async input => {
+          await markWatched.mutateAsync(input);
+        },
+        refetchEntry: async entryTitle => {
+          const result = await anime.refetch();
+          return result.data?.[entryTitle];
+        },
+        getEntry: entryTitle => anime.data?.[entryTitle],
+        getServerDownloads: () =>
+          getAnimeDownloads(queryClient, title).catch(() => []),
+        removeWatched: current =>
+          void removeWatchedDownloads(title, current, mediaId),
+      },
+    });
 
   const handleNext = async () => {
     if (nextLoading) return;
 
     setNextLoading(true);
     setNextError('');
-    // Rewatching an older downloaded episode must not lower the AniList
-    // progress: mark the furthest episode between the current progress and the
-    // one being watched.
-    const newProgress = Math.max(progress, episode);
-    const nextEpisode = newProgress + 1;
-    const nextStatus: 'CURRENT' | 'REPEATING' =
-      status === 'REPEATING' ? 'REPEATING' : 'CURRENT';
-
-    // Saving the progress must never block watching the next episode: AniList
-    // (or the network) can fail, while the stream link is still valid.
-    try {
-      if (!offline) {
-        await markWatched.mutateAsync({
-          mediaId,
-          progress: newProgress,
-          status: nextStatus,
-        });
-      }
-    } catch (saveFailure) {
-      setNextError(
-        `Episodio successivo aperto, ma il progresso non è stato salvato su AniList: ${errorMessage(saveFailure)}`,
-      );
-    }
+    const navigator = createNavigator();
 
     try {
-      // Prefer an already-downloaded next episode; the stream is the fallback.
-      const [result, downloads] = await Promise.all([
-        offline ? Promise.resolve(null) : anime.refetch().catch(() => null),
-        offline
-          ? Promise.resolve([])
-          : getAnimeDownloads(queryClient, title).catch(() => []),
-      ]);
-      const entry = result?.data?.[title];
-      const nextBase =
-        entry?.episodeBase || episodeBase || url.replace(/\/ep-\d+\/?$/, '');
-      const nextEpisodes = entry?.episodes ?? episodes;
-      const downloaded = downloads.find(
-        job =>
-          job.episode === nextEpisode &&
-          job.status === 'done' &&
-          Boolean(job.playUrl),
-      );
-      const downloadedUrl = localPlayUrl(nextEpisode) ?? downloaded?.playUrl;
-
-      if (downloadedUrl) {
-        onNext({
-          title,
-          url: nextBase ? `${nextBase}/ep-${nextEpisode}` : '',
-          mediaId,
-          progress: newProgress,
-          episode: nextEpisode,
-          status: nextStatus,
-          mode: 'file',
-          playUrl: downloadedUrl,
-          episodes: nextEpisodes,
-          episodeBase: nextBase,
-        });
-        void removeWatchedDownloads(title, episode, mediaId);
+      const result = await navigator.next();
+      if ('error' in result) {
+        setNextError(result.error);
         return;
       }
-
-      if (offline) {
-        setNextError('Episodio successivo non scaricato.');
-        return;
+      if (result.warning) {
+        setNextError(result.warning);
       }
-
-      const nextUrl = entry?.link[0] ?? (nextBase ? `${nextBase}/ep-${nextEpisode}` : '');
-      if (!nextUrl) {
-        setNextError(
-          'Episodio segnato come visto, ma il successivo non è ancora disponibile.',
-        );
-        return;
-      }
-
-      onNext({
-        title,
-        url: nextUrl,
-        mediaId,
-        progress: newProgress,
-        episode: nextEpisode,
-        status: nextStatus,
-        mode: 'stream',
-        episodes: nextEpisodes,
-        episodeBase: nextBase,
-      });
-      void removeWatchedDownloads(title, episode, mediaId);
+      onNext(result.plan);
     } catch (nextFailure) {
       setNextError(errorMessage(nextFailure));
     } finally {
@@ -468,57 +415,15 @@ export function EpisodePlayer({
     setPickerOpen(false);
     setNextLoading(true);
     setNextError('');
-    const base = episodeBase || url.replace(/\/ep-\d+\/?$/, '');
+    const navigator = createNavigator();
 
     try {
-      const downloads = offline
-        ? []
-        : await getAnimeDownloads(queryClient, title).catch(() => []);
-      const downloaded = downloads.find(
-        job =>
-          job.episode === target &&
-          job.status === 'done' &&
-          Boolean(job.playUrl),
-      );
-      const downloadedUrl = localPlayUrl(target) ?? downloaded?.playUrl;
-
-      if (downloadedUrl) {
-        onNext({
-          title,
-          url: base ? `${base}/ep-${target}` : '',
-          mediaId,
-          progress,
-          episode: target,
-          status,
-          mode: 'file',
-          playUrl: downloadedUrl,
-          episodes,
-          episodeBase: base,
-        });
+      const result = await navigator.open(target);
+      if ('error' in result) {
+        setNextError(result.error);
         return;
       }
-
-      if (offline) {
-        setNextError('Episodio non scaricato.');
-        return;
-      }
-
-      if (!base) {
-        setNextError('Link episodio non disponibile.');
-        return;
-      }
-
-      onNext({
-        title,
-        url: `${base}/ep-${target}`,
-        mediaId,
-        progress,
-        episode: target,
-        status,
-        mode: 'stream',
-        episodes,
-        episodeBase: base,
-      });
+      onNext(result.plan);
     } catch (failure) {
       setNextError(errorMessage(failure));
     } finally {

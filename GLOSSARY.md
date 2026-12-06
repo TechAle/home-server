@@ -38,3 +38,8 @@ _Avoid_: autoplay, next up
 The persisted local episode download: status, bytes, file path, **Skip segment**
 data and AniList context.
 _Avoid_: download, task, transfer
+
+**Episode plan**:
+The resolved decision of what to play for an episode: a local file or a stream,
+with the AniList context needed to render it and to advance.
+_Avoid_: episode selection, stream, target

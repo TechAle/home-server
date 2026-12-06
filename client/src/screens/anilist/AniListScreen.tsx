@@ -23,6 +23,7 @@ import type {EpisodeSelection, EpisodeStream} from '../../types/anilist';
 import type {LocalDownload} from '../../types/downloads';
 import {EpisodeActions} from '../../components/anilist/EpisodeActions';
 import {EpisodeDownloadsOverlay} from '../../components/anilist/EpisodeDownloadsOverlay';
+import {createEpisodeNavigator} from '../../components/anilist/episodeNavigator';
 
 interface AniListScreenProps {
   onPlay: (stream: EpisodeStream) => void;
@@ -75,32 +76,31 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
   };
 
   const playSaved = (job: LocalDownload) => {
-    if (!job.playUrl) {
+    const navigator = createEpisodeNavigator({
+      context: {
+        title: job.title,
+        mediaId: job.mediaId,
+        progress: job.animeProgress,
+        episode: job.episode,
+        status: 'CURRENT',
+        episodes: 0,
+        episodeBase: job.episodeBase,
+        url: '',
+        offline,
+      },
+      effects: {
+        markWatched: async () => {},
+        refetchEntry: async () => undefined,
+        getEntry: title => anime.data?.[title],
+        getServerDownloads: async () => [],
+        removeWatched: () => {},
+      },
+    });
+    const result = navigator.openSaved(job);
+    if ('error' in result) {
       return;
     }
-    const current = anime.data?.[job.title];
-    const status: AnimeListStatus =
-      current?.status ??
-      (job.animeStatus === 'REPEATING'
-        ? 'REPEATING'
-        : job.animeStatus === 'PLANNING'
-          ? 'PLANNING'
-          : 'CURRENT');
-    const episodeBase = current?.episodeBase ?? job.episodeBase;
-    const episodes =
-      current?.episodes ?? Math.max(job.episode, job.animeProgress);
-    onPlay({
-      title: job.title,
-      url: episodeBase ? `${episodeBase}/ep-${job.episode}` : '',
-      mediaId: current?.mediaId ?? job.mediaId,
-      progress: current?.progress ?? job.animeProgress,
-      episode: job.episode,
-      status,
-      episodes,
-      episodeBase,
-      mode: 'file',
-      playUrl: job.playUrl,
-    });
+    onPlay(result.plan);
     setDownload(null);
     setLibraryOpen(false);
   };
