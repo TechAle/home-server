@@ -3,28 +3,33 @@ import {errorMessage} from '../lib/errors';
 import {useLocalDownloads} from '../store/downloads';
 import type {AniSkipTimes} from '../types/api';
 import type {LocalSkipData} from '../types/downloads';
-import {readVideoDuration} from './metadata';
 import {setDownloadSkip} from './jobs';
+import {readVideoDuration} from './metadata';
+import {toSkipData} from './skip';
+
+export interface SkipDeps {
+  readDuration: (path: string) => Promise<number | null>;
+  fetchTimes: (input: {
+    malId: number;
+    episode: number;
+    duration: number;
+    refresh: boolean;
+  }) => Promise<AniSkipTimes>;
+  writeSkip: (id: string, skip: LocalSkipData) => void;
+}
+
+/** Production wiring: local file duration, AniSkip, and the job store. */
+export const skipDeps: SkipDeps = {
+  readDuration: readVideoDuration,
+  fetchTimes: fetchAniSkipTimes,
+  writeSkip: setDownloadSkip,
+};
 
 const inFlight = new Map<string, {task: Promise<void>; force: boolean}>();
 
-function toSkipData(times: AniSkipTimes, duration: number): LocalSkipData {
-  if (!times.found) {
-    return {
-      status: 'not-found',
-      duration,
-      fetchedAt: times.fetchedAt,
-    };
-  }
-  return {
-    status: 'ok',
-    intro: times.intro,
-    outro: times.outro,
-    recap: times.recap,
-    episodeLength: times.episodeLength,
-    duration,
-    fetchedAt: times.fetchedAt,
-  };
+/** Test helper: drop pending lookups between tests. */
+export function resetSkipRefreshForTests(): void {
+  inFlight.clear();
 }
 
 /**
@@ -34,7 +39,11 @@ function toSkipData(times: AniSkipTimes, duration: number): LocalSkipData {
  */
 export function refreshSkipTimes(
   id: string,
-  {force = false, duration: knownDuration}: {force?: boolean; duration?: number} = {},
+  deps: SkipDeps,
+  {
+    force = false,
+    duration: knownDuration,
+  }: {force?: boolean; duration?: number} = {},
 ): Promise<void> {
   const job = useLocalDownloads.getState().jobs.find(item => item.id === id);
   if (!job || job.status !== 'done') return Promise.resolve();
@@ -47,37 +56,38 @@ export function refreshSkipTimes(
     // wait for it, then bypass the server cache with a second request.
     if (!force || running.force) return running.task;
     return running.task.then(() =>
-      refreshSkipTimes(id, {force: true, duration: knownDuration}),
+      refreshSkipTimes(id, deps, {force: true, duration: knownDuration}),
     );
   }
 
   const task = (async () => {
     const previous = job.skip;
-    setDownloadSkip(id, {
+    deps.writeSkip(id, {
       ...(previous ?? {}),
       status: 'loading',
       duration: knownDuration,
       error: undefined,
     });
     try {
-      const duration = knownDuration ?? (await readVideoDuration(job.filePath));
+      const duration =
+        knownDuration ?? (await deps.readDuration(job.filePath));
       if (!duration) {
-        setDownloadSkip(id, {
+        deps.writeSkip(id, {
           ...(previous ?? {}),
           status: 'error',
           error: 'Durata del video non disponibile.',
         });
         return;
       }
-      const times = await fetchAniSkipTimes({
+      const times = await deps.fetchTimes({
         malId: job.malId as number,
         episode: job.episode,
         duration,
         refresh: force,
       });
-      setDownloadSkip(id, toSkipData(times, duration));
+      deps.writeSkip(id, toSkipData(times, duration));
     } catch (error) {
-      setDownloadSkip(id, {
+      deps.writeSkip(id, {
         ...(previous ?? {}),
         status: 'error',
         error: errorMessage(error),
@@ -91,32 +101,6 @@ export function refreshSkipTimes(
   return task;
 }
 
-export interface ActiveSkip {
-  kind: 'intro' | 'outro' | 'recap';
-  end: number;
-}
-
-/** Which skippable segment contains `seconds`, if any. */
-export function activeSkip(
-  skip: LocalSkipData | undefined,
-  seconds: number,
-): ActiveSkip | null {
-  if (!skip || !Number.isFinite(seconds)) return null;
-  // Outro first: a few community submissions put both OP and ED on the same
-  // last interval, and in that case the credits are the safer label.
-  const segments: Array<['intro' | 'outro' | 'recap', LocalSkipData['intro']]> = [
-    ['outro', skip.outro],
-    ['intro', skip.intro],
-    ['recap', skip.recap],
-  ];
-  for (const [kind, interval] of segments) {
-    if (interval && seconds >= interval.start && seconds < interval.end - 0.5) {
-      return {kind, end: interval.end};
-    }
-  }
-  return null;
-}
-
 export interface RefreshSkipTimesResult {
   done: number;
   updated: number;
@@ -125,7 +109,9 @@ export interface RefreshSkipTimesResult {
 }
 
 /** Debug action: refresh every completed download that has a MAL id. */
-export async function refreshAllSkipTimes(): Promise<RefreshSkipTimesResult> {
+export async function refreshAllSkipTimes(
+  deps: SkipDeps,
+): Promise<RefreshSkipTimesResult> {
   const done = useLocalDownloads
     .getState()
     .jobs.filter(job => job.status === 'done');
@@ -134,7 +120,7 @@ export async function refreshAllSkipTimes(): Promise<RefreshSkipTimesResult> {
   let errors = 0;
 
   for (const job of eligible) {
-    await refreshSkipTimes(job.id, {force: true});
+    await refreshSkipTimes(job.id, deps, {force: true});
     const current = useLocalDownloads
       .getState()
       .jobs.find(item => item.id === job.id);

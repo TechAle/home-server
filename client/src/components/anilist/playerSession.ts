@@ -1,7 +1,7 @@
 import {activeSkip} from '../../downloads';
 import {useLocalDownloads} from '../../store/downloads';
 import {useSettingsStore} from '../../store/settings';
-import type {ActiveSkip} from '../../downloads/skipTimes';
+import type {ActiveSkip} from '../../downloads/skip';
 
 const SAVE_INTERVAL_MS = 30_000;
 const END_TOLERANCE_SECONDS = 0.5;

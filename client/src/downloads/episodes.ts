@@ -5,7 +5,7 @@ import {usePlaybackStore} from '../store/playback';
 import {downloadId, DOWNLOADS_DIR, ensureDownloadsDir, removeFile} from './paths';
 import {downloadQueue} from './queue';
 import {useLocalDownloads} from '../store/downloads';
-import {refreshSkipTimes} from './skipTimes';
+import {refreshSkipTimes, skipDeps} from './skipTimes';
 import {
   adoptDownload,
   enqueueDownload,
@@ -18,7 +18,7 @@ const deps: DownloadJobDeps = {
   removeFile,
   clearPlayback: id => usePlaybackStore.getState().clear(id),
   refreshSkip: id => {
-    void refreshSkipTimes(id);
+    void refreshSkipTimes(id, skipDeps);
   },
 };
 

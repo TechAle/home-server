@@ -10,7 +10,7 @@ import {MAX_CONCURRENT_DOWNLOADS} from './constants';
 import {ensureDownloadsDir, removeFile} from './paths';
 import {useLocalDownloads} from '../store/downloads';
 import {usePlaybackStore} from '../store/playback';
-import {refreshSkipTimes} from './skipTimes';
+import {refreshSkipTimes, skipDeps} from './skipTimes';
 import {
   completeDownload,
   failDownload,
@@ -26,7 +26,7 @@ const jobDeps: DownloadJobDeps = {
   removeFile,
   clearPlayback: id => usePlaybackStore.getState().clear(id),
   refreshSkip: id => {
-    void refreshSkipTimes(id);
+    void refreshSkipTimes(id, skipDeps);
   },
 };
 

@@ -32,6 +32,7 @@ import {
   downloadId,
   refreshSkipTimes,
   removeWatchedDownloads,
+  skipDeps,
 } from '../../downloads';
 import {
   createPlayerSession,
@@ -39,7 +40,7 @@ import {
   type PlayerSessionState,
 } from './playerSession';
 import {createEpisodeNavigator} from './episodeNavigator';
-import type {ActiveSkip} from '../../downloads/skipTimes';
+import type {ActiveSkip} from '../../downloads/skip';
 import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 import {
@@ -157,7 +158,7 @@ export function EpisodePlayer({
     usePlaybackStore.getState().save(key, seconds);
   }, []);
   const refreshSkipFor = useCallback((id: string, duration?: number) => {
-    void refreshSkipTimes(id, {duration});
+    void refreshSkipTimes(id, skipDeps, {duration});
   }, []);
   const onSessionState = useCallback((state: PlayerSessionState) => {
     setActiveSegment(state.activeSegment);

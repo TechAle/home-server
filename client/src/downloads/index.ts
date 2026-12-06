@@ -6,4 +6,9 @@ export {
 } from './episodes';
 export {initLocalDownloads} from './init';
 export {DOWNLOADS_DIR, downloadId} from './paths';
-export {activeSkip, refreshAllSkipTimes, refreshSkipTimes} from './skipTimes';
+export {activeSkip, type ActiveSkip} from './skip';
+export {
+  refreshAllSkipTimes,
+  refreshSkipTimes,
+  skipDeps,
+} from './skipTimes';

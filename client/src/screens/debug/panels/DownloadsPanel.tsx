@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {Panel} from '../../../components/ui/Panel';
-import {refreshAllSkipTimes} from '../../../downloads';
+import {refreshAllSkipTimes, skipDeps} from '../../../downloads';
 import {errorMessage} from '../../../lib/errors';
 import {useAuthStore} from '../../../store/auth';
 import {useLocalDownloads} from '../../../store/downloads';
@@ -22,7 +22,7 @@ export function DownloadsPanel({style}: {style?: StyleProp<ViewStyle>}) {
     setBusy(true);
     setFeedback('');
     try {
-      const result = await refreshAllSkipTimes();
+      const result = await refreshAllSkipTimes(skipDeps);
       setFeedback(
         result.done === 0
           ? 'Nessun download completato.'
