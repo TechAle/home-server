@@ -44,7 +44,7 @@ export function ServerModeToggle({
                 {
                   borderColor: selected
                     ? theme.colors.accent
-                    : theme.colors.line,
+                    : theme.colors.borderStrong,
                   backgroundColor: selected
                     ? theme.colors.accent
                     : 'transparent',

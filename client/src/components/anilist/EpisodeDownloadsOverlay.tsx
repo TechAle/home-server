@@ -37,7 +37,8 @@ function Action({
   tone: 'accent' | 'danger';
 }) {
   const theme = useTheme();
-  const color = tone === 'danger' ? theme.colors.danger : theme.colors.accent;
+  const color =
+    tone === 'danger' ? theme.colors.dangerText : theme.colors.accentText;
 
   return (
     <Pressable
@@ -108,9 +109,15 @@ export function EpisodeDownloadsOverlay({
   };
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.overlay]} accessibilityViewIsModal>
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.overlay,
+        {backgroundColor: theme.colors.scrimStrong},
+      ]}
+      accessibilityViewIsModal>
       <Card style={styles.card}>
-        <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
+        <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
           {request ? 'Download episodi' : 'Libreria download'}
         </Text>
         <Text
@@ -141,7 +148,7 @@ export function EpisodeDownloadsOverlay({
                         : theme.colors.card,
                       borderColor: selected
                         ? theme.colors.accent
-                        : theme.colors.line,
+                        : theme.colors.borderStrong,
                     },
                   ]}>
                   <Text
@@ -152,6 +159,7 @@ export function EpisodeDownloadsOverlay({
                         color: selected
                           ? theme.colors.onAccent
                           : theme.colors.ink2,
+                        fontWeight: selected ? '700' : '600',
                       },
                     ]}>
                     {option.label}
@@ -164,7 +172,7 @@ export function EpisodeDownloadsOverlay({
 
         {request && tab === 'episodes' ? (
           <Text style={[styles.subtitle, {color: theme.colors.muted}]}>
-            Scarica sul dispositivo. Giallo = da guardare, verde = già visto.
+            Scarica sul dispositivo. Ogni episodio mostra “Prossimo” o “Visto”.
           </Text>
         ) : (
           <TextField
@@ -178,7 +186,7 @@ export function EpisodeDownloadsOverlay({
         )}
 
         {error ? (
-          <Text style={[styles.error, {color: theme.colors.danger}]}>{error}</Text>
+          <Text style={[styles.error, {color: theme.colors.dangerText}]}>{error}</Text>
         ) : null}
 
         {request && tab === 'episodes' ? (
@@ -204,20 +212,49 @@ export function EpisodeDownloadsOverlay({
                 return (
                   <View
                     key={episode}
+                    accessibilityLabel={`Episodio ${episode}${
+                      current ? ', prossimo' : watched ? ', visto' : ''
+                    }`}
                     style={[
                       styles.row,
-                      current && styles.currentRow,
-                      !current && watched && styles.watchedRow,
+                      current && {
+                        backgroundColor: theme.colors.warnSoft,
+                        borderColor: theme.colors.warn,
+                      },
+                      !current &&
+                        watched && {
+                          backgroundColor: theme.colors.okSoft,
+                          borderColor: theme.colors.ok,
+                        },
                     ]}>
-                    <Text
-                      style={[
-                        styles.number,
-                        {color: theme.colors.ink},
-                        current && {color: theme.colors.warn},
-                        !current && watched && {color: theme.colors.ok},
-                      ]}>
-                      {episode}
-                    </Text>
+                    <View style={styles.numberCell}>
+                      <Text
+                        style={[
+                          styles.number,
+                          {
+                            color: current
+                              ? theme.colors.warnText
+                              : watched
+                                ? theme.colors.okText
+                                : theme.colors.ink,
+                          },
+                        ]}>
+                        {episode}
+                      </Text>
+                      {current || watched ? (
+                        <Text
+                          style={[
+                            styles.stateLabel,
+                            {
+                              color: current
+                                ? theme.colors.warnText
+                                : theme.colors.okText,
+                            },
+                          ]}>
+                          {current ? 'Prossimo' : 'Visto'}
+                        </Text>
+                      ) : null}
+                    </View>
 
                     <View style={styles.actions}>
                       {job?.status === 'queued' ? (
@@ -285,7 +322,7 @@ export function EpisodeDownloadsOverlay({
                           />
                           <Text
                             numberOfLines={1}
-                            style={[styles.rowError, {color: theme.colors.danger}]}>
+                            style={[styles.rowError, {color: theme.colors.dangerText}]}>
                             {job.error}
                           </Text>
                         </>
@@ -369,7 +406,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'rgba(4, 9, 18, 0.6)',
   },
   card: {width: '100%', maxWidth: 560, maxHeight: '88%', gap: 10},
   eyebrow: {
@@ -413,15 +449,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  currentRow: {
-    backgroundColor: 'rgba(234, 179, 8, 0.18)',
-    borderColor: 'rgba(234, 179, 8, 0.55)',
+  numberCell: {width: 54, alignItems: 'center', gap: 2},
+  number: {fontSize: 15, fontWeight: '700', textAlign: 'center'},
+  stateLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
   },
-  watchedRow: {
-    backgroundColor: 'rgba(34, 197, 94, 0.15)',
-    borderColor: 'rgba(34, 197, 94, 0.45)',
-  },
-  number: {width: 34, fontSize: 15, fontWeight: '700', textAlign: 'center'},
   actions: {
     flexDirection: 'row',
     alignItems: 'center',

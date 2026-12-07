@@ -24,7 +24,7 @@ export function PageHead({
     <View style={styles.head}>
       <View style={styles.copy}>
         {eyebrow ? (
-          <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
+          <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
             {eyebrow}
           </Text>
         ) : null}
@@ -50,7 +50,7 @@ export function PageHead({
                 cursorPointer,
                 {
                   backgroundColor: theme.colors.card,
-                  borderColor: theme.colors.line,
+                  borderColor: theme.colors.borderStrong,
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}>

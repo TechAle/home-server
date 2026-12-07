@@ -233,7 +233,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       : theme.colors.card,
                     borderColor: selected
                       ? theme.colors.accent
-                      : theme.colors.line,
+                      : theme.colors.borderStrong,
                   },
                 ]}>
                 <Text
@@ -244,6 +244,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       color: selected
                         ? theme.colors.onAccent
                         : theme.colors.ink2,
+                      fontWeight: selected ? '700' : '600',
                     },
                   ]}>
                   {option.label}
@@ -263,12 +264,12 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               cursorPointer,
               {
                 backgroundColor: theme.colors.card,
-                borderColor: theme.colors.line,
+                borderColor: theme.colors.borderStrong,
               },
             ]}>
             <Text
               pointerEvents="none"
-              style={[styles.filterText, {color: theme.colors.accent}]}>
+              style={[styles.filterText, {color: theme.colors.accentText}]}>
               Scaricati
             </Text>
           </Pressable>
@@ -276,7 +277,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
 
         {anime.isError ? (
           <Card>
-            <Text style={[styles.note, {color: theme.colors.danger}]}>
+            <Text style={[styles.note, {color: theme.colors.dangerText}]}>
               {errorMessage(anime.error)}
             </Text>
           </Card>
@@ -333,7 +334,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                     }}>
                     <Text
                       pointerEvents="none"
-                      style={[styles.link, {color: theme.colors.accent}]}>
+                      style={[styles.link, {color: theme.colors.accentText}]}>
                       Apri episodio {item.progress + 1} →
                     </Text>
                   </Pressable>
@@ -354,13 +355,13 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       styles.ghost,
                       marking === title ? undefined : cursorPointer,
                       {
-                        borderColor: theme.colors.accent,
+                        borderColor: theme.colors.accentText,
                         opacity: marking === title ? 0.6 : 1,
                       },
                     ]}>
                     <Text
                       pointerEvents="none"
-                      style={[styles.ghostText, {color: theme.colors.accent}]}>
+                      style={[styles.ghostText, {color: theme.colors.accentText}]}>
                       {marking === title ? '…' : 'Ep guardato'}
                     </Text>
                   </Pressable>
@@ -411,7 +412,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               )}
 
               {markError?.title === title ? (
-                <Text style={[styles.note, {color: theme.colors.danger}]}>
+                <Text style={[styles.note, {color: theme.colors.dangerText}]}>
                   {markError.message}
                 </Text>
               ) : null}

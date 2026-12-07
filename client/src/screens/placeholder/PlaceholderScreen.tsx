@@ -22,7 +22,7 @@ export function PlaceholderScreen({
         <PageHead eyebrow="Servizio" title={title} subtitle={subtitle} />
 
         <Card style={styles.card}>
-          <Text style={[styles.icon, {color: theme.colors.accent}]}>{icon}</Text>
+          <Text style={[styles.icon, {color: theme.colors.accentText}]}>{icon}</Text>
           <Text style={[styles.title, {color: theme.colors.ink}]}>
             In arrivo
           </Text>

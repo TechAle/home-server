@@ -66,7 +66,7 @@ export function FoundryCard() {
     <Card style={styles.card}>
       <View style={styles.head}>
         <View style={[styles.icon, {backgroundColor: theme.colors.accentSoft}]}>
-          <Text style={[styles.iconText, {color: theme.colors.accent}]}>🎲</Text>
+          <Text style={[styles.iconText, {color: theme.colors.accentText}]}>🎲</Text>
         </View>
         <View style={styles.titles}>
           <Text style={[styles.title, {color: theme.colors.ink}]}>
@@ -88,7 +88,7 @@ export function FoundryCard() {
       />
 
       {detail ? (
-        <Text style={[styles.note, {color: theme.colors.danger}]}>{detail}</Text>
+        <Text style={[styles.note, {color: theme.colors.dangerText}]}>{detail}</Text>
       ) : null}
     </Card>
   );

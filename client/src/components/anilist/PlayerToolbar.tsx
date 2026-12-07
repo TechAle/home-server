@@ -1,5 +1,5 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {cursorPointer, useTheme} from '../../theme';
+import {cursorPointer, playerColors} from '../../theme';
 
 export function PlayerToolbar({
   title,
@@ -26,8 +26,6 @@ export function PlayerToolbar({
   onNext: () => void;
   onPick: () => void;
 }) {
-  const theme = useTheme();
-
   return (
     <>
       <View style={styles.bar}>
@@ -49,7 +47,7 @@ export function PlayerToolbar({
           style={cursorPointer}>
           <Text
             pointerEvents="none"
-            style={[styles.action, {color: theme.colors.accent}]}>
+            style={[styles.action, {color: playerColors.accent}]}>
             Browser
           </Text>
         </Pressable>
@@ -74,7 +72,7 @@ export function PlayerToolbar({
             pointerEvents="none"
             style={[
               styles.controlText,
-              {color: theme.colors.accent, opacity: episode <= 1 ? 0.4 : 1},
+              {color: playerColors.accent, opacity: episode <= 1 ? 0.4 : 1},
             ]}>
             ‹ Prec.
           </Text>
@@ -99,7 +97,7 @@ export function PlayerToolbar({
             pointerEvents="none"
             style={[
               styles.controlText,
-              {color: theme.colors.accent, opacity: nextLoading ? 0.6 : 1},
+              {color: playerColors.accent, opacity: nextLoading ? 0.6 : 1},
             ]}>
             {nextLoading ? '…' : 'Pross. ›'}
           </Text>
@@ -117,11 +115,16 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#0b1420',
+    backgroundColor: playerColors.background,
   },
-  title: {flex: 1, fontSize: 13.5, fontWeight: '600', color: '#e8f0fc'},
-  keyHint: {fontSize: 11, fontWeight: '600', color: '#93a9c9'},
-  action: {fontSize: 13, fontWeight: '600', color: '#e8f0fc'},
+  title: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: playerColors.text,
+  },
+  keyHint: {fontSize: 11, fontWeight: '600', color: playerColors.muted},
+  action: {fontSize: 13, fontWeight: '600', color: playerColors.text},
   controls: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -129,16 +132,16 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#0b1420',
+    backgroundColor: playerColors.background,
     borderBottomWidth: 1,
-    borderBottomColor: '#152238',
+    borderBottomColor: playerColors.surface,
   },
-  controlText: {fontSize: 12.5, fontWeight: '600', color: '#e8f0fc'},
+  controlText: {fontSize: 12.5, fontWeight: '600', color: playerColors.text},
   episodeButton: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#24344d',
+    borderColor: playerColors.border,
   },
 });

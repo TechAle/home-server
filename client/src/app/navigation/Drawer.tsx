@@ -35,7 +35,7 @@ export function Drawer({
         onPress={onClose}
         style={[
           StyleSheet.absoluteFill,
-          {backgroundColor: 'rgba(4, 9, 18, 0.5)'},
+          {backgroundColor: theme.colors.scrim},
         ]}
       />
 
@@ -66,7 +66,7 @@ export function Drawer({
               <Pressable
                 key={item.id}
                 disabled={disabled}
-                accessibilityState={{disabled}}
+                accessibilityState={{disabled, selected}}
                 onPress={() => onNavigate(item.id)}
                 style={[
                   styles.item,
@@ -80,8 +80,9 @@ export function Drawer({
                     styles.itemText,
                     {
                       color: selected
-                        ? theme.colors.accent
+                        ? theme.colors.accentText
                         : theme.colors.ink2,
+                      fontWeight: selected ? '700' : '600',
                     },
                   ]}>
                   {item.label}
@@ -95,7 +96,7 @@ export function Drawer({
           accessibilityRole="button"
           onPress={onLogout}
           style={[styles.logout, cursorPointer, {borderTopColor: theme.colors.line}]}>
-          <Text pointerEvents="none" style={[styles.logoutText, {color: theme.colors.danger}]}>
+          <Text pointerEvents="none" style={[styles.logoutText, {color: theme.colors.dangerText}]}>
             Esci
           </Text>
         </Pressable>

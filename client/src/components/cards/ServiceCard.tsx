@@ -37,7 +37,7 @@ export function ServiceCard({
       style={styles.card}>
       <View style={styles.head}>
         <View style={[styles.icon, {backgroundColor: theme.colors.accentSoft}]}>
-          <Text style={[styles.iconText, {color: theme.colors.accent}]}>
+          <Text style={[styles.iconText, {color: theme.colors.accentText}]}>
             {icon}
           </Text>
         </View>

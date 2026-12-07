@@ -22,10 +22,14 @@ export function EpisodePicker({
 
   return (
     <View
-      style={[StyleSheet.absoluteFill, styles.overlay]}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.overlay,
+        {backgroundColor: theme.colors.scrimStrong},
+      ]}
       accessibilityViewIsModal>
       <Card style={styles.card}>
-        <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
+        <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
           Episodi
         </Text>
         <Text style={[styles.title, {color: theme.colors.ink}]}>
@@ -51,7 +55,7 @@ export function EpisodePicker({
                   {
                     borderColor: selected
                       ? theme.colors.accent
-                      : theme.colors.line,
+                      : theme.colors.borderStrong,
                     backgroundColor: selected
                       ? theme.colors.accent
                       : theme.colors.card,
@@ -65,6 +69,7 @@ export function EpisodePicker({
                       color: selected
                         ? theme.colors.onAccent
                         : theme.colors.ink2,
+                      fontWeight: selected ? '800' : '700',
                     },
                   ]}>
                   {number}
@@ -85,7 +90,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'rgba(4, 9, 18, 0.65)',
   },
   card: {width: '100%', maxWidth: 520, maxHeight: '82%', gap: 10},
   eyebrow: {

@@ -31,7 +31,7 @@ import {
   readPosition,
   savePosition as persistPosition,
 } from '../../downloads/positions';
-import {cursorNone, cursorPointer, useTheme} from '../../theme';
+import {cursorNone, cursorPointer, playerColors} from '../../theme';
 import type {AnimeListStatus} from '../../types/api';
 import type {EpisodeStream} from '../../types/anilist';
 import {EpisodePicker} from './EpisodePicker';
@@ -81,7 +81,6 @@ export function EpisodePlayer({
   onNext,
   onClose,
 }: EpisodePlayerProps) {
-  const theme = useTheme();
   const anime = useAnimeLinks();
   const markWatched = useMarkWatched();
   const offline = useAuthStore(state => state.offline);
@@ -402,7 +401,7 @@ export function EpisodePlayer({
 
         {loading ? (
           <View pointerEvents="none" style={styles.center}>
-            <ActivityIndicator color={theme.colors.accent} size="large" />
+            <ActivityIndicator color={playerColors.accent} size="large" />
             {resolving ? (
               <Text style={styles.loadingText}>Preparazione del player…</Text>
             ) : null}
@@ -418,7 +417,7 @@ export function EpisodePlayer({
               style={cursorPointer}>
               <Text
                 pointerEvents="none"
-                style={[styles.action, {color: theme.colors.accent}]}>
+                style={[styles.action, {color: playerColors.accent}]}>
                 Riprova
               </Text>
             </Pressable>
@@ -428,7 +427,7 @@ export function EpisodePlayer({
               style={cursorPointer}>
               <Text
                 pointerEvents="none"
-                style={[styles.action, {color: theme.colors.accent}]}>
+                style={[styles.action, {color: playerColors.accent}]}>
                 Apri nel browser
               </Text>
             </Pressable>

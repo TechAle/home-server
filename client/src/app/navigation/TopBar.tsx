@@ -59,7 +59,7 @@ export function TopBar({
             cursorPointer,
             {
               backgroundColor: theme.colors.card,
-              borderColor: theme.colors.line,
+              borderColor: theme.colors.borderStrong,
             },
           ]}>
           <Text pointerEvents="none" style={[styles.menuIcon, {color: theme.colors.ink2}]}>☰</Text>
@@ -77,7 +77,7 @@ export function TopBar({
               <Pressable
                 key={item.id}
                 disabled={disabled}
-                accessibilityState={{disabled}}
+                accessibilityState={{disabled, selected}}
                 onPress={() => onNavigate(item.id)}
                 style={[
                   styles.navButton,
@@ -93,6 +93,7 @@ export function TopBar({
                       color: selected
                         ? theme.colors.onAccent
                         : theme.colors.ink2,
+                      fontWeight: selected ? '700' : '600',
                     },
                   ]}>
                   {item.label}

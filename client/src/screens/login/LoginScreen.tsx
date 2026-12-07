@@ -119,7 +119,7 @@ export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
                   }}
                 />
 
-                <Text style={[styles.error, {color: theme.colors.danger}]}>
+                <Text style={[styles.error, {color: theme.colors.dangerText}]}>
                   {error}
                 </Text>
 
@@ -151,7 +151,7 @@ export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
                   Non hai un account?{' '}
                   <Text
                     style={{
-                      color: theme.colors.accent,
+                      color: theme.colors.accentText,
                       fontWeight: '600',
                     }}>
                     Registrati

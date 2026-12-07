@@ -1,32 +1,33 @@
 import {StyleSheet} from 'react-native';
+import {playerColors} from '../../theme';
 
 export const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 40,
-    backgroundColor: '#000',
+    backgroundColor: playerColors.background,
   },
   video: {flex: 1},
   notice: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: 'rgba(229, 72, 77, 0.16)',
+    backgroundColor: playerColors.dangerBg,
   },
-  noticeText: {fontSize: 12, color: '#ff8f95'},
+  noticeText: {fontSize: 12, color: playerColors.dangerText},
   skipButton: {
     position: 'absolute',
     left: 16,
     bottom: '25%',
     zIndex: 60,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: playerColors.scrim,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
+    borderColor: playerColors.skipBorder,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
   skipText: {
-    color: '#fff',
+    color: playerColors.onScrim,
     fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: 0.2,
@@ -38,8 +39,8 @@ export const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  loadingText: {fontSize: 12.5, color: '#93a9c9'},
-  action: {fontSize: 13, fontWeight: '600', color: '#e8f0fc'},
-  errorOverlay: {backgroundColor: 'rgba(0, 0, 0, 0.82)'},
-  error: {fontSize: 13, color: '#ff8f95', textAlign: 'center'},
+  loadingText: {fontSize: 12.5, color: playerColors.muted},
+  action: {fontSize: 13, fontWeight: '600', color: playerColors.text},
+  errorOverlay: {backgroundColor: playerColors.errorScrim},
+  error: {fontSize: 13, color: playerColors.dangerText, textAlign: 'center'},
 });

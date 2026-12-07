@@ -12,16 +12,28 @@ export function StatusBadge({
 }) {
   const theme = useTheme();
   const palette = {
-    ok: {fg: theme.colors.ok, bg: theme.colors.okSoft},
-    warn: {fg: theme.colors.warn, bg: theme.colors.warnSoft},
-    danger: {fg: theme.colors.danger, bg: theme.colors.dangerSoft},
-    muted: {fg: theme.colors.muted, bg: theme.colors.mutedSoft},
+    ok: {text: theme.colors.okText, bg: theme.colors.okSoft, dot: theme.colors.ok},
+    warn: {
+      text: theme.colors.warnText,
+      bg: theme.colors.warnSoft,
+      dot: theme.colors.warn,
+    },
+    danger: {
+      text: theme.colors.dangerText,
+      bg: theme.colors.dangerSoft,
+      dot: theme.colors.danger,
+    },
+    muted: {
+      text: theme.colors.muted,
+      bg: theme.colors.mutedSoft,
+      dot: theme.colors.muted,
+    },
   }[tone];
 
   return (
     <View style={[styles.pill, {backgroundColor: palette.bg}]}>
-      <View style={[styles.dot, {backgroundColor: palette.fg}]} />
-      <Text style={[styles.text, {color: palette.fg}]}>{label}</Text>
+      <View style={[styles.dot, {backgroundColor: palette.dot}]} />
+      <Text style={[styles.text, {color: palette.text}]}>{label}</Text>
     </View>
   );
 }

@@ -30,11 +30,11 @@ export function EpisodeActions({
         accessibilityRole="button"
         accessibilityLabel="Chiudi"
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(4, 9, 18, 0.55)'}]}
+        style={[StyleSheet.absoluteFill, {backgroundColor: theme.colors.scrim}]}
       />
 
       <Card style={styles.card}>
-        <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
+        <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
           Episodio {episode}
         </Text>
         <Text

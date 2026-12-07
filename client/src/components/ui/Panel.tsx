@@ -37,7 +37,7 @@ export function Panel({
       <View style={[styles.head, {borderBottomColor: theme.colors.line}]}>
         <View style={styles.copy}>
           {eyebrow ? (
-            <Text style={[styles.eyebrow, {color: theme.colors.accent}]}>
+            <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
               {eyebrow}
             </Text>
           ) : null}

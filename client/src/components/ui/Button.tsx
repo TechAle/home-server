@@ -40,7 +40,7 @@ export function Button({
         !isDisabled && cursorPointer,
         {
           backgroundColor: primary ? theme.colors.accent : theme.colors.card,
-          borderColor: primary ? 'transparent' : theme.colors.line,
+          borderColor: primary ? 'transparent' : theme.colors.borderStrong,
           borderWidth: primary ? 0 : 1,
           opacity: isDisabled ? 0.65 : pressed ? 0.88 : 1,
         },
@@ -55,7 +55,7 @@ export function Button({
       ]}>
       {loading ? (
         <ActivityIndicator
-          color={primary ? theme.colors.onAccent : theme.colors.accent}
+          color={primary ? theme.colors.onAccent : theme.colors.accentText}
         />
       ) : (
         <Text

@@ -137,7 +137,7 @@ export function RegisterScreen({onLogin, onToggleTheme}: RegisterScreenProps) {
                   }}
                 />
 
-                <Text style={[styles.error, {color: theme.colors.danger}]}>
+                <Text style={[styles.error, {color: theme.colors.dangerText}]}>
                   {error}
                 </Text>
 
@@ -158,7 +158,7 @@ export function RegisterScreen({onLogin, onToggleTheme}: RegisterScreenProps) {
                   Hai già un account?{' '}
                   <Text
                     style={{
-                      color: theme.colors.accent,
+                      color: theme.colors.accentText,
                       fontWeight: '600',
                     }}>
                     Accedi

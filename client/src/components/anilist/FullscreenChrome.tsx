@@ -1,5 +1,5 @@
 import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
-import {cursorNone, cursorPointer} from '../../theme';
+import {cursorNone, cursorPointer, playerColors} from '../../theme';
 
 export function FullscreenChrome({
   controlsOpacity,
@@ -61,13 +61,18 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: playerColors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 52,
   },
   nextLoading: {opacity: 0.6},
-  nextText: {color: '#fff', fontSize: 16, fontWeight: '700', lineHeight: 18},
+  nextText: {
+    color: playerColors.onScrim,
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
   exit: {
     position: 'absolute',
     top: 10,
@@ -75,20 +80,25 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: playerColors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 52,
   },
-  exitText: {color: '#fff', fontSize: 13},
+  exitText: {color: playerColors.onScrim, fontSize: 13},
   error: {
     position: 'absolute',
     top: 44,
     left: 20,
     right: 20,
-    color: '#ff8f95',
+    color: playerColors.dangerText,
+    backgroundColor: playerColors.dangerBg,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     textAlign: 'center',
     fontSize: 12.5,
+    lineHeight: 17,
     zIndex: 51,
   },
 });

@@ -22,7 +22,7 @@ export function ThemeToggle({onToggle}: ThemeToggleProps) {
         cursorPointer,
         {
           backgroundColor: theme.colors.card,
-          borderColor: theme.colors.line,
+          borderColor: theme.colors.borderStrong,
           opacity: pressed ? 0.8 : 1,
         },
       ]}>

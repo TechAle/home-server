@@ -58,7 +58,7 @@ export function DebugField({
           {
             color: theme.colors.ink,
             backgroundColor: theme.colors.inputBg,
-            borderColor: theme.colors.line,
+            borderColor: theme.colors.borderStrong,
           },
         ]}
       />
@@ -84,9 +84,9 @@ export function DebugAction({
       style={[
         styles.action,
         disabled ? undefined : cursorPointer,
-        {borderColor: theme.colors.accent, opacity: disabled ? 0.45 : 1},
+        {borderColor: theme.colors.accentText, opacity: disabled ? 0.45 : 1},
       ]}>
-      <Text pointerEvents="none" style={[styles.actionText, {color: theme.colors.accent}]}>
+      <Text pointerEvents="none" style={[styles.actionText, {color: theme.colors.accentText}]}>
         {label}
       </Text>
     </Pressable>
@@ -101,7 +101,7 @@ export function DebugPill({
   label: string;
 }) {
   const theme = useTheme();
-  const color = online ? theme.colors.ok : theme.colors.muted;
+  const color = online ? theme.colors.okText : theme.colors.muted;
   return (
     <View style={styles.pill}>
       <View style={[styles.dot, {backgroundColor: color}]} />
@@ -122,7 +122,7 @@ export function DebugNotice({
     <Text
       style={[
         styles.notice,
-        {color: tone === 'danger' ? theme.colors.danger : theme.colors.muted},
+        {color: tone === 'danger' ? theme.colors.dangerText : theme.colors.muted},
       ]}>
       {children}
     </Text>
