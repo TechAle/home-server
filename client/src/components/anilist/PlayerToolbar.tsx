@@ -1,5 +1,5 @@
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {cursorPointer, useTheme} from '../../theme';
+import {cursorPointer, playerColors} from '../../theme';
 
 export function PlayerToolbar({
   title,
@@ -26,21 +26,10 @@ export function PlayerToolbar({
   onNext: () => void;
   onPick: () => void;
 }) {
-  const theme = useTheme();
-
   return (
     <>
-      <View
-        style={[
-          styles.bar,
-          {
-            backgroundColor: theme.colors.card,
-            borderBottomColor: theme.colors.line,
-          },
-        ]}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, {color: theme.colors.ink}]}>
+      <View style={styles.bar}>
+        <Text numberOfLines={1} style={styles.title}>
           {title}
         </Text>
         <Pressable
@@ -48,7 +37,7 @@ export function PlayerToolbar({
           accessibilityLabel="Schermo intero"
           onPress={onFullscreen}
           style={cursorPointer}>
-          <Text pointerEvents="none" style={[styles.action, {color: theme.colors.ink}]}>
+          <Text pointerEvents="none" style={styles.action}>
             ⛶
           </Text>
         </Pressable>
@@ -58,7 +47,7 @@ export function PlayerToolbar({
           style={cursorPointer}>
           <Text
             pointerEvents="none"
-            style={[styles.action, {color: theme.colors.accentText}]}>
+            style={[styles.action, {color: playerColors.accent}]}>
             Browser
           </Text>
         </Pressable>
@@ -67,20 +56,13 @@ export function PlayerToolbar({
           accessibilityLabel="Chiudi"
           onPress={onClose}
           style={cursorPointer}>
-          <Text pointerEvents="none" style={[styles.action, {color: theme.colors.ink}]}>
+          <Text pointerEvents="none" style={styles.action}>
             ✕
           </Text>
         </Pressable>
       </View>
 
-      <View
-        style={[
-          styles.controls,
-          {
-            backgroundColor: theme.colors.card,
-            borderBottomColor: theme.colors.line,
-          },
-        ]}>
+      <View style={styles.controls}>
         <Pressable
           accessibilityRole="button"
           disabled={episode <= 1 || nextLoading}
@@ -90,10 +72,7 @@ export function PlayerToolbar({
             pointerEvents="none"
             style={[
               styles.controlText,
-              {
-                color: theme.colors.accentText,
-                opacity: episode <= 1 ? 0.4 : 1,
-              },
+              {color: playerColors.accent, opacity: episode <= 1 ? 0.4 : 1},
             ]}>
             ‹ Prec.
           </Text>
@@ -102,14 +81,8 @@ export function PlayerToolbar({
           accessibilityRole="button"
           accessibilityLabel="Scegli episodio"
           onPress={onPick}
-          style={[
-            styles.episodeButton,
-            cursorPointer,
-            {borderColor: theme.colors.borderStrong},
-          ]}>
-          <Text
-            pointerEvents="none"
-            style={[styles.controlText, {color: theme.colors.ink}]}>
+          style={[styles.episodeButton, cursorPointer]}>
+          <Text pointerEvents="none" style={styles.controlText}>
             Ep. {episode}
             {episodes > 0 ? ` / ${episodes}` : ''}
           </Text>
@@ -124,19 +97,12 @@ export function PlayerToolbar({
             pointerEvents="none"
             style={[
               styles.controlText,
-              {
-                color: theme.colors.accentText,
-                opacity: nextLoading ? 0.6 : 1,
-              },
+              {color: playerColors.accent, opacity: nextLoading ? 0.6 : 1},
             ]}>
             {nextLoading ? '…' : 'Pross. ›'}
           </Text>
         </Pressable>
-        {hasLocalFile ? (
-          <Text style={[styles.keyHint, {color: theme.colors.muted}]}>
-            Spazio · ←/→ 5s
-          </Text>
-        ) : null}
+        {hasLocalFile ? <Text style={styles.keyHint}>Spazio · ←/→ 5s</Text> : null}
       </View>
     </>
   );
@@ -149,11 +115,16 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderBottomWidth: 1,
+    backgroundColor: playerColors.background,
   },
-  title: {flex: 1, fontSize: 13.5, fontWeight: '600'},
-  keyHint: {fontSize: 11, fontWeight: '600'},
-  action: {fontSize: 13, fontWeight: '600'},
+  title: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: playerColors.text,
+  },
+  keyHint: {fontSize: 11, fontWeight: '600', color: playerColors.muted},
+  action: {fontSize: 13, fontWeight: '600', color: playerColors.text},
   controls: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -161,13 +132,16 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    backgroundColor: playerColors.background,
     borderBottomWidth: 1,
+    borderBottomColor: playerColors.surface,
   },
-  controlText: {fontSize: 12.5, fontWeight: '600'},
+  controlText: {fontSize: 12.5, fontWeight: '600', color: playerColors.text},
   episodeButton: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
+    borderColor: playerColors.border,
   },
 });
