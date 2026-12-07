@@ -38,6 +38,7 @@ import {EpisodePicker} from './EpisodePicker';
 import {FullscreenChrome} from './FullscreenChrome';
 import {PlayerToolbar} from './PlayerToolbar';
 import {PlayerWebView, type PlayerWebViewRef} from './PlayerWebView';
+import {FadeIn} from '../ui/FadeIn';
 import {
   FILL_LOCAL_VIDEO_JS,
   NO_POPUPS_JS,
@@ -378,25 +379,27 @@ export function EpisodePlayer({
         ) : null}
 
         {playUrl && activeSegment ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              activeSegment.kind === 'intro'
-                ? 'Skip intro'
-                : activeSegment.kind === 'outro'
-                  ? 'Skip outro'
-                  : 'Skip recap'
-            }
-            onPress={() => sessionRef.current?.skip()}
-            style={[styles.skipButton, cursorPointer]}>
-            <Text pointerEvents="none" style={styles.skipText}>
-              {activeSegment.kind === 'intro'
-                ? 'Skip intro'
-                : activeSegment.kind === 'outro'
-                  ? 'Skip outro'
-                  : 'Skip recap'}
-            </Text>
-          </Pressable>
+          <FadeIn style={styles.skipWrap} offset={6} scaleFrom={0.96}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                activeSegment.kind === 'intro'
+                  ? 'Skip intro'
+                  : activeSegment.kind === 'outro'
+                    ? 'Skip outro'
+                    : 'Skip recap'
+              }
+              onPress={() => sessionRef.current?.skip()}
+              style={[styles.skipButton, cursorPointer]}>
+              <Text pointerEvents="none" style={styles.skipText}>
+                {activeSegment.kind === 'intro'
+                  ? 'Skip intro'
+                  : activeSegment.kind === 'outro'
+                    ? 'Skip outro'
+                    : 'Skip recap'}
+              </Text>
+            </Pressable>
+          </FadeIn>
         ) : null}
 
         {loading ? (
@@ -409,7 +412,7 @@ export function EpisodePlayer({
         ) : null}
 
         {error && !resolving ? (
-          <View style={[styles.center, styles.errorOverlay]}>
+          <FadeIn style={[styles.center, styles.errorOverlay]} offset={0} scaleFrom={0.98}>
             <Text style={styles.error}>{error}</Text>
             <Pressable
               accessibilityRole="button"
@@ -439,7 +442,7 @@ export function EpisodePlayer({
                 Chiudi
               </Text>
             </Pressable>
-          </View>
+          </FadeIn>
         ) : null}
       </View>
 

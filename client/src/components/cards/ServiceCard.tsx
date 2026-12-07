@@ -1,7 +1,11 @@
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {useState} from 'react';
+import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
+import {usePressAnimation} from '../../hooks/usePressAnimation';
 import {cursorPointer, useTheme} from '../../theme';
 import {Card} from '../ui/Card';
 import {StatusBadge, type StatusTone} from '../ui/StatusBadge';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface Stat {
   label: string;
@@ -30,6 +34,8 @@ export function ServiceCard({
   onPress,
 }: ServiceCardProps) {
   const theme = useTheme();
+  const [pressed, setPressed] = useState(false);
+  const {scale, onPressIn, onPressOut} = usePressAnimation(0.985);
 
   const content = (
     <Card
@@ -78,23 +84,30 @@ export function ServiceCard({
   if (!onPress) {return content;}
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({pressed}) => [
+      onPressIn={() => {
+        setPressed(true);
+        onPressIn();
+      }}
+      onPressOut={() => {
+        setPressed(false);
+        onPressOut();
+      }}
+      style={[
         styles.pressable,
         cursorPointer,
-        pressed && styles.pressed,
+        {opacity: pressed ? 0.96 : 1, transform: [{scale}]},
       ]}>
       {content}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {gap: 16, flexGrow: 1},
   pressable: {flexGrow: 1},
-  pressed: {opacity: 0.92},
   head: {flexDirection: 'row', alignItems: 'center', gap: 11},
   icon: {
     width: 40,

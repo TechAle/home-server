@@ -1,4 +1,12 @@
-import {StyleSheet, Text, View, type DimensionValue} from 'react-native';
+import {useEffect, useRef} from 'react';
+import {
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {useReducedMotion} from '../../hooks/useReducedMotion';
+import {EASE_OUT} from '../../lib/motion';
 import {useTheme} from '../../theme';
 
 interface MetricBarProps {
@@ -11,13 +19,28 @@ interface MetricBarProps {
 
 export function MetricBar({label, value, ratio, hint}: MetricBarProps) {
   const theme = useTheme();
+  const reduced = useReducedMotion();
   const clamped = Math.max(0, Math.min(1, ratio));
+  const progress = useRef(new Animated.Value(0)).current;
   const color =
     clamped >= 0.85
       ? theme.colors.danger
       : clamped >= 0.7
         ? theme.colors.warn
         : theme.colors.accent;
+
+  useEffect(() => {
+    if (reduced) {
+      progress.setValue(clamped);
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: clamped,
+      duration: 450,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start();
+  }, [clamped, progress, reduced]);
 
   return (
     <View style={styles.root}>
@@ -28,12 +51,14 @@ export function MetricBar({label, value, ratio, hint}: MetricBarProps) {
         <Text style={[styles.value, {color: theme.colors.ink}]}>{value}</Text>
       </View>
       <View style={[styles.track, {backgroundColor: theme.colors.line}]}>
-        <View
+        <Animated.View
           style={[
             styles.fill,
             {
-              width: `${Math.round(clamped * 100)}%` as DimensionValue,
+              width: '100%',
               backgroundColor: color,
+              transform: [{scaleX: progress}],
+              transformOrigin: 'left',
             },
           ]}
         />

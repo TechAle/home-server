@@ -13,6 +13,7 @@ import {
 import {Brand} from '../../components/ui/Brand';
 import {Button} from '../../components/ui/Button';
 import {Card} from '../../components/ui/Card';
+import {FadeIn} from '../../components/ui/FadeIn';
 import {TextField} from '../../components/ui/TextField';
 import {ThemeToggle} from '../../components/ui/ThemeToggle';
 import {ServerModeToggle} from '../../components/ui/ServerModeToggle';
@@ -80,7 +81,8 @@ export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <Card style={styles.card}>
+            <FadeIn style={styles.cardWrap} offset={10} scaleFrom={0.985}>
+              <Card style={styles.card}>
               <View style={styles.brandRow}>
                 <Brand />
               </View>
@@ -161,6 +163,7 @@ export function LoginScreen({onRegister, onToggleTheme}: LoginScreenProps) {
 
               <ServerModeToggle disabled={login.isPending} />
             </Card>
+            </FadeIn>
 
             <View style={styles.statusRow}>
               <View
@@ -189,7 +192,8 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 18,
   },
-  card: {width: '100%', maxWidth: 420},
+  cardWrap: {width: '100%', maxWidth: 420},
+  card: {width: '100%'},
   brandRow: {marginBottom: 26},
   title: {fontSize: 30, fontWeight: '700', letterSpacing: -0.6, marginBottom: 8},
   muted: {fontSize: 14, lineHeight: 21},

@@ -13,6 +13,7 @@ import {
 import {Brand} from '../../components/ui/Brand';
 import {Button} from '../../components/ui/Button';
 import {Card} from '../../components/ui/Card';
+import {FadeIn} from '../../components/ui/FadeIn';
 import {ServerModeToggle} from '../../components/ui/ServerModeToggle';
 import {TextField} from '../../components/ui/TextField';
 import {ThemeToggle} from '../../components/ui/ThemeToggle';
@@ -84,7 +85,8 @@ export function RegisterScreen({onLogin, onToggleTheme}: RegisterScreenProps) {
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <Card style={styles.card}>
+            <FadeIn style={styles.cardWrap} offset={10} scaleFrom={0.985}>
+              <Card style={styles.card}>
               <View style={styles.brandRow}>
                 <Brand />
               </View>
@@ -168,6 +170,7 @@ export function RegisterScreen({onLogin, onToggleTheme}: RegisterScreenProps) {
 
               <ServerModeToggle disabled={register.isPending} />
             </Card>
+            </FadeIn>
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -185,7 +188,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
-  card: {width: '100%', maxWidth: 420},
+  cardWrap: {width: '100%', maxWidth: 420},
+  card: {width: '100%'},
   brandRow: {marginBottom: 26},
   eyebrow: {
     fontSize: 10.5,

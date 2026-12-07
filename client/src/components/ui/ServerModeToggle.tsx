@@ -1,7 +1,8 @@
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, Text, View} from 'react-native';
 import {useSettingsStore} from '../../store/settings';
 import type {ServerMode} from '../../types/settings';
 import {cursorPointer, useTheme} from '../../theme';
+import {PressableScale} from './PressableScale';
 
 const OPTIONS: {mode: ServerMode; label: string}[] = [
   {mode: 'local', label: 'Locale'},
@@ -27,7 +28,7 @@ export function ServerModeToggle({
       {OPTIONS.map(option => {
         const selected = serverMode === option.mode;
         return (
-          <Pressable
+          <PressableScale
             key={option.mode}
             accessibilityRole="checkbox"
             accessibilityState={{checked: selected, disabled}}
@@ -67,7 +68,7 @@ export function ServerModeToggle({
               ]}>
               {option.label}
             </Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

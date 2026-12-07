@@ -15,10 +15,6 @@ export const styles = StyleSheet.create({
   },
   noticeText: {fontSize: 12, color: playerColors.dangerText},
   skipButton: {
-    position: 'absolute',
-    left: 16,
-    bottom: '25%',
-    zIndex: 60,
     backgroundColor: playerColors.scrim,
     borderWidth: 1,
     borderColor: playerColors.skipBorder,
@@ -40,6 +36,7 @@ export const styles = StyleSheet.create({
     padding: 24,
   },
   loadingText: {fontSize: 12.5, color: playerColors.muted},
+  skipWrap: {position: 'absolute', left: 16, bottom: '25%', zIndex: 60},
   action: {fontSize: 13, fontWeight: '600', color: playerColors.text},
   errorOverlay: {backgroundColor: playerColors.errorScrim},
   error: {fontSize: 13, color: playerColors.dangerText, textAlign: 'center'},

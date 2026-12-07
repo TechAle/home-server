@@ -113,6 +113,7 @@ export function RaspberryScreen() {
           subtitle={`Sistema · ${hostname}`}
           status={{online: !resources.isError, updatedAt: resources.dataUpdatedAt}}
           onRefresh={refresh}
+          refreshing={refreshing}
         />
 
         <View style={styles.grid}>

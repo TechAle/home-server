@@ -1,4 +1,5 @@
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Animated, Pressable, StyleSheet, Text} from 'react-native';
+import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
 import {useTheme} from '../../theme';
@@ -21,11 +22,22 @@ export function EpisodeActions({
   onDownload,
 }: EpisodeActionsProps) {
   const theme = useTheme();
+  const {rendered, progress} = useVisibilityAnimation(visible, {
+    enter: 220,
+    exit: 160,
+  });
+  const scale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1],
+  });
 
-  if (!visible) {return null;}
+  if (!rendered) {return null;}
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.overlay]} accessibilityViewIsModal>
+    <Animated.View
+      style={[StyleSheet.absoluteFill, styles.overlay, {opacity: progress}]}
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityViewIsModal>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Chiudi"
@@ -33,35 +45,38 @@ export function EpisodeActions({
         style={[StyleSheet.absoluteFill, {backgroundColor: theme.colors.scrim}]}
       />
 
-      <Card style={styles.card}>
-        <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
-          Episodio {episode}
-        </Text>
-        <Text
-          numberOfLines={2}
-          style={[styles.title, {color: theme.colors.ink}]}>
-          {title}
-        </Text>
-        <Text style={[styles.hint, {color: theme.colors.muted}]}>
-          Come vuoi guardarlo?
-        </Text>
+      <Animated.View style={[styles.cardWrap, {transform: [{scale}]}]}>
+        <Card style={styles.card}>
+          <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
+            Episodio {episode}
+          </Text>
+          <Text
+            numberOfLines={2}
+            style={[styles.title, {color: theme.colors.ink}]}>
+            {title}
+          </Text>
+          <Text style={[styles.hint, {color: theme.colors.muted}]}>
+            Come vuoi guardarlo?
+          </Text>
 
-        <Button label="Stream esegui" onPress={onStream} />
-        <Button
-          label="Scarica ed esegui"
-          variant="ghost"
-          onPress={onDownload}
-        />
+          <Button label="Stream esegui" onPress={onStream} />
+          <Button
+            label="Scarica ed esegui"
+            variant="ghost"
+            onPress={onDownload}
+          />
 
-        <Button label="Annulla" variant="ghost" onPress={onClose} />
-      </Card>
-    </View>
+          <Button label="Annulla" variant="ghost" onPress={onClose} />
+        </Card>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: {zIndex: 30, justifyContent: 'center', alignItems: 'center', padding: 20},
-  card: {width: '100%', maxWidth: 380, gap: 12},
+  cardWrap: {width: '100%', maxWidth: 380},
+  card: {width: '100%', gap: 12},
   eyebrow: {
     fontSize: 10.5,
     fontWeight: '700',

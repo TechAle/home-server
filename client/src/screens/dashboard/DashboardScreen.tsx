@@ -204,6 +204,7 @@ export function DashboardScreen({onOpen}: DashboardScreenProps) {
           subtitle="Stato dei servizi"
           status={{online: !resources.isError, updatedAt}}
           onRefresh={refresh}
+          refreshing={refreshing}
         />
 
         <View style={styles.grid}>

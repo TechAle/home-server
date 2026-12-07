@@ -1,11 +1,11 @@
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import {Brand} from '../../components/ui/Brand';
 import {Button} from '../../components/ui/Button';
+import {PressableScale} from '../../components/ui/PressableScale';
 import {ThemeToggle} from '../../components/ui/ThemeToggle';
 import {useClock} from '../../hooks/useClock';
 import {useWindowSize} from '../../hooks/useWindowSize';
@@ -50,7 +50,7 @@ export function TopBar({
         },
       ]}>
       {!wide ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Apri menu"
           onPress={onOpenMenu}
@@ -63,7 +63,7 @@ export function TopBar({
             },
           ]}>
           <Text pointerEvents="none" style={[styles.menuIcon, {color: theme.colors.ink2}]}>☰</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
 
       <Brand />
@@ -74,7 +74,7 @@ export function TopBar({
             const selected = item.id === active;
             const disabled = offline && item.id !== 'anilist';
             return (
-              <Pressable
+              <PressableScale
                 key={item.id}
                 disabled={disabled}
                 accessibilityState={{disabled, selected}}
@@ -98,7 +98,7 @@ export function TopBar({
                   ]}>
                   {item.label}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>

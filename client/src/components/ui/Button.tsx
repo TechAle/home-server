@@ -1,12 +1,17 @@
+import {useState} from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import {usePressAnimation} from '../../hooks/usePressAnimation';
 import {cursorPointer, useTheme} from '../../theme';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface ButtonProps {
   label: string;
@@ -28,14 +33,24 @@ export function Button({
   const theme = useTheme();
   const isDisabled = disabled || loading;
   const primary = variant === 'primary';
+  const [pressed, setPressed] = useState(false);
+  const {scale, onPressIn, onPressOut} = usePressAnimation(0.98);
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{disabled: isDisabled, busy: loading}}
       disabled={isDisabled}
       onPress={onPress}
-      style={({pressed}) => [
+      onPressIn={() => {
+        setPressed(true);
+        onPressIn();
+      }}
+      onPressOut={() => {
+        setPressed(false);
+        onPressOut();
+      }}
+      style={[
         styles.base,
         !isDisabled && cursorPointer,
         {
@@ -52,6 +67,7 @@ export function Button({
           elevation: 3,
         },
         style,
+        {transform: [{scale}]},
       ]}>
       {loading ? (
         <ActivityIndicator
@@ -67,7 +83,7 @@ export function Button({
           {label}
         </Text>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

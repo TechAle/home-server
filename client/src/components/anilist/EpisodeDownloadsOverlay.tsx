@@ -1,7 +1,9 @@
 import {useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Animated, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {useEnterAnimation} from '../../hooks/useEnterAnimation';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
+import {PressableScale} from '../ui/PressableScale';
 import {TextField} from '../ui/TextField';
 import {downloadEpisode, removeLocalDownload} from '../../downloads';
 import {errorMessage} from '../../lib/errors';
@@ -41,14 +43,14 @@ function Action({
     tone === 'danger' ? theme.colors.dangerText : theme.colors.accentText;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       onPress={onPress}
       style={[styles.action, cursorPointer, {borderColor: color}]}>
       <Text pointerEvents="none" style={[styles.actionText, {color}]}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -64,6 +66,11 @@ export function EpisodeDownloadsOverlay({
   onClose,
 }: EpisodeDownloadsOverlayProps) {
   const theme = useTheme();
+  const {opacity, scale} = useEnterAnimation({
+    duration: 220,
+    offset: 0,
+    scaleFrom: 0.97,
+  });
   const jobs = useLocalDownloads(state => state.jobs);
   const [tab, setTab] = useState<Tab>(
     initialTab ?? (request ? 'episodes' : 'all'),
@@ -109,14 +116,15 @@ export function EpisodeDownloadsOverlay({
   };
 
   return (
-    <View
+    <Animated.View
       style={[
         StyleSheet.absoluteFill,
         styles.overlay,
-        {backgroundColor: theme.colors.scrimStrong},
+        {backgroundColor: theme.colors.scrimStrong, opacity},
       ]}
       accessibilityViewIsModal>
-      <Card style={styles.card}>
+      <Animated.View style={[styles.cardWrap, {transform: [{scale}]}]}>
+        <Card style={styles.card}>
         <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
           {request ? 'Download episodi' : 'Libreria download'}
         </Text>
@@ -134,7 +142,7 @@ export function EpisodeDownloadsOverlay({
             ].map(option => {
               const selected = tab === option.id;
               return (
-                <Pressable
+                <PressableScale
                   key={option.id}
                   accessibilityRole="button"
                   accessibilityState={{selected}}
@@ -164,7 +172,7 @@ export function EpisodeDownloadsOverlay({
                     ]}>
                     {option.label}
                   </Text>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>
@@ -396,7 +404,8 @@ export function EpisodeDownloadsOverlay({
 
         <Button label="Chiudi" variant="ghost" onPress={onClose} />
       </Card>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
@@ -407,7 +416,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  card: {width: '100%', maxWidth: 560, maxHeight: '88%', gap: 10},
+  cardWrap: {width: '100%', maxWidth: 560},
+  card: {width: '100%', maxHeight: '88%', gap: 10},
   eyebrow: {
     fontSize: 10.5,
     fontWeight: '700',

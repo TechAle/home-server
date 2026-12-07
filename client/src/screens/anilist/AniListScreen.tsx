@@ -2,7 +2,6 @@ import {useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 import {
   Linking,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import {Card} from '../../components/ui/Card';
 import {PageHead} from '../../components/ui/PageHead';
+import {PressableScale} from '../../components/ui/PressableScale';
 import {StatusBadge} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
@@ -99,7 +99,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                 Modalità offline: nessun accesso al server. Puoi aprire i video
                 già scaricati su questo dispositivo.
               </Text>
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 onPress={() => setLibraryOpen(true)}
                 style={[
@@ -116,7 +116,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                   style={[styles.filterText, {color: theme.colors.onAccent}]}>
                   Apri scaricati
                 </Text>
-              </Pressable>
+              </PressableScale>
             </Card>
           </View>
         </ScrollView>
@@ -180,6 +180,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           subtitle="Bot · sincronizzazione lista"
           status={{online: !anime.isError, updatedAt: anime.dataUpdatedAt}}
           onRefresh={refresh}
+          refreshing={refreshing}
         />
 
         <View style={styles.summary}>
@@ -219,7 +220,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           {FILTERS.map(option => {
             const selected = filter === option.id;
             return (
-              <Pressable
+              <PressableScale
                 key={option.id}
                 accessibilityRole="button"
                 accessibilityState={{selected}}
@@ -249,10 +250,10 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                   ]}>
                   {option.label}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Mostra tutti i video scaricati"
             onPress={() => {
@@ -272,7 +273,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               style={[styles.filterText, {color: theme.colors.accentText}]}>
               Scaricati
             </Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         {anime.isError ? (
@@ -326,7 +327,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
 
               {item.link.length > 0 ? (
                 <View style={styles.actions}>
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="link"
                     style={cursorPointer}
                     onPress={() => {
@@ -337,9 +338,9 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       style={[styles.link, {color: theme.colors.accentText}]}>
                       Apri episodio {item.progress + 1} →
                     </Text>
-                  </Pressable>
+                  </PressableScale>
 
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Segna come visto l'episodio ${item.progress + 1}`}
                     disabled={marking === title}
@@ -364,9 +365,9 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       style={[styles.ghostText, {color: theme.colors.accentText}]}>
                       {marking === title ? '…' : 'Ep guardato'}
                     </Text>
-                  </Pressable>
+                  </PressableScale>
 
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     onPress={() =>
                       setChoice({
@@ -398,7 +399,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                       ]}>
                       Esegui ep
                     </Text>
-                  </Pressable>
+                  </PressableScale>
                 </View>
               ) : item.nextEpisode ? (
                 <Text style={[styles.note, {color: theme.colors.muted}]}>

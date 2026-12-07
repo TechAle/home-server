@@ -1,7 +1,10 @@
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {useEffect, useRef} from 'react';
+import {Animated, Easing, StyleSheet, Text, View} from 'react-native';
 import {useNow} from '../../hooks/useNow';
+import {useReducedMotion} from '../../hooks/useReducedMotion';
 import {formatAgo} from '../../lib/format';
 import {cursorPointer, useTheme} from '../../theme';
+import {PressableScale} from './PressableScale';
 
 export interface PageHeadProps {
   eyebrow?: string;
@@ -9,6 +12,7 @@ export interface PageHeadProps {
   subtitle?: string;
   status?: {online: boolean; updatedAt?: number};
   onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 export function PageHead({
@@ -17,8 +21,33 @@ export function PageHead({
   subtitle,
   status,
   onRefresh,
+  refreshing = false,
 }: PageHeadProps) {
   const theme = useTheme();
+  const reduced = useReducedMotion();
+  const spin = useRef(new Animated.Value(0)).current;
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  useEffect(() => {
+    if (!refreshing || reduced) {
+      spin.stopAnimation();
+      spin.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, refreshing, spin]);
 
   return (
     <View style={styles.head}>
@@ -41,23 +70,30 @@ export function PageHead({
           {status ? <StatusPill {...status} /> : null}
 
           {onRefresh ? (
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Aggiorna i dati"
               onPress={onRefresh}
-              style={({pressed}) => [
+              style={[
                 styles.refresh,
                 cursorPointer,
                 {
                   backgroundColor: theme.colors.card,
                   borderColor: theme.colors.borderStrong,
-                  opacity: pressed ? 0.8 : 1,
                 },
               ]}>
-              <Text pointerEvents="none" style={[styles.refreshIcon, {color: theme.colors.ink2}]}>
+              <Animated.Text
+                pointerEvents="none"
+                style={[
+                  styles.refreshIcon,
+                  {
+                    color: theme.colors.ink2,
+                    transform: [{rotate}],
+                  },
+                ]}>
                 ⟳
-              </Text>
-            </Pressable>
+              </Animated.Text>
+            </PressableScale>
           ) : null}
         </View>
       ) : null}

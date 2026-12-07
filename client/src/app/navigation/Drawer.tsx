@@ -1,5 +1,7 @@
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
 import {Brand} from '../../components/ui/Brand';
+import {PressableScale} from '../../components/ui/PressableScale';
+import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {cursorPointer, useTheme} from '../../theme';
 import {MAIN_NAV} from './routes';
 import type {MainRoute} from '../../types/navigation';
@@ -22,12 +24,21 @@ export function Drawer({
   offline = false,
 }: DrawerProps) {
   const theme = useTheme();
+  const {rendered, progress} = useVisibilityAnimation(open, {
+    enter: 260,
+    exit: 180,
+  });
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-320, 0],
+  });
 
-  if (!open) {return null;}
+  if (!rendered) {return null;}
 
   return (
-    <View
-      style={[StyleSheet.absoluteFill, styles.overlay]}
+    <Animated.View
+      style={[StyleSheet.absoluteFill, styles.overlay, {opacity: progress}]}
+      pointerEvents={open ? 'auto' : 'none'}
       accessibilityViewIsModal>
       <Pressable
         accessibilityRole="button"
@@ -39,23 +50,24 @@ export function Drawer({
         ]}
       />
 
-      <View
+      <Animated.View
         style={[
           styles.panel,
           {
             backgroundColor: theme.colors.card,
             borderRightColor: theme.colors.line,
+            transform: [{translateX}],
           },
         ]}>
         <View style={styles.head}>
           <Brand />
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             onPress={onClose}
             hitSlop={8}
             style={cursorPointer}>
             <Text pointerEvents="none" style={[styles.close, {color: theme.colors.muted}]}>✕</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={styles.items}>
@@ -63,7 +75,7 @@ export function Drawer({
             const selected = item.id === active;
             const disabled = offline && item.id !== 'anilist';
             return (
-              <Pressable
+              <PressableScale
                 key={item.id}
                 disabled={disabled}
                 accessibilityState={{disabled, selected}}
@@ -87,21 +99,21 @@ export function Drawer({
                   ]}>
                   {item.label}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>
 
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           onPress={onLogout}
           style={[styles.logout, cursorPointer, {borderTopColor: theme.colors.line}]}>
           <Text pointerEvents="none" style={[styles.logoutText, {color: theme.colors.dangerText}]}>
             Esci
           </Text>
-        </Pressable>
-      </View>
-    </View>
+        </PressableScale>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
