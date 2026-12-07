@@ -41,12 +41,22 @@ export function EpisodeActions({
     inputRange: [0, 1],
     outputRange: [0.96, 1],
   });
+  // Keep the scrim opaque until the card is almost gone; the download sheet
+  // opens above it, so the grey background never dips during the handoff.
+  const scrimOpacity = progress.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [0, 1, 1],
+  });
 
   if (!rendered) {return null;}
 
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, styles.overlay, {opacity: progress}]}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.overlay,
+        {opacity: scrimOpacity},
+      ]}
       pointerEvents={visible ? 'auto' : 'none'}
       accessibilityViewIsModal>
       <Pressable
@@ -56,7 +66,11 @@ export function EpisodeActions({
         style={[StyleSheet.absoluteFill, {backgroundColor: theme.colors.scrim}]}
       />
 
-      <Animated.View style={[styles.cardWrap, {transform: [{scale}]}]}>
+      <Animated.View
+        style={[
+          styles.cardWrap,
+          {opacity: progress, transform: [{scale}]},
+        ]}>
         <Card style={styles.card}>
           <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
             Episodio {shownEpisode}

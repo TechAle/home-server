@@ -1,6 +1,7 @@
-import {useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {Animated, ScrollView, StyleSheet, Text, View} from 'react-native';
-import {useEnterAnimation} from '../../hooks/useEnterAnimation';
+import {useReducedMotion} from '../../hooks/useReducedMotion';
+import {EASE_OUT} from '../../lib/motion';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
 import {PressableScale} from '../ui/PressableScale';
@@ -67,10 +68,48 @@ export function EpisodeDownloadsOverlay({
   onClose,
 }: EpisodeDownloadsOverlayProps) {
   const theme = useTheme();
-  const {opacity, scale} = useEnterAnimation({
-    duration: 220,
-    offset: 0,
-    scaleFrom: 0.97,
+  const reduced = useReducedMotion();
+  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const closing = useRef(false);
+  useEffect(() => {
+    if (reduced) {
+      progress.setValue(1);
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: 260,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start();
+  }, [progress, reduced]);
+  const requestClose = useCallback(() => {
+    if (closing.current) {
+      return;
+    }
+    closing.current = true;
+    if (reduced) {
+      onClose();
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: 0,
+      duration: 180,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start(({finished}) => {
+      if (finished) {
+        onClose();
+      }
+    });
+  }, [onClose, progress, reduced]);
+  const scale = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.68, 1],
+  });
+  const scrimOpacity = progress.interpolate({
+    inputRange: [0, 0.35, 1],
+    outputRange: [0, 1, 1],
   });
   const jobs = useLocalDownloads(state => state.jobs);
   const [tab, setTab] = useState<Tab>(
@@ -121,10 +160,14 @@ export function EpisodeDownloadsOverlay({
       style={[
         StyleSheet.absoluteFill,
         styles.overlay,
-        {backgroundColor: theme.colors.scrimStrong, opacity},
+        {backgroundColor: theme.colors.scrimStrong, opacity: scrimOpacity},
       ]}
       accessibilityViewIsModal>
-      <Animated.View style={[styles.cardWrap, {transform: [{scale}]}]}>
+      <Animated.View
+        style={[
+          styles.cardWrap,
+          {opacity: progress, transform: [{scale}]},
+        ]}>
         <Card style={styles.card}>
         <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
           {request ? 'Download episodi' : 'Libreria download'}
@@ -396,7 +439,7 @@ export function EpisodeDownloadsOverlay({
           </>
         )}
 
-        <Button label="Chiudi" variant="ghost" onPress={onClose} />
+        <Button label="Chiudi" variant="ghost" onPress={requestClose} />
       </Card>
       </Animated.View>
     </Animated.View>
