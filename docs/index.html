@@ -360,6 +360,7 @@
 │  ├─ screens/          # login, register, dashboard, anilist, raspberry, debug...
 │  ├─ components/
 │  │  ├─ ui/            # Button, Card, TextField, Background, Vanta...
+│  │  │                 # ProgressBar, FadeIn, PressableScale
 │  │  ├─ cards/         # ServiceCard, FoundryCard, AniListCard
 │  │  └─ anilist/       # EpisodePlayer + PlayerWebView, PlayerToolbar,
 │  │                    # FullscreenChrome, EpisodePicker, EpisodeActions,
@@ -367,12 +368,14 @@
 │  │                    # episodeNavigator, useEmbedResolution, playerScripts
 │  ├─ api/              # client HTTP, endpoint per dominio, anisaturn
 │  ├─ queries/          # hook React Query
+│  ├─ hooks/            # useNow, useReducedMotion, usePressAnimation,
+│  │                    # useEnterAnimation, useVisibilityAnimation
 │  ├─ store/            # Zustand: auth, settings, downloads, playback
 │  │                    # + storage.ts (AsyncStorage) e hydrate.ts
 │  ├─ downloads/        # episodes, queue, jobs, deps, init, skip, skipTimes,
 │  │                    # positions, metadata, paths, transfers/
-│  ├─ lib/              # errors, format, platform
-│  ├─ theme/            # colori e tema
+│  ├─ lib/              # errors, format, platform, motion
+│  ├─ theme/            # tokens, themes, player palette
 │  └─ types/            # tipi condivisi: api, downloads, anilist, navigation,
 │                       # settings, theme
 ├─ macos/               # progetto Xcode + Podfile
@@ -489,6 +492,38 @@
           </table>
         </div>
         <p class="muted">Tutti gli store persistiti passano da <code class="inline">store/storage.ts</code>, unico punto che usa AsyncStorage. L’idratazione attende <code class="inline">store/hydrate.ts</code>. Lo store Foundry è solo UI e non viene persistito.</p>
+
+        <h3>Tema e contrasto</h3>
+        <p>
+          Il tema è semantico e vive in <code class="inline">theme/themes.ts</code>:
+          <code class="inline">accent</code> è il riempimento solido,
+          <code class="inline">accentText</code> è il testo/collegamento;
+          <code class="inline">okText</code>, <code class="inline">warnText</code> e
+          <code class="inline">dangerText</code> separano il testo dagli stati
+          usati come dot/fill. <code class="inline">borderStrong</code> è il
+          confine dei controlli, mentre <code class="inline">scrim</code> e
+          <code class="inline">scrimStrong</code> sono gli overlay.
+        </p>
+        <ul>
+          <li>Testo normale: obiettivo <strong>4,5:1</strong>; controlli e bordi: <strong>3:1</strong>.</li>
+          <li>Il tema chiaro e quello scuro usano la stessa struttura di ruoli, con valori ricalcolati.</li>
+          <li>Il player usa una palette scura fissa in <code class="inline">theme/player.ts</code>: il chrome del video non si inverte col tema.</li>
+          <li><code class="inline">useReducedMotion</code> rispetta l’impostazione di sistema e salta le animazioni non essenziali.</li>
+        </ul>
+
+        <h3>Movimento</h3>
+        <p>
+          Le animazioni sono volutamente brevi e usano <code class="inline">Animated</code>
+          con native driver per transform e opacity; nessuna animazione fa un
+          <code class="inline">setState</code> per frame. Le durate condivise sono in
+          <code class="inline">lib/motion.ts</code>.
+        </p>
+        <ul>
+          <li><strong>Press feedback:</strong> scala 0,97–0,985 in 120 ms su bottoni, card, filtri, tab e controlli.</li>
+          <li><strong>Sheet e drawer:</strong> entrata 220–260 ms, uscita 160–180 ms; lo scrim delle due sheet di AniList resta unico durante il passaggio azione → download.</li>
+          <li><strong>Barre:</strong> <code class="inline">ProgressBar</code> anima la larghezza (220–450 ms), quindi il bordo resta ancorato a sinistra e il cambio è sempre visibile.</li>
+          <li><strong>Player:</strong> skip ed errore entrano in dissolvenza; chiudendo il player si torna alla libreria o alla lista episodi che lo ha aperto, se presente.</li>
+        </ul>
 
         <h3>Token AniList</h3>
         <p>

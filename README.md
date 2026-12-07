@@ -10,8 +10,9 @@ Monorepo con due progetti:
 ## Documentazione
 
 Apri [`docs/index.html`](docs/index.html) nel browser per la documentazione
-completa (architettura, download/player, offline, notifiche, API, setup,
-deploy, troubleshooting). Sorgenti: [`docs/architecture.md`](docs/architecture.md) e
+completa (architettura, download/player, tema e movimento, offline,
+notifiche, API, setup, deploy, troubleshooting). Sorgenti:
+[`docs/architecture.md`](docs/architecture.md) e
 [`docs/architecture.dot`](docs/architecture.dot).
 
 ## Prerequisiti

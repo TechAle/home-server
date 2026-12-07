@@ -310,5 +310,26 @@ sovrascriverebbe il resume. Il download sceglie `mode: 'file'` e passa
 `playUrl`: il player salta l’embed e inietta solo il contratto di
 resume/progress.
 
+### 7.4 Tema e movimento
+
+Il tema è fatto di ruoli, non di colori singoli: `accent` è il riempimento
+solido, `accentText` il testo; `okText`, `warnText` e `dangerText` separano
+i label dagli stati usati come dot o fill; `borderStrong` è il confine dei
+controlli e `scrim`/`scrimStrong` sono gli overlay. Testo e bordi sono
+verificati rispettivamente a 4,5:1 e 3:1 nei due temi. Il player è l’unica
+eccezione voluta: usa la palette scura fissa di `theme/player.ts` per non
+invertire il chrome mentre si guarda un video.
+
+Le animazioni stanno in `lib/motion.ts` e nei tre hook condivisi:
+`usePressAnimation` (feedback di pressione, 120 ms), `useEnterAnimation`
+(superfici che compaiono) e `useVisibilityAnimation` (superfici che devono
+uscire prima di smontarsi). `FadeIn` e `PressableScale` sono i wrapper usati
+dai componenti; `ProgressBar` anima la larghezza per mantenere il bordo
+arrotondato e l’ancoraggio a sinistra. Le due sheet di AniList condividono un
+unico scrim: durante il passaggio azione → download il fondo non cambia.
+Chiudendo il player si torna alla libreria o alla lista episodi che lo ha
+aperto, se presente; altrimenti alla schermata sotto. `useReducedMotion`
+salta o accorcia le animazioni quando il sistema lo richiede.
+
 Gli SVG `client-components.svg`, `client-player.svg` e `client-playback.svg`
 sono l’export dei tre blocchi Mermaid qui sopra (Mermaid 11, tema default).
