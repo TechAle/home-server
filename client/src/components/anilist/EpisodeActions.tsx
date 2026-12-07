@@ -41,29 +41,19 @@ export function EpisodeActions({
     inputRange: [0, 1],
     outputRange: [0.96, 1],
   });
-  // Keep the scrim opaque until the card is almost gone; the download sheet
-  // opens above it, so the grey background never dips during the handoff.
-  const scrimOpacity = progress.interpolate({
-    inputRange: [0, 0.35, 1],
-    outputRange: [0, 1, 1],
-  });
 
   if (!rendered) {return null;}
 
   return (
     <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        styles.overlay,
-        {opacity: scrimOpacity},
-      ]}
+      style={[StyleSheet.absoluteFill, styles.overlay]}
       pointerEvents={visible ? 'auto' : 'none'}
       accessibilityViewIsModal>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Chiudi"
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, {backgroundColor: theme.colors.scrim}]}
+        style={StyleSheet.absoluteFill}
       />
 
       <Animated.View

@@ -107,10 +107,6 @@ export function EpisodeDownloadsOverlay({
     inputRange: [0, 1],
     outputRange: [0.68, 1],
   });
-  const scrimOpacity = progress.interpolate({
-    inputRange: [0, 0.35, 1],
-    outputRange: [0, 1, 1],
-  });
   const jobs = useLocalDownloads(state => state.jobs);
   const [tab, setTab] = useState<Tab>(
     initialTab ?? (request ? 'episodes' : 'all'),
@@ -157,11 +153,7 @@ export function EpisodeDownloadsOverlay({
 
   return (
     <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        styles.overlay,
-        {backgroundColor: theme.colors.scrimStrong, opacity: scrimOpacity},
-      ]}
+      style={[StyleSheet.absoluteFill, styles.overlay]}
       accessibilityViewIsModal>
       <Animated.View
         style={[

@@ -1,6 +1,7 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {useState} from 'react';
 import {
+  Animated,
   Linking,
   RefreshControl,
   ScrollView,
@@ -14,6 +15,7 @@ import {PressableScale} from '../../components/ui/PressableScale';
 import {StatusBadge} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
 import {useNow} from '../../hooks/useNow';
+import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {selectAniList, type AnimeFilter} from '../../lib/anilistSummary';
 import {formatAgo, formatAiring} from '../../lib/format';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
@@ -64,6 +66,12 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
   const [choice, setChoice] = useState<EpisodeSelection | null>(null);
   const [download, setDownload] = useState<AnimeDownloadRequest | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // One scrim for every sheet in this screen. It stays mounted while the action
+  // sheet hands off to the download sheet, so the background never changes.
+  const overlayScrim = useVisibilityAnimation(
+    Boolean(choice || download || libraryOpen),
+    {enter: 200, exit: 180},
+  );
 
   const refresh = async () => {
     setRefreshing(true);
@@ -120,6 +128,20 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             </Card>
           </View>
         </ScrollView>
+
+        {overlayScrim.rendered ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              styles.overlayScrim,
+              {
+                backgroundColor: theme.colors.scrim,
+                opacity: overlayScrim.progress,
+              },
+            ]}
+          />
+        ) : null}
 
         {libraryOpen ? (
           <EpisodeDownloadsOverlay
@@ -423,6 +445,20 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
       </View>
     </ScrollView>
 
+      {overlayScrim.rendered ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.overlayScrim,
+            {
+              backgroundColor: theme.colors.scrim,
+              opacity: overlayScrim.progress,
+            },
+          ]}
+        />
+      ) : null}
+
       <EpisodeActions
         visible={Boolean(choice)}
         title={choice?.title ?? ''}
@@ -499,6 +535,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
 
 const styles = StyleSheet.create({
   root: {flex: 1},
+  overlayScrim: {zIndex: 25},
   scroll: {paddingBottom: 48},
   content: {
     width: '100%',
