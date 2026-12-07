@@ -4,6 +4,7 @@ import {useEnterAnimation} from '../../hooks/useEnterAnimation';
 import {Button} from '../ui/Button';
 import {Card} from '../ui/Card';
 import {PressableScale} from '../ui/PressableScale';
+import {ProgressBar} from '../ui/ProgressBar';
 import {TextField} from '../ui/TextField';
 import {downloadEpisode, removeLocalDownload} from '../../downloads';
 import {errorMessage} from '../../lib/errors';
@@ -216,6 +217,7 @@ export function EpisodeDownloadsOverlay({
                 const job = byEpisode.get(episode);
                 const current = episode === request.progress + 1;
                 const watched = episode <= request.progress;
+                const percent = job ? progressPercent(job) : 0;
 
                 return (
                   <View
@@ -280,23 +282,15 @@ export function EpisodeDownloadsOverlay({
                         <>
                           <View style={styles.progress}>
                             <Text style={[styles.percent, {color: theme.colors.muted}]}>
-                              {progressPercent(job).toFixed(0)}%
+                              {percent.toFixed(0)}%
                             </Text>
-                            <View
-                              style={[
-                                styles.miniTrack,
-                                {backgroundColor: theme.colors.line},
-                              ]}>
-                              <View
-                                style={[
-                                  styles.miniFill,
-                                  {
-                                    width: `${progressPercent(job)}%`,
-                                    backgroundColor: theme.colors.accent,
-                                  },
-                                ]}
-                              />
-                            </View>
+                            <ProgressBar
+                              value={percent / 100}
+                              color={theme.colors.accent}
+                              trackColor={theme.colors.line}
+                              height={6}
+                              duration={220}
+                            />
                           </View>
                           <Action
                             label="Annulla"
@@ -484,8 +478,6 @@ const styles = StyleSheet.create({
   actionText: {fontSize: 12, fontWeight: '700'},
   progress: {width: 128, gap: 4},
   percent: {fontSize: 11, fontWeight: '600', textAlign: 'right'},
-  miniTrack: {height: 6, borderRadius: 999, overflow: 'hidden'},
-  miniFill: {height: 6, borderRadius: 999},
   rowError: {fontSize: 10.5, maxWidth: 150},
   savedTitle: {flex: 1, minWidth: 0, gap: 2},
   savedName: {fontSize: 13.5, fontWeight: '700'},
