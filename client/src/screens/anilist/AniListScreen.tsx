@@ -88,8 +88,8 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
       return;
     }
     onPlay(result.plan);
-    setDownload(null);
-    setLibraryOpen(false);
+    // Keep the sheet open underneath the player: closing the episode returns
+    // to the library/episode list the user came from, not to the page below.
   };
 
   if (offline) {
@@ -515,7 +515,8 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               mode: 'file',
               playUrl,
             });
-            setDownload(null);
+            // The overlay stays mounted under the player; closing the player
+            // returns to this episode list.
           }}
           onWatchSaved={playSaved}
           onClose={() => setDownload(null)}
