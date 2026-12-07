@@ -1,3 +1,4 @@
+import {useEffect, useState} from 'react';
 import {Animated, Pressable, StyleSheet, Text} from 'react-native';
 import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {Button} from '../ui/Button';
@@ -26,6 +27,16 @@ export function EpisodeActions({
     enter: 220,
     exit: 160,
   });
+  const [lastContent, setLastContent] = useState({title, episode});
+  // The parent clears its selection before the exit animation ends, so keep
+  // the last visible values instead of flashing "Episodio 0" while fading out.
+  useEffect(() => {
+    if (visible) {
+      setLastContent({title, episode});
+    }
+  }, [episode, title, visible]);
+  const shownTitle = visible ? title : lastContent.title;
+  const shownEpisode = visible ? episode : lastContent.episode;
   const scale = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.96, 1],
@@ -48,12 +59,12 @@ export function EpisodeActions({
       <Animated.View style={[styles.cardWrap, {transform: [{scale}]}]}>
         <Card style={styles.card}>
           <Text style={[styles.eyebrow, {color: theme.colors.accentText}]}>
-            Episodio {episode}
+            Episodio {shownEpisode}
           </Text>
           <Text
             numberOfLines={2}
             style={[styles.title, {color: theme.colors.ink}]}>
-            {title}
+            {shownTitle}
           </Text>
           <Text style={[styles.hint, {color: theme.colors.muted}]}>
             Come vuoi guardarlo?
