@@ -59,16 +59,19 @@ export function ServiceCard({
       </View>
 
       <View style={[styles.stats, loading && styles.loading]}>
-        {stats.map(stat => (
-          <View key={stat.label} style={styles.stat}>
-            <Text style={[styles.statLabel, {color: theme.colors.muted}]}>
-              {stat.label}
-            </Text>
-            <Text style={[styles.statValue, {color: theme.colors.ink}]}>
-              {stat.value}
-            </Text>
-          </View>
-        ))}
+        {stats.map((stat, index) => {
+          const right = index % 2 === 1;
+          return (
+            <View key={stat.label} style={[styles.stat, right && styles.statRight]}>
+              <Text style={[styles.statLabel, {color: theme.colors.muted}]}>
+                {stat.label}
+              </Text>
+              <Text style={[styles.statValue, {color: theme.colors.ink}]}>
+                {stat.value}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
       {footer ? (
@@ -123,6 +126,7 @@ const styles = StyleSheet.create({
   stats: {flexDirection: 'row', flexWrap: 'wrap', rowGap: 12},
   loading: {opacity: 0.5},
   stat: {width: '50%'},
+  statRight: {alignItems: 'flex-end'},
   statLabel: {fontSize: 11.5, fontWeight: '600'},
   statValue: {
     fontSize: 20,

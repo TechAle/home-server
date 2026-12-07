@@ -44,7 +44,7 @@ export function DebugField({
 }) {
   const theme = useTheme();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, styles.fieldRow]}>
       <Text style={[styles.rowLabel, {color: theme.colors.muted}]}>{label}</Text>
       <TextInput
         value={value}
@@ -131,6 +131,7 @@ export function DebugNotice({
 
 const styles = StyleSheet.create({
   row: {flexDirection: 'row', gap: 8, alignItems: 'baseline'},
+  fieldRow: {alignItems: 'center'},
   rowLabel: {
     width: 92,
     fontSize: 10.5,

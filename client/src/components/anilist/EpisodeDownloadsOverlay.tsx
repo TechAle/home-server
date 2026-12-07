@@ -288,6 +288,7 @@ export function EpisodeDownloadsOverlay({
                       </Text>
                       {current || watched ? (
                         <Text
+                          numberOfLines={1}
                           style={[
                             styles.stateLabel,
                             {
@@ -488,12 +489,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  numberCell: {width: 54, alignItems: 'center', gap: 2},
+  numberCell: {width: 64, alignItems: 'center', gap: 2},
   number: {fontSize: 15, fontWeight: '700', textAlign: 'center'},
   stateLabel: {
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: '800',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
     textTransform: 'uppercase',
   },
   actions: {

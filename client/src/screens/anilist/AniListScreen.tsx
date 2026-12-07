@@ -424,7 +424,10 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                   </PressableScale>
                 </View>
               ) : item.nextEpisode ? (
-                <Text style={[styles.note, {color: theme.colors.muted}]}>
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={[styles.note, {color: theme.colors.muted}]}>
                   Prossimo ep. {item.nextEpisode.episode ?? '—'} ·{' '}
                   {formatAiring(item.nextEpisode.airingAtIso)}
                 </Text>
