@@ -521,7 +521,7 @@
         <ul>
           <li><strong>Press feedback:</strong> scala 0,97–0,985 in 120 ms su bottoni, card, filtri, tab e controlli.</li>
           <li><strong>Sheet e drawer:</strong> entrata 220–260 ms, uscita 160–180 ms; lo scrim delle due sheet di AniList resta unico durante il passaggio azione → download.</li>
-          <li><strong>Barre:</strong> <code class="inline">ProgressBar</code> anima la larghezza (220–450 ms), quindi il bordo resta ancorato a sinistra e il cambio è sempre visibile.</li>
+          <li><strong>Barre:</strong> <code class="inline">ProgressBar</code> anima un reveal con <code class="inline">translateX</code> (220–450 ms, native driver), quindi il bordo resta ancorato a sinistra e il cambio è sempre visibile.</li>
           <li><strong>Player:</strong> skip ed errore entrano in dissolvenza; chiudendo il player si torna alla libreria o alla lista episodi che lo ha aperto, se presente.</li>
         </ul>
 

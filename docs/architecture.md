@@ -324,12 +324,12 @@ Le animazioni stanno in `lib/motion.ts` e nei tre hook condivisi:
 `usePressAnimation` (feedback di pressione, 120 ms), `useEnterAnimation`
 (superfici che compaiono) e `useVisibilityAnimation` (superfici che devono
 uscire prima di smontarsi). `FadeIn` e `PressableScale` sono i wrapper usati
-dai componenti; `ProgressBar` anima la larghezza per mantenere il bordo
-arrotondato e l’ancoraggio a sinistra. Le due sheet di AniList condividono un
-unico scrim: durante il passaggio azione → download il fondo non cambia.
-Chiudendo il player si torna alla libreria o alla lista episodi che lo ha
-aperto, se presente; altrimenti alla schermata sotto. `useReducedMotion`
-salta o accorcia le animazioni quando il sistema lo richiede.
+dai componenti; `ProgressBar` anima un reveal con `translateX`, mantenendo il
+bordo arrotondato e l’ancoraggio a sinistra senza animare la larghezza. Le due
+sheet di AniList condividono un unico scrim: durante il passaggio azione →
+download il fondo non cambia. Chiudendo il player si torna alla libreria o alla
+lista episodi che lo ha aperto, se presente; altrimenti alla schermata sotto.
+`useReducedMotion` salta o accorcia le animazioni quando il sistema lo richiede.
 
 Gli SVG `client-components.svg`, `client-player.svg` e `client-playback.svg`
 sono l’export dei tre blocchi Mermaid qui sopra (Mermaid 11, tema default).
