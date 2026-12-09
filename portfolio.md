@@ -7,9 +7,9 @@ stack:
   - React Native
   - TypeScript
   - React
+  - SQLite
   - Node.js
   - Express
-  - SQLite
   - Docker
   - Caddy
   - Linux
