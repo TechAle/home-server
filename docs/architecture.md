@@ -155,7 +155,7 @@ richiesta GitHub non viene mai contattato.
 
 Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `description`, `stack`, `types`, `priority`,
-`status`, `featured`, `cover`, `live`, `draft`) e corpo Markdown. Il corpo è
+`status`, `featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. Il corpo è
 diviso sui titoli `##` in `sections` (`{id, title, markdown}`), con
 `title: null` per l’introduzione; i `##` dentro i code fence non contano.
 

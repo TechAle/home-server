@@ -217,6 +217,9 @@ draft: false
 - `name`, `description` and `live` fall back to GitHub metadata; `priority`
   defaults to `1000` and sorts ascending; `status` falls back to
   `archived → finished`; `draft: true` removes the project.
+- `url` is the project link: absent, it is the repository root; a path such as
+  `/blob/main/src/report.pdf` (or `/tree/main/src`) is appended to the
+  repository URL; an absolute `http(s)` URL is used as-is.
 - The body is split on `##` headings into `sections` (`{ id, title, markdown }`,
   `title: null` for the intro). Headings inside fenced code blocks are ignored.
 - Sync runs at boot when the last success is older than 24h, then every 24h

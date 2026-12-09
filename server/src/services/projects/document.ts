@@ -182,6 +182,7 @@ export function parseProjectFile(
   const priority = readNumber(fm, "priority") ?? 1000;
   const featured = readBoolean(fm, "featured") ?? false;
   const cover = readString(fm, "cover") ?? null;
+  const url = resolveProjectUrl(readString(fm, "url"), repo.html_url);
   const homepage =
     readString(fm, "live") ??
     readString(fm, "homepage") ??
@@ -198,7 +199,7 @@ export function parseProjectFile(
     status: readStatus(fm, repo.archived),
     featured,
     cover,
-    url: repo.html_url,
+    url,
     homepage,
     stars: repo.stargazers_count,
     language: repo.language,
@@ -206,6 +207,19 @@ export function parseProjectFile(
     synced_at: syncedAt,
     sections: splitSections(body),
   };
+}
+
+/**
+ * `url` in the frontmatter is either absolute or a path inside the repo:
+ * `/blob/main/src/report.pdf` becomes `<repo>/blob/main/src/report.pdf`.
+ */
+function resolveProjectUrl(raw: string | undefined, repoUrl: string): string {
+  if (!raw) return repoUrl;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+    throw new ProjectDocumentError("url must be an http(s) URL or a repository path");
+  }
+  return `${repoUrl.replace(/\/+$/, "")}/${raw.replace(/^\/+/, "")}`;
 }
 
 function readStatus(fm: Record<string, unknown>, archived: boolean): ProjectStatus {

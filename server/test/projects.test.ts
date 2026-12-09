@@ -165,6 +165,33 @@ test("parseProjectFile falls back to GitHub metadata and archived state", () => 
   assert.equal(project.priority, 1000);
 });
 
+test("frontmatter url can point inside the repository", () => {
+  const root = parseProjectFile(repo(), "## Corpo", "now");
+  assert.equal(root?.url, "https://github.com/TechAle/home-server");
+
+  const inner = parseProjectFile(
+    repo(),
+    "---\nurl: /blob/main/src/universita/tesi/report.pdf\n---\n",
+    "now",
+  );
+  assert.equal(
+    inner?.url,
+    "https://github.com/TechAle/home-server/blob/main/src/universita/tesi/report.pdf",
+  );
+
+  const absolute = parseProjectFile(
+    repo(),
+    "---\nurl: https://example.com/project\n---\n",
+    "now",
+  );
+  assert.equal(absolute?.url, "https://example.com/project");
+
+  assert.throws(
+    () => parseProjectFile(repo(), "---\nurl: javascript:alert(1)\n---\n", "now"),
+    /url must be an http/,
+  );
+});
+
 test("parseProjectFile handles draft, legacy finished and invalid input", () => {
   assert.equal(parseProjectFile(repo(), "---\ndraft: true\n---\n## X", "now"), null);
 

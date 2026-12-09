@@ -733,9 +733,13 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           <code class="inline">stack</code>, <code class="inline">types</code>,
           <code class="inline">priority</code>, <code class="inline">status</code>,
           <code class="inline">featured</code>, <code class="inline">cover</code>,
-          <code class="inline">live</code>, <code class="inline">draft</code>) e corpo
+          <code class="inline">url</code>, <code class="inline">live</code>,
+          <code class="inline">draft</code>) e corpo
           Markdown diviso in <code class="inline">sections</code> sui titoli
-          <code class="inline">##</code>. La sync parte al boot se il catalogo è più
+          <code class="inline">##</code>. <code class="inline">url</code> è il link
+          del progetto: assente = radice della repo, un path come
+          <code class="inline">/blob/main/src/report.pdf</code> viene appeso all’URL
+          della repo, un URL assoluto resta com’è. La sync parte al boot se il catalogo è più
           vecchio di 24 ore, poi ogni 24 ore; i dati stanno in
           <code class="inline">server/data/projects.db</code>. La risposta pubblica
           ha CORS aperto (<code class="inline">Access-Control-Allow-Origin: *</code>)
