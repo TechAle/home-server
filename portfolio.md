@@ -1,0 +1,71 @@
+---
+name: Home Server
+description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo Foundry.
+stack:
+  - React Native
+  - TypeScript
+  - React
+  - Node.js
+  - Express
+  - SQLite
+  - Docker
+  - Caddy
+  - Linux
+  - Python
+  - Flask
+types: [fullstack, mobile, backend, devops]
+priority: 1
+status: active
+featured: true
+---
+
+## Contesto
+
+Nel Raspberry Pi di casa convivevano già diversi servizi: metriche di sistema, la lista anime, i download, le notifiche, Foundry. Ognuno aveva la sua porta, il suo terminale o il suo browser. Volevo un'unica app, sullo stesso hardware, che mostrasse lo stato delle cose e permettesse di guardare un episodio senza accendere il computer.
+
+I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che restano in casa e due client molto diversi, macOS e Android. Il progetto è cresciuto per strati: prima il backend Python, poi la riscrittura in TypeScript, poi il client React Native e, da ultimo, il catalogo progetti che stai leggendo.
+
+## Cosa fa
+
+- **Dashboard**: stato dei servizi e metriche live del Raspberry (CPU, RAM, disco, temperatura), con refresh manuale.
+- **Lista anime**: current, planning e rewatching; prossimo episodio, segna visto, rewatch.
+- **Download**: risolve la pagina dell'episodio in un MP4 firmato, accoda il download sul dispositivo, mostra il progresso e riprende i job interrotti.
+- **Player**: embed web per gli stream, file locale per i download; resume della posizione, skip intro/outro/recap, auto-next, libreria offline.
+- **Notifiche**: controllo orario dei nuovi episodi e pubblicazione su ntfy, con test e configurazione dalla schermata Debug.
+- **Foundry**: status, start e restart tramite un helper sul host, senza dare privilegi al container.
+- **Sicurezza**: password con scrypt, token di sessione salvati solo come hash, rate limit sul login e URL di download firmati.
+- **API `/projects`**: il catalogo che legge questo file, con sync giornaliera da GitHub e SQLite.
+- File Server, Media e Backup sono schermate segnaposto: esistono nell'interfaccia, non hanno ancora endpoint.
+
+## Architettura
+
+È un monorepo con due progetti. `client/` è React Native bare, non Expo, perché servono macOS nativo e i download in background su Android. `server/` è Node.js + Express in TypeScript.
+
+La parte che mi interessa di più è il loader. Il server scandisce `src/services/executables`, importa ogni modulo, istanzia la classe e legge i metadati che i decorator `route`, `scheduledTask` e `serverFunction` hanno attaccato ai metodi. Aggiungere un servizio significa aggiungere un file: non c'è un registro centrale da aggiornare. La logica pura sta fuori da `executables/`, così il loader non la istanzia per sbaglio.
+
+I dati stanno in SQLite, in WAL: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
+
+Sul Raspberry gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo helper systemd gestisce Foundry sul host. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
+
+## Dal Flask a TypeScript
+
+Il primo backend era Python + Flask: `flaskMain.py`, `services/Routes.py`, `Scheduled_Task.py`, `Server_Function.py` e `utils/ClassUtils.py`, che scandiva l'AST per trovare i metodi decorati prima di importare i moduli. Le rotte e le forme JSON erano già quelle attuali: `/get_anime`, `/get_computer_info`, `/get_cpu_temperature`, `/get_memory_usage`, `/get_system_resource_info`.
+
+La riscrittura in TypeScript ha tenuto le stesse rotte e gli stessi payload, ma ha cambiato il modello: JavaScript non può ispezionare gli export senza importare il modulo, quindi il loader importa, istanzia e legge i metadati. Il vantaggio è un solo linguaggio tra client e server, tipi condivisi e un `await` unico al posto dei thread e dello scheduler Python.
+
+La vecchia versione usava Flask, `requests`, `psutil` e `python-dotenv`. La migrazione non è stata un rewrite cieco: ho tenuto i contratti e riscritto l'interno, test alla mano.
+
+## Scelte tecniche
+
+- **React Native bare invece di Expo**: macOS nativo e downloader in background sono requisiti, non nice-to-have.
+- **Embed web per gli stream, file locale per i download**: l'embed copre i player che non espongono un MP4 diretto; il file locale dà resume, skip e offline. Il player parla con React Native tramite un unico contratto di messaggi.
+- **Animazioni sul native driver**: transform e opacity, niente width o layout sul thread JS; `useReducedMotion` rispetta le preferenze di sistema.
+- **SQLite invece di un database esterno**: zero servizi da gestire sul Pi, WAL per letture concorrenti, prepared statement.
+- **Helper sul host per Foundry**: il container non deve avere privilegi sul host; un servizio systemd espone solo status, start e restart.
+- **API `/projects` pubblica**: ho mangiato il mio cibo; il catalogo è lo stesso schema che il portfolio consuma.
+
+## Stato e limiti
+
+Funzionano login, dashboard, metriche, lista anime, download, player, offline, notifiche, Foundry, Debug e l'API `/projects`. File Server, Media e Backup sono segnaposto: le schermate esistono, gli endpoint no, e preferisco dirlo invece di far finta.
+
+I prossimi passi sono i tre servizi mancanti, un packaging più comodo per macOS e Android e più test sul resolver dei media. Il progetto è attivo: la parte più recente è proprio il catalogo progetti, nato per raccontare il resto.
