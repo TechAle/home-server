@@ -16,6 +16,8 @@ const executablesDir = join(here, "services", "executables");
 
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const DEFAULT_AUTH_RATE_LIMIT = 10;
+const PROJECTS_WINDOW_MS = 15 * 60 * 1000;
+const DEFAULT_PROJECTS_RATE_LIMIT = 120;
 
 export interface CreatedApp {
   app: Express;
@@ -27,6 +29,8 @@ export interface CreateAppOptions {
   log?: Logger;
   /** Requests per 15 minutes per IP on /auth/login and /auth/register. */
   authRateLimitMax?: number;
+  /** Requests per 15 minutes per IP on /projects. */
+  projectsRateLimitMax?: number;
 }
 
 interface Configurable {
@@ -63,9 +67,15 @@ function authRateLimit(): number {
   return DEFAULT_AUTH_RATE_LIMIT;
 }
 
+function projectsRateLimit(): number {
+  const fromEnv = Number(process.env.PROJECTS_RATE_LIMIT_MAX);
+  if (Number.isInteger(fromEnv) && fromEnv > 0) return fromEnv;
+  return DEFAULT_PROJECTS_RATE_LIMIT;
+}
+
 export async function createApp(
   config: AppConfig,
-  { log = console, authRateLimitMax }: CreateAppOptions = {},
+  { log = console, authRateLimitMax, projectsRateLimitMax }: CreateAppOptions = {},
 ): Promise<CreatedApp> {
   const app = express();
   app.disable("x-powered-by");
@@ -88,6 +98,19 @@ export async function createApp(
       standardHeaders: "draft-7",
       legacyHeaders: false,
       message: { error: "Too many authentication attempts. Try again later." },
+    }),
+  );
+
+  // The catalog is public: throttle scrapers and accidental loops without
+  // hurting the portfolio, which caches the response for 5 minutes.
+  app.use(
+    "/projects",
+    rateLimit({
+      windowMs: PROJECTS_WINDOW_MS,
+      limit: projectsRateLimitMax ?? projectsRateLimit(),
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      message: { error: "Too many requests. Try again later." },
     }),
   );
 

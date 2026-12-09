@@ -583,7 +583,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
         <pre class="code"><code>Express
  → security headers (nosniff, no-store)
  → express.json (16kb)
- → rate limit su /auth/login e /auth/register
+ → rate limit su /auth/login, /auth/register e /projects
  → requireAuth (Bearer token, tranne login/register e GET /projects)
  → loader + registry
  → handler del servizio
@@ -750,7 +750,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           <table>
             <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
             <tbody>
-              <tr><td>GET</td><td><code>/projects</code></td><td><strong>pubblica</strong>; catalogo dal database, cache 5 min</td></tr>
+              <tr><td>GET</td><td><code>/projects</code></td><td><strong>pubblica</strong>; catalogo dal database, cache 5 min, rate limit 120/15 min per IP</td></tr>
               <tr><td>POST</td><td><code>/projects/sync</code></td><td>forza la sync da GitHub (richiede token)</td></tr>
             </tbody>
           </table>
@@ -813,6 +813,7 @@ npm start                # http://127.0.0.1:5000</code></pre>
               <tr><td><code>NTFY_URL</code></td><td>istanza ntfy, default <code>https://ntfy.sh</code></td></tr>
               <tr><td><code>NTFY_TOKEN</code></td><td>token per topic protetti su istanze self-hosted</td></tr>
               <tr><td><code>GITHUB_TOKEN</code></td><td>token opzionale per la sync dei progetti; alza il limite GitHub da 60 richieste/ora</td></tr>
+              <tr><td><code>PROJECTS_RATE_LIMIT_MAX</code></td><td>richieste per 15 minuti per IP su <code>/projects</code> (default 120)</td></tr>
               <tr><td><code>PROJECTS_DATABASE_PATH</code></td><td>SQLite del catalogo progetti (default <code>data/projects.db</code>)</td></tr>
             </tbody>
           </table>

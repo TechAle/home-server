@@ -303,6 +303,8 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
   15 minutes, override with `AUTH_RATE_LIMIT_MAX`). Behind a reverse proxy set
   `TRUST_PROXY=1` so `req.ip` comes from `X-Forwarded-For`; leave it unset when
   the server is reachable directly, otherwise clients could spoof the header.
+- `/projects` is rate-limited per IP (120 requests per 15 minutes, override
+  with `PROJECTS_RATE_LIMIT_MAX`); the response is also cached for 5 minutes.
 - The server listens on `0.0.0.0` by default. On a host with Caddy/nginx in
   front, run it with `HOST=127.0.0.1` so only the proxy can reach it.
 - `REGISTRATION_KEY` must be a long random string when the server is public:

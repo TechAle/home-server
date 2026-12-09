@@ -66,6 +66,7 @@ versionato; `server/.env` è ignorato da git.
 | `NTFY_TOPIC` | Topic ntfy per le notifiche push (vuoto = disattivate) |
 | `NTFY_URL` / `NTFY_TOKEN` | Istanza ntfy e token per topic protetti (default `https://ntfy.sh`) |
 | `GITHUB_TOKEN` | Token GitHub opzionale per la sync di `/projects` (alza il limite da 60 richieste/ora) |
+| `PROJECTS_RATE_LIMIT_MAX` | Richieste per 15 minuti per IP su `/projects` (default 120) |
 | `PROJECTS_DATABASE_PATH` | Catalogo progetti in SQLite (default `server/data/projects.db`) |
 
 ### Token AniList

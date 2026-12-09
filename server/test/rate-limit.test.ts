@@ -34,7 +34,11 @@ const config: AppConfig = {
   templates: join(serverRoot, "templates"),
 };
 
-const { app, registry } = await createApp(config, { log: silent, authRateLimitMax: 2 });
+const { app, registry } = await createApp(config, {
+  log: silent,
+  authRateLimitMax: 2,
+  projectsRateLimitMax: 2,
+});
 const server = app.listen(0);
 await new Promise<void>((resolve) => server.once("listening", resolve));
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -67,4 +71,15 @@ test("repeated login attempts from the same IP are throttled", async () => {
 test("protected routes are not affected by the auth limiter", async () => {
   const response = await fetch(`${base}/info`);
   assert.equal(response.status, 401);
+});
+
+test("the public projects catalog is throttled per IP", async () => {
+  assert.equal((await fetch(`${base}/projects`)).status, 200);
+  assert.equal((await fetch(`${base}/projects`)).status, 200);
+
+  const blocked = await fetch(`${base}/projects`);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get("cache-control"), "no-store");
+  const body = (await blocked.json()) as { error: string };
+  assert.match(body.error, /Too many requests/);
 });

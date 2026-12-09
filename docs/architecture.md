@@ -151,7 +151,8 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 
 `GET /projects` è l’unica API pubblica oltre a login/register: serve il
 catalogo del portfolio, salvato in `server/data/projects.db`. Durante la
-richiesta GitHub non viene mai contattato.
+richiesta GitHub non viene mai contattato. La rotta è limitata a 120
+richieste/15 minuti per IP (`PROJECTS_RATE_LIMIT_MAX`).
 
 Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `description`, `stack`, `types`, `priority`,
