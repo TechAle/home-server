@@ -194,7 +194,9 @@ in SQLite; GitHub is never called during a request.
 ```md
 ---
 name: Home Server
+tagline: Un solo posto per casa
 description: Dashboard personale per il Raspberry Pi.
+highlight: 7 servizi · 3 piattaforme
 stack: [React Native, TypeScript, Express, SQLite]
 types: [fullstack, devops]
 priority: 10
@@ -217,6 +219,8 @@ draft: false
 - `name`, `description` and `live` fall back to GitHub metadata; `priority`
   defaults to `1000` and sorts ascending; `status` falls back to
   `archived → finished`; `draft: true` removes the project.
+- `tagline` is the one-line text under the card title; `highlight` is a notable
+  fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
 - `url` is the project link: absent, it is the repository root; a path such as
   `/blob/main/src/report.pdf` (or `/tree/main/src`) is appended to the
   repository URL; an absolute `http(s)` URL is used as-is.

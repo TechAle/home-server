@@ -155,8 +155,9 @@ richiesta GitHub non viene mai contattato. La rotta è limitata a 120
 richieste/15 minuti per IP (`PROJECTS_RATE_LIMIT_MAX`).
 
 Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
-frontmatter YAML (`name`, `description`, `stack`, `types`, `priority`,
-`status`, `featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. Il corpo è
+frontmatter YAML (`name`, `tagline`, `description`, `highlight`, `stack`,
+`types`, `priority`, `status`, `featured`, `cover`, `url`, `live`, `draft`) e
+corpo Markdown. Il corpo è
 diviso sui titoli `##` in `sections` (`{id, title, markdown}`), con
 `title: null` per l’introduzione; i `##` dentro i code fence non contano.
 

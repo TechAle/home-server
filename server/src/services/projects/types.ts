@@ -21,7 +21,11 @@ export interface ProjectRecord {
   /** Immutable GitHub id: survives renames, matches rows across syncs. */
   github_id: number;
   name: string;
+  /** One-line text under the card title. */
+  tagline: string | null;
   description: string;
+  /** Notable fact for the card, e.g. "Tirocinio · Milano". */
+  highlight: string | null;
   stack: string[];
   types: string[];
   priority: number;

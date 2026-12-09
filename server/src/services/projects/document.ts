@@ -176,7 +176,9 @@ export function parseProjectFile(
   if (fm.draft === true) return null;
 
   const name = readString(fm, "name") ?? repo.name;
+  const tagline = readString(fm, "tagline") ?? null;
   const description = readString(fm, "description") ?? (repo.description ?? "").trim();
+  const highlight = readString(fm, "highlight") ?? null;
   const stack = readStringList(fm, "stack");
   const types = readStringList(fm, "types");
   const priority = readNumber(fm, "priority") ?? 1000;
@@ -192,7 +194,9 @@ export function parseProjectFile(
     id: repo.name.toLowerCase(),
     github_id: repo.id,
     name,
+    tagline,
     description,
+    highlight,
     stack,
     types,
     priority,

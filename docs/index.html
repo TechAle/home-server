@@ -729,14 +729,19 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
         <p>
           Ogni repository pubblico e non fork aderisce con un
           <code class="inline">portfolio.md</code> nella root: frontmatter YAML
-          (<code class="inline">name</code>, <code class="inline">description</code>,
+          (<code class="inline">name</code>,
+          <code class="inline">tagline</code>,
+          <code class="inline">description</code>,
+          <code class="inline">highlight</code>,
           <code class="inline">stack</code>, <code class="inline">types</code>,
           <code class="inline">priority</code>, <code class="inline">status</code>,
           <code class="inline">featured</code>, <code class="inline">cover</code>,
           <code class="inline">url</code>, <code class="inline">live</code>,
           <code class="inline">draft</code>) e corpo
           Markdown diviso in <code class="inline">sections</code> sui titoli
-          <code class="inline">##</code>. <code class="inline">url</code> è il link
+          <code class="inline">##</code>. <code class="inline">tagline</code> è la
+          riga breve sotto il titolo, <code class="inline">highlight</code> una
+          particolarità come “Tirocinio · Milano”. <code class="inline">url</code> è il link
           del progetto: assente = radice della repo, un path come
           <code class="inline">/blob/main/src/report.pdf</code> viene appeso all’URL
           della repo, un URL assoluto resta com’è. La sync parte al boot se il catalogo è più

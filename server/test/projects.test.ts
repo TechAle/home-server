@@ -1,5 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Database from "better-sqlite3";
 import type { ProjectsConfig } from "../src/config.js";
 import type { Logger } from "../src/registry.js";
 import {
@@ -39,7 +43,9 @@ function record(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     id: "home-server",
     github_id: 1,
     name: "Home Server",
+    tagline: null,
     description: "Dashboard",
+    highlight: null,
     stack: ["TypeScript", "React Native"],
     types: ["fullstack"],
     priority: 10,
@@ -124,7 +130,9 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   const raw = [
     "---",
     "name: Portfolio",
+    "tagline: Safety-critical validation platform",
     "description: Un'API per i miei progetti",
+    "highlight: Tirocinio · Milano",
     "stack: [TypeScript, Express]",
     "types: backend",
     "priority: 5",
@@ -143,7 +151,9 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   assert.equal(project.id, "home-server");
   assert.equal(project.github_id, 1);
   assert.equal(project.name, "Portfolio");
+  assert.equal(project.tagline, "Safety-critical validation platform");
   assert.equal(project.description, "Un'API per i miei progetti");
+  assert.equal(project.highlight, "Tirocinio · Milano");
   assert.deepEqual(project.stack, ["TypeScript", "Express"]);
   assert.deepEqual(project.types, ["backend"]); // a comma string is accepted
   assert.equal(project.priority, 5);
@@ -216,6 +226,8 @@ test("store replaces rows, keeps child order and survives a rename", () => {
       id: "alpha",
       github_id: 1,
       priority: 2,
+      tagline: "Tagline alpha",
+      highlight: "45k LOC · 56 stelle",
       stack: ["TypeScript", "React Native"],
       types: ["web"],
       sections: [
@@ -229,6 +241,8 @@ test("store replaces rows, keeps child order and survives a rename", () => {
 
   let rows = store.list();
   assert.deepEqual(rows.map((row) => row.id), ["beta", "alpha"]); // priority asc
+  assert.equal(rows[1].tagline, "Tagline alpha");
+  assert.equal(rows[1].highlight, "45k LOC · 56 stelle");
   assert.deepEqual(rows[1].stack, ["TypeScript", "React Native"]);
   assert.deepEqual(rows[1].sections.map((section) => section.id), ["uno", "due"]);
 
@@ -263,6 +277,47 @@ test("store exposes sync state", () => {
   assert.equal(store.state().last_success_at, "2026-12-09T10:00:00.000Z");
   assert.equal(store.state().repo_count, 2);
   store.close();
+});
+
+test("store migrates a catalog created before tagline and highlight", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "home-server-projects-migrate-"));
+  const path = join(dir, "projects.db");
+  try {
+    const legacy = new Database(path);
+    legacy.exec(`
+      CREATE TABLE projects (
+        id          TEXT    PRIMARY KEY,
+        github_id   INTEGER NOT NULL UNIQUE,
+        name        TEXT    NOT NULL,
+        description TEXT    NOT NULL DEFAULT '',
+        priority    INTEGER NOT NULL DEFAULT 1000,
+        status      TEXT    NOT NULL DEFAULT 'active',
+        featured    INTEGER NOT NULL DEFAULT 0,
+        cover       TEXT,
+        url         TEXT    NOT NULL,
+        homepage    TEXT,
+        stars       INTEGER NOT NULL DEFAULT 0,
+        language    TEXT,
+        pushed_at   TEXT,
+        synced_at   TEXT    NOT NULL
+      );
+    `);
+    legacy.close();
+
+    const store = createProjectsStore(path);
+    try {
+      store.replaceAll([
+        record({ tagline: "Tagline", highlight: "45k LOC · 56 stelle" }),
+      ]);
+      const [row] = store.list();
+      assert.equal(row.tagline, "Tagline");
+      assert.equal(row.highlight, "45k LOC · 56 stelle");
+    } finally {
+      store.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 function serviceConfig(): ProjectsConfig {

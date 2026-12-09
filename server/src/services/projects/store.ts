@@ -28,7 +28,9 @@ interface ProjectRow {
   id: string;
   github_id: number;
   name: string;
+  tagline: string | null;
   description: string;
+  highlight: string | null;
   priority: number;
   status: ProjectStatus;
   featured: number;
@@ -61,7 +63,9 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
       id          TEXT    PRIMARY KEY,
       github_id   INTEGER NOT NULL UNIQUE,
       name        TEXT    NOT NULL,
+      tagline     TEXT,
       description TEXT    NOT NULL DEFAULT '',
+      highlight   TEXT,
       priority    INTEGER NOT NULL DEFAULT 1000,
       status      TEXT    NOT NULL DEFAULT 'active'
                           CHECK (status IN ('active', 'finished', 'paused')),
@@ -129,22 +133,34 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
     CREATE INDEX IF NOT EXISTS sections_project ON sections (project_id, position);
   `);
 
+  // Older catalogs lack these columns; SQLite has no ADD COLUMN IF NOT EXISTS.
+  const ensureColumn = (table: string, column: string, type: string): void => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!columns.some((entry) => entry.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
+  };
+  ensureColumn("projects", "tagline", "TEXT");
+  ensureColumn("projects", "highlight", "TEXT");
+
   const statements = {
     githubIds: db.prepare("SELECT github_id FROM projects"),
     deleteByGithubId: db.prepare("DELETE FROM projects WHERE github_id = ?"),
     deleteCollision: db.prepare("DELETE FROM projects WHERE id = ? AND github_id <> ?"),
     upsertProject: db.prepare(`
       INSERT INTO projects (
-        id, github_id, name, description, priority, status, featured, cover,
+        id, github_id, name, tagline, description, highlight, priority, status, featured, cover,
         url, homepage, stars, language, pushed_at, synced_at
       ) VALUES (
-        @id, @github_id, @name, @description, @priority, @status, @featured, @cover,
+        @id, @github_id, @name, @tagline, @description, @highlight, @priority, @status, @featured, @cover,
         @url, @homepage, @stars, @language, @pushed_at, @synced_at
       )
       ON CONFLICT(github_id) DO UPDATE SET
         id = excluded.id,
         name = excluded.name,
+        tagline = excluded.tagline,
         description = excluded.description,
+        highlight = excluded.highlight,
         priority = excluded.priority,
         status = excluded.status,
         featured = excluded.featured,
@@ -232,7 +248,9 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           id: project.id,
           github_id: project.github_id,
           name: project.name,
+          tagline: project.tagline,
           description: project.description,
+          highlight: project.highlight,
           priority: project.priority,
           status: project.status,
           featured: project.featured ? 1 : 0,
@@ -312,7 +330,9 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           id: row.id,
           github_id: row.github_id,
           name: row.name,
+          tagline: row.tagline,
           description: row.description,
+          highlight: row.highlight,
           stack: [],
           types: [],
           priority: row.priority,
