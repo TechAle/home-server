@@ -1,8 +1,8 @@
 ---
 name: Home Server
-tagline: Un solo posto per casa
+tagline: Backend Node + client React Native
 description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo Foundry.
-highlight: 7 servizi · 3 piattaforme
+highlight: Servizi dinamici, multiplatform
 stack:
   - React Native
   - TypeScript
