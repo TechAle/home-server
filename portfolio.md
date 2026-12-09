@@ -15,6 +15,7 @@ stack:
   - Linux
   - Python
   - Flask
+languages: [TypeScript, JavaScript, Python]
 types: [fullstack, mobile, backend, devops, API, frontend]
 priority: 1
 status: active

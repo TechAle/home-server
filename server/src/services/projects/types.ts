@@ -27,6 +27,7 @@ export interface ProjectRecord {
   /** Notable fact for the card, e.g. "Tirocinio · Milano". */
   highlight: string | null;
   stack: string[];
+  languages: string[];
   types: string[];
   priority: number;
   status: ProjectStatus;

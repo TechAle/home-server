@@ -180,6 +180,7 @@ export function parseProjectFile(
   const description = readString(fm, "description") ?? (repo.description ?? "").trim();
   const highlight = readString(fm, "highlight") ?? null;
   const stack = readStringList(fm, "stack");
+  const languages = readStringList(fm, "languages");
   const types = readStringList(fm, "types");
   const priority = readNumber(fm, "priority") ?? 1000;
   const featured = readBoolean(fm, "featured") ?? false;
@@ -198,6 +199,7 @@ export function parseProjectFile(
     description,
     highlight,
     stack,
+    languages,
     types,
     priority,
     status: readStatus(fm, repo.archived),

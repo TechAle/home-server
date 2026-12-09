@@ -107,6 +107,20 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
       PRIMARY KEY (project_id, type_id)
     );
 
+    CREATE TABLE IF NOT EXISTS languages (
+      id   INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT    NOT NULL UNIQUE,
+      name TEXT    NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS project_languages (
+      project_id  TEXT    NOT NULL
+                          REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE,
+      language_id INTEGER NOT NULL REFERENCES languages(id) ON DELETE CASCADE,
+      position    INTEGER NOT NULL,
+      PRIMARY KEY (project_id, language_id)
+    );
+
     CREATE TABLE IF NOT EXISTS sections (
       project_id TEXT    NOT NULL
                            REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -130,6 +144,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
     CREATE INDEX IF NOT EXISTS projects_order ON projects (priority, name COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS project_stacks_stack ON project_stacks (stack_id);
     CREATE INDEX IF NOT EXISTS project_types_type ON project_types (type_id);
+    CREATE INDEX IF NOT EXISTS project_languages_language ON project_languages (language_id);
     CREATE INDEX IF NOT EXISTS sections_project ON sections (project_id, position);
   `);
 
@@ -175,6 +190,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
     deleteSections: db.prepare("DELETE FROM sections WHERE project_id = ?"),
     deleteStacks: db.prepare("DELETE FROM project_stacks WHERE project_id = ?"),
     deleteTypes: db.prepare("DELETE FROM project_types WHERE project_id = ?"),
+    deleteLanguages: db.prepare("DELETE FROM project_languages WHERE project_id = ?"),
     insertSection: db.prepare(`
       INSERT INTO sections (project_id, slug, title, markdown, position)
       VALUES (?, ?, ?, ?, ?)
@@ -187,19 +203,30 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
       INSERT INTO types (slug, name) VALUES (?, ?)
       ON CONFLICT(slug) DO UPDATE SET name = excluded.name
     `),
+    seedLanguage: db.prepare(`
+      INSERT INTO languages (slug, name) VALUES (?, ?)
+      ON CONFLICT(slug) DO UPDATE SET name = excluded.name
+    `),
     findStack: db.prepare("SELECT id FROM stacks WHERE slug = ?"),
     findType: db.prepare("SELECT id FROM types WHERE slug = ?"),
+    findLanguage: db.prepare("SELECT id FROM languages WHERE slug = ?"),
     linkStack: db.prepare(`
       INSERT INTO project_stacks (project_id, stack_id, position) VALUES (?, ?, ?)
     `),
     linkType: db.prepare(`
       INSERT INTO project_types (project_id, type_id, position) VALUES (?, ?, ?)
     `),
+    linkLanguage: db.prepare(`
+      INSERT INTO project_languages (project_id, language_id, position) VALUES (?, ?, ?)
+    `),
     dropOrphanStacks: db.prepare(
       "DELETE FROM stacks WHERE id NOT IN (SELECT stack_id FROM project_stacks)",
     ),
     dropOrphanTypes: db.prepare(
       "DELETE FROM types WHERE id NOT IN (SELECT type_id FROM project_types)",
+    ),
+    dropOrphanLanguages: db.prepare(
+      "DELETE FROM languages WHERE id NOT IN (SELECT language_id FROM project_languages)",
     ),
     selectProjects: db.prepare(`
       SELECT * FROM projects ORDER BY priority ASC, name COLLATE NOCASE ASC
@@ -215,6 +242,12 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
       FROM project_types pt
       JOIN types t ON t.id = pt.type_id
       ORDER BY pt.project_id, pt.position
+    `),
+    selectLanguages: db.prepare(`
+      SELECT pl.project_id, l.name
+      FROM project_languages pl
+      JOIN languages l ON l.id = pl.language_id
+      ORDER BY pl.project_id, pl.position
     `),
     selectSections: db.prepare(`
       SELECT project_id, slug, title, markdown
@@ -266,6 +299,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
         statements.deleteSections.run(project.id);
         statements.deleteStacks.run(project.id);
         statements.deleteTypes.run(project.id);
+        statements.deleteLanguages.run(project.id);
 
         project.sections.forEach((section, position) => {
           statements.insertSection.run(
@@ -300,10 +334,23 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           statements.linkType.run(project.id, row.id, typePosition);
           typePosition += 1;
         }
+
+        const seenLanguages = new Set<string>();
+        let languagePosition = 0;
+        for (const name of project.languages) {
+          const key = nameKey(name);
+          if (!key || seenLanguages.has(key)) continue;
+          seenLanguages.add(key);
+          statements.seedLanguage.run(key, name.trim());
+          const row = statements.findLanguage.get(key) as { id: number };
+          statements.linkLanguage.run(project.id, row.id, languagePosition);
+          languagePosition += 1;
+        }
       }
 
       statements.dropOrphanStacks.run();
       statements.dropOrphanTypes.run();
+      statements.dropOrphanLanguages.run();
       return removed;
     },
   );
@@ -334,6 +381,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           description: row.description,
           highlight: row.highlight,
           stack: [],
+          languages: [],
           types: [],
           priority: row.priority,
           status: row.status,
@@ -360,6 +408,12 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
         name: string;
       }>) {
         projects.get(row.project_id)?.types.push(row.name);
+      }
+      for (const row of statements.selectLanguages.all() as Array<{
+        project_id: string;
+        name: string;
+      }>) {
+        projects.get(row.project_id)?.languages.push(row.name);
       }
       for (const row of statements.selectSections.all() as Array<{
         project_id: string;

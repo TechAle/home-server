@@ -198,6 +198,7 @@ tagline: Un solo posto per casa
 description: Dashboard personale per il Raspberry Pi.
 highlight: 7 servizi · 3 piattaforme
 stack: [React Native, TypeScript, Express, SQLite]
+languages: [TypeScript, JavaScript, Python]
 types: [fullstack, devops]
 priority: 10
 status: active          # active | finished | paused
@@ -221,6 +222,8 @@ draft: false
   `archived → finished`; `draft: true` removes the project.
 - `tagline` is the one-line text under the card title; `highlight` is a notable
   fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
+- `stack` lists the technologies, `languages` the programming languages
+  (`TypeScript`, `JavaScript`, `Python`, …): they are separate lists.
 - `url` is the project link: absent, it is the repository root; a path such as
   `/blob/main/src/report.pdf` (or `/tree/main/src`) is appended to the
   repository URL; an absolute `http(s)` URL is used as-is.

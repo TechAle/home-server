@@ -47,6 +47,7 @@ function record(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     description: "Dashboard",
     highlight: null,
     stack: ["TypeScript", "React Native"],
+    languages: [],
     types: ["fullstack"],
     priority: 10,
     status: "active",
@@ -134,6 +135,7 @@ test("parseProjectFile applies defaults and frontmatter", () => {
     "description: Un'API per i miei progetti",
     "highlight: Tirocinio · Milano",
     "stack: [TypeScript, Express]",
+    "languages: [TypeScript, Python]",
     "types: backend",
     "priority: 5",
     "status: paused",
@@ -155,6 +157,7 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   assert.equal(project.description, "Un'API per i miei progetti");
   assert.equal(project.highlight, "Tirocinio · Milano");
   assert.deepEqual(project.stack, ["TypeScript", "Express"]);
+  assert.deepEqual(project.languages, ["TypeScript", "Python"]);
   assert.deepEqual(project.types, ["backend"]); // a comma string is accepted
   assert.equal(project.priority, 5);
   assert.equal(project.status, "paused");
@@ -229,6 +232,7 @@ test("store replaces rows, keeps child order and survives a rename", () => {
       tagline: "Tagline alpha",
       highlight: "45k LOC · 56 stelle",
       stack: ["TypeScript", "React Native"],
+      languages: ["TypeScript", "Python"],
       types: ["web"],
       sections: [
         { id: "uno", title: "Uno", markdown: "a" },
@@ -244,6 +248,7 @@ test("store replaces rows, keeps child order and survives a rename", () => {
   assert.equal(rows[1].tagline, "Tagline alpha");
   assert.equal(rows[1].highlight, "45k LOC · 56 stelle");
   assert.deepEqual(rows[1].stack, ["TypeScript", "React Native"]);
+  assert.deepEqual(rows[1].languages, ["TypeScript", "Python"]);
   assert.deepEqual(rows[1].sections.map((section) => section.id), ["uno", "due"]);
 
   // Same GitHub id, new repository name: one row, cascaded children.
