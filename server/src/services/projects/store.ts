@@ -41,13 +41,6 @@ interface ProjectRow {
   synced_at: string;
 }
 
-const EMPTY_STATE: SyncState = {
-  last_attempt_at: null,
-  last_success_at: null,
-  last_error: null,
-  repo_count: 0,
-};
-
 /** Key used to deduplicate a technology across projects, symbols preserved. */
 function nameKey(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -298,10 +291,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
   );
 
   function state(): SyncState {
-    const row = statements.selectState.get() as
-      | (SyncState & { id: number })
-      | undefined;
-    if (!row) return { ...EMPTY_STATE };
+    const row = statements.selectState.get() as SyncState;
     return {
       last_attempt_at: row.last_attempt_at,
       last_success_at: row.last_success_at,

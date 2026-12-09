@@ -200,9 +200,9 @@ export function parseProjectFile(
     cover,
     url: repo.html_url,
     homepage,
-    stars: Number.isFinite(repo.stargazers_count) ? repo.stargazers_count : 0,
-    language: repo.language ?? null,
-    pushed_at: repo.pushed_at ?? null,
+    stars: repo.stargazers_count,
+    language: repo.language,
+    pushed_at: repo.pushed_at,
     synced_at: syncedAt,
     sections: splitSections(body),
   };
@@ -219,8 +219,8 @@ function readStatus(fm: Record<string, unknown>, archived: boolean): ProjectStat
     }
     return value as ProjectStatus;
   }
+  // `finished: true` is the spelling used before the status enum.
   if (fm.finished === true) return "finished";
-  if (fm.paused === true) return "paused";
   return archived ? "finished" : "active";
 }
 
