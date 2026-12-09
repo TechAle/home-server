@@ -36,6 +36,11 @@ npm start   # oppure la run configuration "Server: Node"
 
 Il server parte su `http://127.0.0.1:5000`. Per il reload automatico usa `npm run dev`.
 
+`GET /projects` è pubblico e serve il catalogo del portfolio (sync giornaliera
+da GitHub, SQLite in `server/data/projects.db`); `POST /projects/sync` richiede
+il token. Il formato del file per repo è in
+[`docs/architecture.md`](docs/architecture.md#6b-catalogo-progetti).
+
 ### Docker
 
 ```sh
@@ -60,6 +65,8 @@ versionato; `server/.env` è ignorato da git.
 | `REGISTRATION_KEY` | Una stringa lunga a tua scelta: serve per registrare un utente (vuota = registrazione disattivata) |
 | `NTFY_TOPIC` | Topic ntfy per le notifiche push (vuoto = disattivate) |
 | `NTFY_URL` / `NTFY_TOKEN` | Istanza ntfy e token per topic protetti (default `https://ntfy.sh`) |
+| `GITHUB_TOKEN` | Token GitHub opzionale per la sync di `/projects` (alza il limite da 60 richieste/ora) |
+| `PROJECTS_DATABASE_PATH` | Catalogo progetti in SQLite (default `server/data/projects.db`) |
 
 ### Token AniList
 

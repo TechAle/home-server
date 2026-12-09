@@ -1,6 +1,6 @@
 /**
  * Express guard: every route loaded after this middleware needs a valid
- * session token, except the two public auth routes.
+ * session token, except the public routes listed below.
  *
  * The client sends it as `Authorization: Bearer <token>`.
  */
@@ -8,16 +8,30 @@ import type { NextFunction, Request, Response } from "express";
 import { verifyDownload } from "../anime/download-token.js";
 import { authenticate } from "./index.js";
 
-const PUBLIC_PATHS = new Set([
-  "/auth/login",
-  "/auth/register",
-  "/anilist/oauth/callback",
-]);
+const PUBLIC_ROUTES = new Map<string, Set<string>>();
+
+function allow(method: string, path: string): void {
+  const methods = PUBLIC_ROUTES.get(path) ?? new Set<string>();
+  methods.add(method);
+  PUBLIC_ROUTES.set(path, methods);
+}
+
+allow("POST", "/auth/login");
+allow("POST", "/auth/register");
+allow("GET", "/anilist/oauth/callback");
+// The portfolio catalog is public; its sync endpoint is not.
+allow("GET", "/projects");
 
 /** Express routes ignore case and a trailing slash; the guard must too. */
 function publicPath(path: string): string {
   const normalized = path.replace(/\/+$/, "").toLowerCase();
   return normalized || "/";
+}
+
+function isPublic(method: string, path: string): boolean {
+  // Express serves HEAD from a GET handler.
+  const normalizedMethod = method === "HEAD" ? "GET" : method;
+  return PUBLIC_ROUTES.get(publicPath(path))?.has(normalizedMethod) ?? false;
 }
 
 export function bearerToken(req: Request): string {
@@ -28,7 +42,7 @@ export function bearerToken(req: Request): string {
 
 export function requireAuth() {
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (PUBLIC_PATHS.has(publicPath(req.path))) {
+    if (isPublic(req.method, req.path)) {
       next();
       return;
     }

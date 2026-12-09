@@ -7,7 +7,7 @@ import rateLimit from "express-rate-limit";
 import { join } from "node:path";
 import { loadExecutables, type LoadedService } from "./loader.js";
 import { createRegistry, type Logger, type Registry } from "./registry.js";
-import type { AppConfig } from "./config.js";
+import type { AppConfig, ProjectsConfig } from "./config.js";
 import { configureAuth } from "./services/auth/index.js";
 import { requireAuth } from "./services/auth/middleware.js";
 
@@ -35,6 +35,14 @@ interface Configurable {
 
 function isConfigurable(value: object): value is Configurable {
   return "configure" in value && typeof value.configure === "function";
+}
+
+interface ProjectsConfigurable {
+  configureProjects(projects: ProjectsConfig, log: Logger): unknown;
+}
+
+function isProjectsConfigurable(value: object): value is ProjectsConfigurable {
+  return "configureProjects" in value && typeof value.configureProjects === "function";
 }
 
 /**
@@ -101,6 +109,7 @@ export async function createApp(
     setup(instance) {
       // Services that need configuration expose `configure` (AnilistManager).
       if (isConfigurable(instance)) instance.configure(config.anilist, log);
+      if (isProjectsConfigurable(instance)) instance.configureProjects(config.projects, log);
     },
   });
 

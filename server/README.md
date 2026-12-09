@@ -181,6 +181,57 @@ answers `401` without a valid key.
 - **Registration**: disabled when `REGISTRATION_KEY` is empty; the key is read
   from `.env` only, never from the repository.
 
+## Projects catalog
+
+`GET /projects` is the public portfolio endpoint. It serves the catalog stored
+in SQLite; GitHub is never called during a request.
+
+- Every **public, non-fork** repository of the configured GitHub user can opt
+  in with a `portfolio.md` file at its root. Repositories without the file are
+  ignored (and removed from the catalog if they had one before).
+- The file is YAML frontmatter plus a Markdown body:
+
+```md
+---
+name: Home Server
+description: Dashboard personale per il Raspberry Pi.
+stack: [React Native, TypeScript, Express, SQLite]
+types: [fullstack, devops]
+priority: 10
+status: active          # active | finished | paused
+featured: true
+cover: https://example.com/cover.png
+live: https://example.com
+draft: false
+---
+
+## Il problema
+
+...
+
+## Come funziona
+
+...
+```
+
+- `name`, `description` and `live` fall back to GitHub metadata; `priority`
+  defaults to `1000` and sorts ascending; `status` falls back to
+  `archived → finished`; `draft: true` removes the project.
+- The body is split on `##` headings into `sections` (`{ id, title, markdown }`,
+  `title: null` for the intro). Headings inside fenced code blocks are ignored.
+- Sync runs at boot when the last success is older than 24h, then every 24h
+  through `scheduledTask`; short-lived containers cannot skip it. A failed
+  repository fetch keeps the previous row, a `404` removes it, and a failed
+  repository list leaves the whole catalog untouched.
+- `GET /projects` is public and cacheable (`public, max-age=300`) with
+  `Access-Control-Allow-Origin: *`, so a portfolio on another origin can read
+  it.
+- `POST /projects/sync` is protected and forces a sync (useful after publishing
+  a project).
+- `GITHUB_TOKEN` is optional: it raises the 60 requests/hour limit of the
+  unauthenticated GitHub API. The catalog lives in `server/data/projects.db`
+  (`PROJECTS_DATABASE_PATH` moves it).
+
 ## Docker
 
 ```sh
@@ -280,8 +331,11 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
 | GET | `/foundry/status` | FoundryManager |
 | POST | `/foundry/start` | FoundryManager |
 | POST | `/foundry/restart` | FoundryManager |
+| GET | `/projects` | ProjectsManager (public) |
+| POST | `/projects/sync` | ProjectsManager |
 
-Every row below `/admin` except `/auth/login` and `/auth/register` requires
+Every row below `/admin` except the public routes (`/auth/login`,
+`/auth/register`, `/anilist/oauth/callback` and `GET /projects`) requires
 `Authorization: Bearer <token>`; the three HTML pages (`/`, `/unsubscribe`,
 `/admin`) stay public.
 

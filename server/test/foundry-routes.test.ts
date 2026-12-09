@@ -52,6 +52,12 @@ const config: AppConfig = {
     registrationKey,
     sessionTtlDays: 30,
   },
+  projects: {
+    user: "",
+    file: "portfolio.md",
+    token: "",
+    databasePath: join(dataDir, "projects.db"),
+  },
   templates: join(serverRoot, "templates"),
 };
 

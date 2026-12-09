@@ -1,0 +1,65 @@
+/** Types shared by the GitHub reader, the SQLite store and the /projects API. */
+
+export type ProjectStatus = "active" | "finished" | "paused";
+
+export const PROJECT_STATUSES: readonly ProjectStatus[] = ["active", "finished", "paused"];
+
+/** A `##` block of the project file. `title` is null for the intro. */
+export interface ProjectSection {
+  id: string;
+  title: string | null;
+  markdown: string;
+}
+
+/**
+ * One catalog entry. Columns are snake_case because they map 1:1 to the
+ * SQLite schema and to the public JSON.
+ */
+export interface ProjectRecord {
+  /** Repository name, lowercased: the public id and URL segment. */
+  id: string;
+  /** Immutable GitHub id: survives renames, matches rows across syncs. */
+  github_id: number;
+  name: string;
+  description: string;
+  stack: string[];
+  types: string[];
+  priority: number;
+  status: ProjectStatus;
+  featured: boolean;
+  cover: string | null;
+  url: string;
+  homepage: string | null;
+  stars: number;
+  language: string | null;
+  pushed_at: string | null;
+  /** When this row was last read from GitHub (ISO 8601, TEXT in SQLite). */
+  synced_at: string;
+  sections: ProjectSection[];
+}
+
+/**
+ * Public JSON: the internal `github_id` and `synced_at` stay in SQLite.
+ */
+export type PublicProject = Omit<ProjectRecord, "github_id" | "synced_at">;
+
+export interface SyncState {
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  repo_count: number;
+}
+
+export interface ProjectsCatalog {
+  /** Last successful sync, or null before the first one. */
+  updated_at: string | null;
+  projects: PublicProject[];
+}
+
+export interface SyncSummary {
+  synced: boolean;
+  count: number;
+  removed: number;
+  skipped: string[];
+  synced_at: string | null;
+}

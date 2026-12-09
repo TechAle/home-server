@@ -99,6 +99,10 @@ flowchart LR
     NC["PUT /notifications/config"]
     NCH["POST /notifications/check"]
   end
+  subgraph Projects["Progetti"]
+    P["GET /projects\npubblico"]
+    PS["POST /projects/sync"]
+  end
 ```
 
 Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
@@ -108,6 +112,7 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 | Dato | Dove |
 |---|---|
 | Utenti e sessioni | SQLite `server/data/home-server.db` |
+| Catalogo progetti | SQLite `server/data/projects.db` |
 | Video scaricati | dispositivo: `<DocumentDir>/downloads` |
 | Coda/posizioni download | AsyncStorage (macOS/Android) |
 | Timestamp skip | job del download + AsyncStorage |
@@ -139,8 +144,26 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
   allo stesso topic su macOS/Android.
 - Il topic è modificabile da **Debug** → **Topic ntfy** e ha priorità sul
   default del `.env`; vuoto = ntfy disattivato.
-- Su ntfy.sh il topic è pubblico: per privacy usare un'istanza self-hosted con
+- Su ntfy.sh il topic è pubblico: per privacy usare un’istanza self-hosted con
   `NTFY_TOKEN`.
+
+## 6b. Catalogo progetti
+
+`GET /projects` è l’unica API pubblica oltre a login/register: serve il
+catalogo del portfolio, salvato in `server/data/projects.db`. Durante la
+richiesta GitHub non viene mai contattato.
+
+Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
+frontmatter YAML (`name`, `description`, `stack`, `types`, `priority`,
+`status`, `featured`, `cover`, `live`, `draft`) e corpo Markdown. Il corpo è
+diviso sui titoli `##` in `sections` (`{id, title, markdown}`), con
+`title: null` per l’introduzione; i `##` dentro i code fence non contano.
+
+La sync parte al boot se l’ultimo successo è più vecchio di 24 ore, poi ogni
+24 ore con `scheduledTask`: un container riavviato spesso non salta il turno.
+Un errore sul singolo repo conserva la riga precedente, un file sparito la
+elimina, un errore sulla lista repo lascia il catalogo intatto.
+`POST /projects/sync` è protetta da token e forza l’aggiornamento.
 
 ## 7. Client: componenti e flussi
 

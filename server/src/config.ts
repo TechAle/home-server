@@ -27,9 +27,21 @@ export interface AuthConfig {
   sessionTtlDays: number;
 }
 
+export interface ProjectsConfig {
+  /** GitHub login whose public repositories become the catalog. */
+  user: string;
+  /** File read from every repository root. */
+  file: string;
+  /** Optional token: raises the 60 req/h unauthenticated GitHub limit. */
+  token: string;
+  /** SQLite file holding the portfolio catalog. */
+  databasePath: string;
+}
+
 export interface AppConfig {
   anilist: AniListConfig;
   auth: AuthConfig;
+  projects: ProjectsConfig;
   templates: string;
 }
 
@@ -38,6 +50,10 @@ interface ConfigurationFile {
     api?: string;
     clientId?: string;
     redirectUri?: string;
+  };
+  github?: {
+    user?: string;
+    portfolioFile?: string;
   };
 }
 
@@ -64,6 +80,14 @@ export async function loadConfiguration(root: string = serverRoot): Promise<AppC
       databasePath: (process.env.DATABASE_PATH ?? "").trim() || join(root, "data", "home-server.db"),
       registrationKey: (process.env.REGISTRATION_KEY ?? "").trim(),
       sessionTtlDays: positiveNumber(process.env.SESSION_TTL_DAYS, 30),
+    },
+    projects: {
+      user: (config.github?.user ?? "").trim(),
+      file: (config.github?.portfolioFile ?? "portfolio.md").trim() || "portfolio.md",
+      token: (process.env.GITHUB_TOKEN ?? "").trim(),
+      databasePath:
+        (process.env.PROJECTS_DATABASE_PATH ?? "").trim() ||
+        join(root, "data", "projects.db"),
     },
     templates: join(root, "templates"),
   };

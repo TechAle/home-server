@@ -584,7 +584,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
  → security headers (nosniff, no-store)
  → express.json (16kb)
  → rate limit su /auth/login e /auth/register
- → requireAuth (Bearer token, tranne login/register)
+ → requireAuth (Bearer token, tranne login/register e GET /projects)
  → loader + registry
  → handler del servizio
  → JSON / 204 / errore { error }</code></pre>
@@ -599,6 +599,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
               <tr><td>Auth manager</td><td>registrazione, login, logout, sessione</td></tr>
               <tr><td>Computer manager</td><td>CPU, RAM, temperatura, info sistema</td></tr>
               <tr><td>Foundry manager</td><td>status/start/restart tramite helper sul host</td></tr>
+              <tr><td>Projects manager</td><td>catalogo GitHub → SQLite; sync al boot e ogni 24 ore; API pubblica</td></tr>
               <tr><td>Notifications manager</td><td>ntfy: test, stato, topic a runtime; controllo orario degli episodi</td></tr>
             </tbody>
           </table>
@@ -626,6 +627,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
             <thead><tr><th>Dato</th><th>Percorso</th></tr></thead>
             <tbody>
               <tr><td>Database SQLite</td><td><code>server/data/home-server.db</code></td></tr>
+              <tr><td>Catalogo progetti</td><td><code>server/data/projects.db</code></td></tr>
               <tr><td>Download legacy</td><td><code>server/data/downloads</code></td></tr>
               <tr><td>Segreti</td><td><code>server/.env</code> (ignorato da git)</td></tr>
               <tr><td>Config non segreta</td><td><code>server/configuration.json</code></td></tr>
@@ -643,7 +645,8 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
         <p>
           Base URL: <code class="inline">http://127.0.0.1:5000</code> in locale,
           <code class="inline">https://raspale.duckdns.org</code> in remoto.
-          Tutte le rotte tranne login/register richiedono
+          Tutte le rotte tranne login/register e
+          <code class="inline">GET /projects</code> richiedono
           <code class="inline">Authorization: Bearer &lt;token&gt;</code>.
         </p>
 
@@ -722,6 +725,33 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           </table>
         </div>
 
+        <h3>Progetti</h3>
+        <p>
+          Ogni repository pubblico e non fork aderisce con un
+          <code class="inline">portfolio.md</code> nella root: frontmatter YAML
+          (<code class="inline">name</code>, <code class="inline">description</code>,
+          <code class="inline">stack</code>, <code class="inline">types</code>,
+          <code class="inline">priority</code>, <code class="inline">status</code>,
+          <code class="inline">featured</code>, <code class="inline">cover</code>,
+          <code class="inline">live</code>, <code class="inline">draft</code>) e corpo
+          Markdown diviso in <code class="inline">sections</code> sui titoli
+          <code class="inline">##</code>. La sync parte al boot se il catalogo è più
+          vecchio di 24 ore, poi ogni 24 ore; i dati stanno in
+          <code class="inline">server/data/projects.db</code>. La risposta pubblica
+          ha CORS aperto (<code class="inline">Access-Control-Allow-Origin: *</code>)
+          e cache di 5 minuti, così anche un portfolio su un altro dominio può
+          leggerla.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/projects</code></td><td><strong>pubblica</strong>; catalogo dal database, cache 5 min</td></tr>
+              <tr><td>POST</td><td><code>/projects/sync</code></td><td>forza la sync da GitHub (richiede token)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h3>Esempi</h3>
         <pre class="code"><code># login
 curl -s http://127.0.0.1:5000/auth/login \
@@ -734,7 +764,10 @@ curl -s http://127.0.0.1:5000/anime/media \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://www.animesaturn.net/anime/.../ep-1"}'
 
-# errori
+# catalogo portfolio (pubblico)
+curl -s http://127.0.0.1:5000/projects
+
+# errore
 { "error": "Missing API key." }        # 401
 { "error": "Internal error" }          # 500
 </code></pre>
@@ -775,9 +808,16 @@ npm start                # http://127.0.0.1:5000</code></pre>
               <tr><td><code>NTFY_TOPIC</code></td><td>topic ntfy di default; vuoto = notifiche disattivate (modificabile da Debug)</td></tr>
               <tr><td><code>NTFY_URL</code></td><td>istanza ntfy, default <code>https://ntfy.sh</code></td></tr>
               <tr><td><code>NTFY_TOKEN</code></td><td>token per topic protetti su istanze self-hosted</td></tr>
+              <tr><td><code>GITHUB_TOKEN</code></td><td>token opzionale per la sync dei progetti; alza il limite GitHub da 60 richieste/ora</td></tr>
+              <tr><td><code>PROJECTS_DATABASE_PATH</code></td><td>SQLite del catalogo progetti (default <code>data/projects.db</code>)</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="muted">
+          La sync legge <code class="inline">github.user</code> e
+          <code class="inline">github.portfolioFile</code> da
+          <code>server/configuration.json</code>.
+        </p>
 
         <h3>Client macOS</h3>
         <pre class="code"><code>cd client

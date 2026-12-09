@@ -1,0 +1,386 @@
+/**
+ * SQLite catalog. One row per repository, plus normalized stack/type tables
+ * and one row per Markdown section.
+ *
+ * The store is replaced inside a transaction, so readers always see either the
+ * previous catalog or the new one. Rows whose fetch failed are left untouched
+ * by the sync (see `keepGithubIds`).
+ */
+import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import type {
+  ProjectRecord,
+  ProjectStatus,
+  SyncState,
+} from "./types.js";
+
+export interface ProjectsStore {
+  /** Upsert `projects` and delete rows not present in `projects`/`keepGithubIds`. */
+  replaceAll(projects: readonly ProjectRecord[], keepGithubIds?: Iterable<number>): number;
+  list(): ProjectRecord[];
+  state(): SyncState;
+  setState(patch: Partial<SyncState>): void;
+  close(): void;
+}
+
+interface ProjectRow {
+  id: string;
+  github_id: number;
+  name: string;
+  description: string;
+  priority: number;
+  status: ProjectStatus;
+  featured: number;
+  cover: string | null;
+  url: string;
+  homepage: string | null;
+  stars: number;
+  language: string | null;
+  pushed_at: string | null;
+  synced_at: string;
+}
+
+const EMPTY_STATE: SyncState = {
+  last_attempt_at: null,
+  last_success_at: null,
+  last_error: null,
+  repo_count: 0,
+};
+
+/** Key used to deduplicate a technology across projects, symbols preserved. */
+function nameKey(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function createProjectsStore(databasePath: string): ProjectsStore {
+  if (databasePath !== ":memory:") {
+    mkdirSync(dirname(databasePath), { recursive: true });
+  }
+
+  const db = new Database(databasePath);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.pragma("busy_timeout = 5000");
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id          TEXT    PRIMARY KEY,
+      github_id   INTEGER NOT NULL UNIQUE,
+      name        TEXT    NOT NULL,
+      description TEXT    NOT NULL DEFAULT '',
+      priority    INTEGER NOT NULL DEFAULT 1000,
+      status      TEXT    NOT NULL DEFAULT 'active'
+                          CHECK (status IN ('active', 'finished', 'paused')),
+      featured    INTEGER NOT NULL DEFAULT 0 CHECK (featured IN (0, 1)),
+      cover       TEXT,
+      url         TEXT    NOT NULL,
+      homepage    TEXT,
+      stars       INTEGER NOT NULL DEFAULT 0,
+      language    TEXT,
+      pushed_at   TEXT,
+      synced_at   TEXT    NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS stacks (
+      id   INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT    NOT NULL UNIQUE,
+      name TEXT    NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS project_stacks (
+      project_id TEXT    NOT NULL
+                           REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE,
+      stack_id   INTEGER NOT NULL REFERENCES stacks(id) ON DELETE CASCADE,
+      position   INTEGER NOT NULL,
+      PRIMARY KEY (project_id, stack_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS types (
+      id   INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT    NOT NULL UNIQUE,
+      name TEXT    NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS project_types (
+      project_id TEXT    NOT NULL
+                           REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE,
+      type_id    INTEGER NOT NULL REFERENCES types(id) ON DELETE CASCADE,
+      position   INTEGER NOT NULL,
+      PRIMARY KEY (project_id, type_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS sections (
+      project_id TEXT    NOT NULL
+                           REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE,
+      slug       TEXT    NOT NULL,
+      title      TEXT,
+      markdown   TEXT    NOT NULL,
+      position   INTEGER NOT NULL,
+      PRIMARY KEY (project_id, slug)
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_state (
+      id              INTEGER PRIMARY KEY CHECK (id = 1),
+      last_attempt_at TEXT,
+      last_success_at TEXT,
+      last_error      TEXT,
+      repo_count      INTEGER NOT NULL DEFAULT 0
+    );
+
+    INSERT OR IGNORE INTO sync_state (id) VALUES (1);
+
+    CREATE INDEX IF NOT EXISTS projects_order ON projects (priority, name COLLATE NOCASE);
+    CREATE INDEX IF NOT EXISTS project_stacks_stack ON project_stacks (stack_id);
+    CREATE INDEX IF NOT EXISTS project_types_type ON project_types (type_id);
+    CREATE INDEX IF NOT EXISTS sections_project ON sections (project_id, position);
+  `);
+
+  const statements = {
+    githubIds: db.prepare("SELECT github_id FROM projects"),
+    deleteByGithubId: db.prepare("DELETE FROM projects WHERE github_id = ?"),
+    deleteCollision: db.prepare("DELETE FROM projects WHERE id = ? AND github_id <> ?"),
+    upsertProject: db.prepare(`
+      INSERT INTO projects (
+        id, github_id, name, description, priority, status, featured, cover,
+        url, homepage, stars, language, pushed_at, synced_at
+      ) VALUES (
+        @id, @github_id, @name, @description, @priority, @status, @featured, @cover,
+        @url, @homepage, @stars, @language, @pushed_at, @synced_at
+      )
+      ON CONFLICT(github_id) DO UPDATE SET
+        id = excluded.id,
+        name = excluded.name,
+        description = excluded.description,
+        priority = excluded.priority,
+        status = excluded.status,
+        featured = excluded.featured,
+        cover = excluded.cover,
+        url = excluded.url,
+        homepage = excluded.homepage,
+        stars = excluded.stars,
+        language = excluded.language,
+        pushed_at = excluded.pushed_at,
+        synced_at = excluded.synced_at
+    `),
+    deleteSections: db.prepare("DELETE FROM sections WHERE project_id = ?"),
+    deleteStacks: db.prepare("DELETE FROM project_stacks WHERE project_id = ?"),
+    deleteTypes: db.prepare("DELETE FROM project_types WHERE project_id = ?"),
+    insertSection: db.prepare(`
+      INSERT INTO sections (project_id, slug, title, markdown, position)
+      VALUES (?, ?, ?, ?, ?)
+    `),
+    seedStack: db.prepare(`
+      INSERT INTO stacks (slug, name) VALUES (?, ?)
+      ON CONFLICT(slug) DO UPDATE SET name = excluded.name
+    `),
+    seedType: db.prepare(`
+      INSERT INTO types (slug, name) VALUES (?, ?)
+      ON CONFLICT(slug) DO UPDATE SET name = excluded.name
+    `),
+    findStack: db.prepare("SELECT id FROM stacks WHERE slug = ?"),
+    findType: db.prepare("SELECT id FROM types WHERE slug = ?"),
+    linkStack: db.prepare(`
+      INSERT INTO project_stacks (project_id, stack_id, position) VALUES (?, ?, ?)
+    `),
+    linkType: db.prepare(`
+      INSERT INTO project_types (project_id, type_id, position) VALUES (?, ?, ?)
+    `),
+    dropOrphanStacks: db.prepare(
+      "DELETE FROM stacks WHERE id NOT IN (SELECT stack_id FROM project_stacks)",
+    ),
+    dropOrphanTypes: db.prepare(
+      "DELETE FROM types WHERE id NOT IN (SELECT type_id FROM project_types)",
+    ),
+    selectProjects: db.prepare(`
+      SELECT * FROM projects ORDER BY priority ASC, name COLLATE NOCASE ASC
+    `),
+    selectStacks: db.prepare(`
+      SELECT ps.project_id, s.name
+      FROM project_stacks ps
+      JOIN stacks s ON s.id = ps.stack_id
+      ORDER BY ps.project_id, ps.position
+    `),
+    selectTypes: db.prepare(`
+      SELECT pt.project_id, t.name
+      FROM project_types pt
+      JOIN types t ON t.id = pt.type_id
+      ORDER BY pt.project_id, pt.position
+    `),
+    selectSections: db.prepare(`
+      SELECT project_id, slug, title, markdown
+      FROM sections
+      ORDER BY project_id, position
+    `),
+    selectState: db.prepare("SELECT * FROM sync_state WHERE id = 1"),
+    updateState: db.prepare(`
+      UPDATE sync_state
+      SET last_attempt_at = ?, last_success_at = ?, last_error = ?, repo_count = ?
+      WHERE id = 1
+    `),
+  };
+
+  const replace = db.transaction(
+    (projects: readonly ProjectRecord[], keepGithubIds: Iterable<number>) => {
+      const keep = new Set<number>(projects.map((project) => project.github_id));
+      for (const githubId of keepGithubIds) keep.add(githubId);
+
+      let removed = 0;
+      for (const row of statements.githubIds.all() as Array<{ github_id: number }>) {
+        if (keep.has(row.github_id)) continue;
+        statements.deleteByGithubId.run(row.github_id);
+        removed += 1;
+      }
+
+      for (const project of projects) {
+        // A rename can collide with a row that still owns the target id.
+        statements.deleteCollision.run(project.id, project.github_id);
+        statements.upsertProject.run({
+          id: project.id,
+          github_id: project.github_id,
+          name: project.name,
+          description: project.description,
+          priority: project.priority,
+          status: project.status,
+          featured: project.featured ? 1 : 0,
+          cover: project.cover,
+          url: project.url,
+          homepage: project.homepage,
+          stars: project.stars,
+          language: project.language,
+          pushed_at: project.pushed_at,
+          synced_at: project.synced_at,
+        });
+
+        statements.deleteSections.run(project.id);
+        statements.deleteStacks.run(project.id);
+        statements.deleteTypes.run(project.id);
+
+        project.sections.forEach((section, position) => {
+          statements.insertSection.run(
+            project.id,
+            section.id,
+            section.title,
+            section.markdown,
+            position,
+          );
+        });
+
+        const seenStacks = new Set<string>();
+        let stackPosition = 0;
+        for (const name of project.stack) {
+          const key = nameKey(name);
+          if (!key || seenStacks.has(key)) continue;
+          seenStacks.add(key);
+          statements.seedStack.run(key, name.trim());
+          const row = statements.findStack.get(key) as { id: number };
+          statements.linkStack.run(project.id, row.id, stackPosition);
+          stackPosition += 1;
+        }
+
+        const seenTypes = new Set<string>();
+        let typePosition = 0;
+        for (const name of project.types) {
+          const key = nameKey(name);
+          if (!key || seenTypes.has(key)) continue;
+          seenTypes.add(key);
+          statements.seedType.run(key, name.trim());
+          const row = statements.findType.get(key) as { id: number };
+          statements.linkType.run(project.id, row.id, typePosition);
+          typePosition += 1;
+        }
+      }
+
+      statements.dropOrphanStacks.run();
+      statements.dropOrphanTypes.run();
+      return removed;
+    },
+  );
+
+  function state(): SyncState {
+    const row = statements.selectState.get() as
+      | (SyncState & { id: number })
+      | undefined;
+    if (!row) return { ...EMPTY_STATE };
+    return {
+      last_attempt_at: row.last_attempt_at,
+      last_success_at: row.last_success_at,
+      last_error: row.last_error,
+      repo_count: row.repo_count,
+    };
+  }
+
+  return {
+    replaceAll(projects, keepGithubIds = []) {
+      return replace(projects, keepGithubIds);
+    },
+
+    list() {
+      const projects = new Map<string, ProjectRecord>();
+      for (const row of statements.selectProjects.all() as ProjectRow[]) {
+        projects.set(row.id, {
+          id: row.id,
+          github_id: row.github_id,
+          name: row.name,
+          description: row.description,
+          stack: [],
+          types: [],
+          priority: row.priority,
+          status: row.status,
+          featured: row.featured === 1,
+          cover: row.cover,
+          url: row.url,
+          homepage: row.homepage,
+          stars: row.stars,
+          language: row.language,
+          pushed_at: row.pushed_at,
+          synced_at: row.synced_at,
+          sections: [],
+        });
+      }
+
+      for (const row of statements.selectStacks.all() as Array<{
+        project_id: string;
+        name: string;
+      }>) {
+        projects.get(row.project_id)?.stack.push(row.name);
+      }
+      for (const row of statements.selectTypes.all() as Array<{
+        project_id: string;
+        name: string;
+      }>) {
+        projects.get(row.project_id)?.types.push(row.name);
+      }
+      for (const row of statements.selectSections.all() as Array<{
+        project_id: string;
+        slug: string;
+        title: string | null;
+        markdown: string;
+      }>) {
+        projects.get(row.project_id)?.sections.push({
+          id: row.slug,
+          title: row.title,
+          markdown: row.markdown,
+        });
+      }
+
+      return [...projects.values()];
+    },
+
+    state,
+
+    setState(patch) {
+      const next = { ...state(), ...patch };
+      statements.updateState.run(
+        next.last_attempt_at,
+        next.last_success_at,
+        next.last_error,
+        next.repo_count,
+      );
+    },
+
+    close() {
+      db.close();
+    },
+  };
+}

@@ -3,5 +3,9 @@
     "api": "https://graphql.anilist.co",
     "clientId": "57427",
     "redirectUri": "https://raspale.duckdns.org/anilist/oauth/callback"
+  },
+  "github": {
+    "user": "TechAle",
+    "portfolioFile": "portfolio.md"
   }
 }

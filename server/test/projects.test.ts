@@ -1,0 +1,395 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { ProjectsConfig } from "../src/config.js";
+import type { Logger } from "../src/registry.js";
+import {
+  parseProjectFile,
+  ProjectDocumentError,
+  slugify,
+  splitDocument,
+  splitSections,
+} from "../src/services/projects/document.js";
+import type { Fetcher, GithubRepo } from "../src/services/projects/github.js";
+import { createProjectsService } from "../src/services/projects/service.js";
+import { createProjectsStore } from "../src/services/projects/store.js";
+import type { ProjectRecord } from "../src/services/projects/types.js";
+
+const silent: Logger = { info() {}, warn() {}, error() {} };
+
+function repo(overrides: Partial<GithubRepo> = {}): GithubRepo {
+  return {
+    id: 1,
+    name: "home-server",
+    default_branch: "main",
+    html_url: "https://github.com/TechAle/home-server",
+    homepage: null,
+    description: "descrizione GitHub",
+    stargazers_count: 3,
+    language: "TypeScript",
+    pushed_at: "2026-12-01T10:00:00.000Z",
+    archived: false,
+    fork: false,
+    private: false,
+    ...overrides,
+  };
+}
+
+function record(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
+  return {
+    id: "home-server",
+    github_id: 1,
+    name: "Home Server",
+    description: "Dashboard",
+    stack: ["TypeScript", "React Native"],
+    types: ["fullstack"],
+    priority: 10,
+    status: "active",
+    featured: false,
+    cover: null,
+    url: "https://github.com/TechAle/home-server",
+    homepage: null,
+    stars: 3,
+    language: "TypeScript",
+    pushed_at: "2026-12-01T10:00:00.000Z",
+    synced_at: "2026-12-09T10:00:00.000Z",
+    sections: [{ id: "intro", title: null, markdown: "testo" }],
+    ...overrides,
+  };
+}
+
+function json(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function text(value: string, status = 200): Response {
+  return new Response(value, { status, headers: { "content-type": "text/plain" } });
+}
+
+test("splitDocument separates YAML frontmatter and body", () => {
+  const document = splitDocument("---\nname: Home Server\n---\n\n## Intro\nciao\n");
+  assert.equal(document.frontmatter, "name: Home Server");
+  assert.equal(document.body, "## Intro\nciao\n");
+
+  assert.deepEqual(splitDocument("## Solo markdown\n"), {
+    frontmatter: "",
+    body: "## Solo markdown\n",
+  });
+
+  // CRLF is normalised before parsing.
+  assert.equal(splitDocument("---\r\nname: X\r\n---\r\nbody").body, "body");
+
+  assert.throws(
+    () => splitDocument("---\nname: X\n## senza chiusura"),
+    ProjectDocumentError,
+  );
+});
+
+test("splitSections keeps fenced code blocks intact", () => {
+  const markdown = [
+    "Intro senza titolo.",
+    "",
+    "## Il problema",
+    "",
+    "testo",
+    "",
+    "```md",
+    "## non è un titolo",
+    "```",
+    "",
+    "## Il problema",
+    "",
+    "secondo",
+  ].join("\n");
+
+  const sections = splitSections(markdown);
+  assert.deepEqual(
+    sections.map((section) => section.id),
+    ["intro", "il-problema", "il-problema-2"],
+  );
+  assert.equal(sections[0].title, null);
+  assert.match(sections[1].markdown, /## non è un titolo/);
+  assert.equal(sections[2].markdown, "secondo");
+});
+
+test("slugify removes accents and punctuation", () => {
+  assert.equal(slugify("Perché funziona?"), "perche-funziona");
+  assert.equal(slugify("C++ / C#"), "c-c");
+  assert.equal(slugify("***"), "section");
+});
+
+test("parseProjectFile applies defaults and frontmatter", () => {
+  const raw = [
+    "---",
+    "name: Portfolio",
+    "description: Un'API per i miei progetti",
+    "stack: [TypeScript, Express]",
+    "types: backend",
+    "priority: 5",
+    "status: paused",
+    "featured: true",
+    "cover: https://example.com/cover.png",
+    "live: https://example.com",
+    "---",
+    "",
+    "## Contesto",
+    "Testo.",
+  ].join("\n");
+
+  const project = parseProjectFile(repo(), raw, "2026-12-09T10:00:00.000Z");
+  assert.ok(project);
+  assert.equal(project.id, "home-server");
+  assert.equal(project.github_id, 1);
+  assert.equal(project.name, "Portfolio");
+  assert.equal(project.description, "Un'API per i miei progetti");
+  assert.deepEqual(project.stack, ["TypeScript", "Express"]);
+  assert.deepEqual(project.types, ["backend"]); // a comma string is accepted
+  assert.equal(project.priority, 5);
+  assert.equal(project.status, "paused");
+  assert.equal(project.featured, true);
+  assert.equal(project.cover, "https://example.com/cover.png");
+  assert.equal(project.homepage, "https://example.com");
+  assert.equal(project.sections[0].id, "contesto");
+  assert.equal(project.sections[0].title, "Contesto");
+});
+
+test("parseProjectFile falls back to GitHub metadata and archived state", () => {
+  const project = parseProjectFile(repo({ archived: true }), "## Solo corpo", "2026-12-09T10:00:00.000Z");
+  assert.ok(project);
+  assert.equal(project.name, "home-server");
+  assert.equal(project.description, "descrizione GitHub");
+  assert.equal(project.status, "finished");
+  assert.deepEqual(project.stack, []);
+  assert.equal(project.priority, 1000);
+});
+
+test("parseProjectFile handles draft, legacy finished and invalid input", () => {
+  assert.equal(parseProjectFile(repo(), "---\ndraft: true\n---\n## X", "now"), null);
+
+  const finished = parseProjectFile(repo(), "---\nfinished: true\n---\n", "now");
+  assert.equal(finished?.status, "finished");
+
+  assert.throws(
+    () => parseProjectFile(repo(), "---\nstatus: done\n---\n", "now"),
+    /status must be one of/,
+  );
+  assert.throws(
+    () => parseProjectFile(repo(), "---\nstack: {a: b}\n---\n", "now"),
+    /stack must be a list/,
+  );
+});
+
+test("store replaces rows, keeps child order and survives a rename", () => {
+  const store = createProjectsStore(":memory:");
+
+  const removed = store.replaceAll([
+    record({
+      id: "alpha",
+      github_id: 1,
+      priority: 2,
+      stack: ["TypeScript", "React Native"],
+      types: ["web"],
+      sections: [
+        { id: "uno", title: "Uno", markdown: "a" },
+        { id: "due", title: "Due", markdown: "b" },
+      ],
+    }),
+    record({ id: "beta", github_id: 2, name: "Beta", priority: 1 }),
+  ]);
+  assert.equal(removed, 0);
+
+  let rows = store.list();
+  assert.deepEqual(rows.map((row) => row.id), ["beta", "alpha"]); // priority asc
+  assert.deepEqual(rows[1].stack, ["TypeScript", "React Native"]);
+  assert.deepEqual(rows[1].sections.map((section) => section.id), ["uno", "due"]);
+
+  // Same GitHub id, new repository name: one row, cascaded children.
+  store.replaceAll([record({ id: "alpha-renamed", github_id: 1 })]);
+  rows = store.list();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, "alpha-renamed");
+  assert.deepEqual(rows[0].sections.map((section) => section.id), ["intro"]);
+
+  // Rows missing from the snapshot are deleted, unless explicitly kept.
+  assert.equal(store.replaceAll([], []), 1);
+  assert.equal(store.list().length, 0);
+
+  store.replaceAll([record({ id: "kept", github_id: 9 })]);
+  assert.equal(store.replaceAll([], [9]), 0);
+  assert.equal(store.list().length, 1);
+
+  store.close();
+});
+
+test("store exposes sync state", () => {
+  const store = createProjectsStore(":memory:");
+  assert.equal(store.state().last_success_at, null);
+
+  store.setState({ last_attempt_at: "2026-12-09T09:00:00.000Z", last_error: "boom" });
+  assert.equal(store.state().last_attempt_at, "2026-12-09T09:00:00.000Z");
+  assert.equal(store.state().last_error, "boom");
+  assert.equal(store.state().repo_count, 0);
+
+  store.setState({ last_success_at: "2026-12-09T10:00:00.000Z", last_error: null, repo_count: 2 });
+  assert.equal(store.state().last_success_at, "2026-12-09T10:00:00.000Z");
+  assert.equal(store.state().repo_count, 2);
+  store.close();
+});
+
+function serviceConfig(): ProjectsConfig {
+  return {
+    user: "TechAle",
+    file: "portfolio.md",
+    token: "",
+    databasePath: ":memory:",
+  };
+}
+
+function githubFetcher(
+  repos: GithubRepo[],
+  files: Record<string, string | null>,
+  calls: { count: number },
+): Fetcher {
+  return async (url) => {
+    calls.count += 1;
+    if (url.startsWith("https://api.github.com/users/")) {
+      return json(repos);
+    }
+    const match = /^https:\/\/raw\.githubusercontent\.com\/TechAle\/([^/]+)\/[^/]+\/(.+)$/.exec(url);
+    if (!match) return json({ error: "unexpected url" }, 500);
+    const body = files[`${match[1]}/${match[2]}`];
+    if (body === undefined || body === null) return text("not found", 404);
+    return text(body);
+  };
+}
+
+const portfolioFile = [
+  "---",
+  "name: Home Server",
+  "description: Dashboard personale",
+  "stack: [TypeScript, Express]",
+  "types: [fullstack]",
+  "priority: 1",
+  "---",
+  "",
+  "## Contesto",
+  "Testo.",
+].join("\n");
+
+test("service syncs GitHub into SQLite and serves the catalog", async () => {
+  let clock = Date.parse("2026-12-09T10:00:00.000Z");
+  const calls = { count: 0 };
+  const repos = [
+    repo({ id: 1, name: "home-server" }),
+    repo({ id: 2, name: "no-file", html_url: "https://github.com/TechAle/no-file" }),
+  ];
+  const service = createProjectsService({
+    config: serviceConfig(),
+    log: silent,
+    now: () => new Date(clock),
+    fetcher: githubFetcher(repos, { "home-server/portfolio.md": portfolioFile }, calls),
+  });
+
+  const first = await service.sync();
+  assert.equal(first.synced, true);
+  assert.equal(first.count, 1);
+  assert.deepEqual(first.skipped, []);
+
+  const catalog = service.catalog();
+  assert.equal(catalog.updated_at, "2026-12-09T10:00:00.000Z");
+  assert.equal(catalog.projects.length, 1);
+  const project = catalog.projects[0];
+  assert.equal(project.id, "home-server");
+  assert.deepEqual(project.stack, ["TypeScript", "Express"]);
+  assert.deepEqual(project.types, ["fullstack"]);
+  assert.equal(project.sections[0].title, "Contesto");
+  assert.equal(project.status, "active");
+  assert.equal("github_id" in project, false);
+  assert.equal("synced_at" in project, false);
+
+  // Within 24h the boot hook does not hit GitHub again.
+  const before = calls.count;
+  clock += 60 * 60 * 1000;
+  await service.syncIfStale();
+  assert.equal(calls.count, before);
+
+  // After 24h it does.
+  clock += 24 * 60 * 60 * 1000;
+  await service.syncIfStale();
+  assert.ok(calls.count > before);
+
+  service.close();
+});
+
+test("service removes a project whose file disappears", async () => {
+  const calls = { count: 0 };
+  let hasFile = true;
+  const fetcher: Fetcher = async (url) => {
+    calls.count += 1;
+    if (url.startsWith("https://api.github.com/users/")) {
+      return json([repo({ id: 1, name: "home-server" })]);
+    }
+    return hasFile ? text(portfolioFile) : text("gone", 404);
+  };
+  const service = createProjectsService({
+    config: serviceConfig(),
+    log: silent,
+    fetcher,
+  });
+
+  await service.sync();
+  assert.equal(service.catalog().projects.length, 1);
+
+  hasFile = false;
+  const second = await service.sync();
+  assert.equal(second.removed, 1);
+  assert.equal(service.catalog().projects.length, 0);
+  service.close();
+});
+
+test("service keeps the previous row when a file becomes invalid", async () => {
+  let raw = portfolioFile;
+  const fetcher: Fetcher = async (url) => {
+    if (url.startsWith("https://api.github.com/users/")) {
+      return json([repo({ id: 1, name: "home-server" })]);
+    }
+    return text(raw);
+  };
+  const service = createProjectsService({
+    config: serviceConfig(),
+    log: silent,
+    fetcher,
+  });
+
+  await service.sync();
+  const before = service.catalog().projects[0];
+  assert.ok(before);
+
+  raw = "---\nstatus: done\n---\n";
+  const second = await service.sync();
+  assert.deepEqual(second.skipped, ["home-server"]);
+  const after = service.catalog().projects[0];
+  assert.equal(after.name, "Home Server");
+  assert.equal(after.sections[0].title, "Contesto");
+  service.close();
+});
+
+test("service stays offline when no GitHub user is configured", async () => {
+  let calls = 0;
+  const service = createProjectsService({
+    config: { ...serviceConfig(), user: "" },
+    log: silent,
+    fetcher: async () => {
+      calls += 1;
+      return json([]);
+    },
+  });
+
+  const summary = await service.sync();
+  assert.equal(summary.synced, false);
+  assert.equal(calls, 0);
+  assert.deepEqual(service.catalog(), { updated_at: null, projects: [] });
+  service.close();
+});

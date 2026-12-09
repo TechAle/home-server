@@ -27,6 +27,12 @@ async function startServer() {
       registrationKey,
       sessionTtlDays: 30,
     },
+    projects: {
+      user: "",
+      file: "portfolio.md",
+      token: "",
+      databasePath: join(dataDir, "projects.db"),
+    },
     templates: join(serverRoot, "templates"),
   };
 
@@ -284,4 +290,24 @@ test("POST /auth/logout invalidates only that session", async () => {
   // The original session is untouched.
   const stillValid = await fetch(`${running.base}/auth/me`, { headers: authHeaders() });
   assert.equal(stillValid.status, 200);
+});
+
+test("GET /projects is public, POST /projects/sync needs the API key", async () => {
+  const catalog = await fetch(`${running.base}/projects`);
+  assert.equal(catalog.status, 200);
+  assert.equal(catalog.headers.get("cache-control"), "public, max-age=300, stale-while-revalidate=600");
+  assert.equal(catalog.headers.get("access-control-allow-origin"), "*");
+  assert.deepEqual(await catalog.json(), { updated_at: null, projects: [] });
+
+  const anonymous = await fetch(`${running.base}/projects/sync`, { method: "POST" });
+  assert.equal(anonymous.status, 401);
+
+  const authorized = await fetch(`${running.base}/projects/sync`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  assert.equal(authorized.status, 200);
+  const body = (await authorized.json()) as { synced: boolean; count: number };
+  assert.equal(body.synced, false);
+  assert.equal(body.count, 0);
 });
