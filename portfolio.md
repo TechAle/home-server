@@ -1,8 +1,8 @@
 ---
 name: Home Server
-tagline: Un backend TypeScript e due client, su un Raspberry Pi
-description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo di Foundry.
-highlight: Servizi dinamici, multiplatform, Docker
+tagline: Un backend TypeScript e due app, su un server in casa (Raspberry Pi)
+description: Ecosistema personale su un server in casa (Raspberry Pi), con app per macOS e Android, backend TypeScript con servizi che si caricano da soli, download e player locale degli anime, metriche, notifiche e controllo di Foundry.
+highlight: Servizi dinamici, macOS e Android, Docker
 stack:
   - TypeScript
   - React
@@ -21,9 +21,9 @@ featured: true
 
 ## Contesto
 
-Nel Raspberry Pi di casa convivevano già diversi servizi: metriche di sistema, la lista anime, i download, le notifiche, Foundry. Ognuno aveva la sua porta, il suo terminale o il suo browser. Volevo un'unica app, sullo stesso hardware, che mostrasse lo stato delle cose e permettesse di guardare un episodio senza accendere il computer.
+Nel server di casa, un Raspberry Pi, convivevano già diversi servizi: metriche di sistema, la lista anime, i download, le notifiche, Foundry. Ognuno aveva la sua porta, il suo terminale o il suo browser. Volevo un'unica app, sullo stesso dispositivo, che mostrasse lo stato delle cose e permettesse di guardare un episodio senza accendere il computer.
 
-I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che restano in casa e due client molto diversi, macOS e Android. Il progetto è cresciuto per strati: prima il backend Python, poi la riscrittura in TypeScript, poi il client React Native e, da ultimo, il catalogo progetti che stai leggendo.
+I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che restano in casa e due app molto diverse, macOS e Android. Il progetto è cresciuto per strati: prima il backend Python, poi la riscrittura in TypeScript, poi l'app React Native e, da ultimo, il catalogo progetti che stai leggendo.
 
 ## Il mio ruolo
 
@@ -37,7 +37,7 @@ Progetto personale, progettato e scritto interamente da me: architettura, codice
     <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/anilist.jpg" alt="Lista anime con prossimo episodio" width="430"></td>
   </tr>
   <tr>
-    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/raspberry.jpg" alt="Metriche del Raspberry" width="430"></td>
+    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/raspberry.jpg" alt="Metriche del server" width="430"></td>
     <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/login-dark.jpg" alt="Accesso, tema scuro" width="430"></td>
   </tr>
   <tr>
@@ -47,7 +47,7 @@ Progetto personale, progettato e scritto interamente da me: architettura, codice
 
 ## Cosa fa
 
-- **Dashboard**: stato dei servizi e metriche live del Raspberry (CPU, RAM, disco, temperatura), con refresh manuale.
+- **Dashboard**: stato dei servizi e metriche live del server (CPU, RAM, disco, temperatura), con refresh manuale.
 - **Servizi dinamici**: il server trova e carica i servizi da solo, leggendo la cartella e i metadati dei metodi; aggiungere un servizio significa aggiungere un file, senza un registro centrale né import manuali da aggiornare.
 - **Lista anime**: current, planning e rewatching; da qui apri e guardi un episodio, segni il visto, e i progressi si sincronizzano con l'API esterna di AniList.
 - **Download**: risolve la pagina dell'episodio in un MP4 firmato, accoda il download sul dispositivo, mostra il progresso e riprende i job interrotti.
@@ -67,7 +67,7 @@ La parte che mi interessa di più è il loader. Il server scandisce `src/service
 
 I dati stanno in SQLite in modalità WAL, che permette letture mentre si scrive: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
 
-Sul Raspberry gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo helper systemd gestisce Foundry sul host. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
+Sul server gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo helper systemd gestisce Foundry sul host. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
 
 ## Dal Flask a TypeScript
 
