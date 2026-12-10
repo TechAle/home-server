@@ -2,11 +2,13 @@
 name: Home Server
 tagline: Un backend TypeScript e due client, su un Raspberry Pi
 description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo di Foundry.
-highlight: 18.000 righe · 104 test · Docker
+highlight: Servizi dinamici, multiplatform, Docker
 stack:
   - TypeScript
+  - React
   - React Native
   - Node.js
+  - Flask
   - SQLite
   - Docker
   - Linux
@@ -25,7 +27,7 @@ I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che resta
 
 ## Il mio ruolo
 
-Progetto personale, interamente mio, dal primo file all'ultimo. Sono circa 18.000 righe di TypeScript: 5.400 nel server e 12.800 nel client, con 104 test automatici sul backend e una pipeline che li esegue a ogni push.
+Progetto personale, progettato e scritto interamente da me: architettura, codice del client e del server, e i test che vengono eseguiti automaticamente dopo ogni push.
 
 ## Screenshot
 
@@ -46,7 +48,8 @@ Progetto personale, interamente mio, dal primo file all'ultimo. Sono circa 18.00
 ## Cosa fa
 
 - **Dashboard**: stato dei servizi e metriche live del Raspberry (CPU, RAM, disco, temperatura), con refresh manuale.
-- **Lista anime**: current, planning e rewatching; prossimo episodio, segna visto, rewatch.
+- **Servizi dinamici**: il server trova e carica i servizi da solo, leggendo la cartella e i metadati dei metodi; aggiungere un servizio significa aggiungere un file, senza un registro centrale né import manuali da aggiornare.
+- **Lista anime**: current, planning e rewatching; da qui apri e guardi un episodio, segni il visto, e i progressi si sincronizzano con l'API esterna di AniList.
 - **Download**: risolve la pagina dell'episodio in un MP4 firmato, accoda il download sul dispositivo, mostra il progresso e riprende i job interrotti.
 - **Player**: embed web per gli stream, file locale per i download; resume della posizione, skip intro/outro/recap, auto-next, libreria offline.
 - **Notifiche**: controllo orario dei nuovi episodi e pubblicazione su ntfy, con test e configurazione dalla schermata Debug.
@@ -60,7 +63,7 @@ File Server, Media e Backup sono schermate segnaposto: esistono nell'interfaccia
 
 È un monorepo con due progetti. `client/` è React Native bare, non Expo, perché servono macOS nativo e i download in background su Android. `server/` è Node.js + Express in TypeScript.
 
-La parte che mi interessa di più è il loader. Il server scandisce `src/services/executables`, importa ogni modulo, istanzia la classe e legge i metadati che i decorator `route`, `scheduledTask` e `serverFunction` hanno attaccato ai metodi. Aggiungere un servizio significa aggiungere un file: non c'è un registro centrale da aggiornare. La logica pura sta fuori da `executables/`, così il loader non la istanzia per sbaglio.
+La parte che mi interessa di più è il loader. Il server scandisce `src/services/executables`, importa ogni modulo, istanzia la classe e legge i metadati che i decorator `route`, `scheduledTask` e `serverFunction` hanno attaccato ai metodi. La logica pura sta fuori da `executables/`, così il loader non la istanzia per sbaglio.
 
 I dati stanno in SQLite in modalità WAL, che permette letture mentre si scrive: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
 
