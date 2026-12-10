@@ -50,10 +50,10 @@ Progetto personale, progettato e scritto interamente da me: architettura, codice
 - **Dashboard**: stato dei servizi e metriche live del server (CPU, RAM, disco, temperatura), con refresh manuale.
 - **Servizi dinamici**: il server trova e carica i servizi da solo, leggendo la cartella e i metadati dei metodi; aggiungere un servizio significa aggiungere un file, senza un registro centrale né import manuali da aggiornare.
 - **Lista anime**: current, planning e rewatching; da qui apri e guardi un episodio, segni il visto, e i progressi si sincronizzano con l'API esterna di AniList.
-- **Download**: risolve la pagina dell'episodio in un MP4 firmato, accoda il download sul dispositivo, mostra il progresso e riprende i job interrotti.
+- **Download**: risolve la pagina dell'episodio in un link temporaneo per scaricare il video, accoda il download sul dispositivo, mostra il progresso e riprende i job interrotti.
 - **Player**: embed web per gli stream, file locale per i download; resume della posizione, skip intro/outro/recap, auto-next, libreria offline.
-- **Notifiche**: controllo orario dei nuovi episodi e pubblicazione su ntfy, con test e configurazione dalla schermata Debug.
-- **Foundry**: status, start e restart tramite un helper sul host, senza dare privilegi al container.
+- **Notifiche**: controllo orario dei nuovi episodi e pubblicazione tramite un servizio di notifiche push, con test e configurazione dalla schermata Debug.
+- **Foundry**: status, start e restart tramite un piccolo servizio sul Raspberry, senza dare privilegi al container.
 - **Sicurezza**: password con scrypt, token di sessione salvati solo come hash, rate limit sul login e URL di download firmati.
 - **API `/projects`**: legge tutti i miei repository GitHub, trova quelli che contengono un file di catalogo e ne estrae le informazioni principali, che il portfolio mostra da solo. La sincronizzazione gira una volta al giorno e salva tutto in SQLite.
 
@@ -67,7 +67,7 @@ La parte che mi interessa di più è il loader. Il server scandisce `src/service
 
 I dati stanno in SQLite in modalità WAL, che permette letture mentre si scrive: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
 
-Sul server gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo helper systemd gestisce Foundry sul host. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
+Sul server gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo servizio systemd gestisce Foundry sul Raspberry. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
 
 ## Dal Flask a TypeScript
 
@@ -83,7 +83,7 @@ La vecchia versione usava Flask, `requests`, `psutil` e `python-dotenv`. La migr
 - **Embed web per gli stream, file locale per i download**: l'embed copre i player che non espongono un MP4 diretto; il file locale dà resume, skip e offline. Il player parla con React Native tramite un unico contratto di messaggi.
 - **Animazioni sul native driver**: transform e opacity, niente width o layout sul thread JS; `useReducedMotion` rispetta le preferenze di sistema.
 - **SQLite invece di un database esterno**: zero servizi da gestire sul Pi, WAL per le letture concorrenti, prepared statement.
-- **Helper sul host per Foundry**: il container non deve avere privilegi sul host; un servizio systemd espone solo status, start e restart.
+- **Servizio separato per Foundry**: il container non deve avere privilegi sul Raspberry; un servizio systemd espone solo status, start e restart.
 - **API `/projects` pubblica**: il portfolio consuma la mia stessa API, quindi lo schema è vincolato a essere utile davvero e non solo plausibile.
 
 ## Stato e limiti
