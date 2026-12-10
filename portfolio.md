@@ -55,7 +55,7 @@ Progetto personale, progettato e scritto interamente da me: architettura, codice
 - **Notifiche**: controllo orario dei nuovi episodi e pubblicazione su ntfy, con test e configurazione dalla schermata Debug.
 - **Foundry**: status, start e restart tramite un helper sul host, senza dare privilegi al container.
 - **Sicurezza**: password con scrypt, token di sessione salvati solo come hash, rate limit sul login e URL di download firmati.
-- **API `/projects`**: il catalogo che legge questo file, con sync giornaliera da GitHub e SQLite.
+- **API `/projects`**: legge tutti i miei repository GitHub, trova quelli che contengono un file di catalogo e ne estrae le informazioni principali, che il portfolio mostra da solo. La sincronizzazione gira una volta al giorno e salva tutto in SQLite.
 
 File Server, Media e Backup sono schermate segnaposto: esistono nell'interfaccia, non hanno ancora endpoint.
 
