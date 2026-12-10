@@ -13,7 +13,7 @@ stack:
   - Docker
   - Linux
 languages: [TypeScript, JavaScript, Python]
-types: [fullstack, mobile, backend, devops]
+types: [fullstack, mobile, backend, devops, api]
 priority: 1
 status: active
 featured: true
