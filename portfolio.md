@@ -1,22 +1,17 @@
 ---
 name: Home Server
-tagline: Backend Node + client React Native
-description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo Foundry.
-highlight: Servizi dinamici, multiplatform
+tagline: Un backend TypeScript e due client, su un Raspberry Pi
+description: Ecosistema personale per il Raspberry Pi, con app React Native per macOS e Android, backend TypeScript con service discovery, download e player locale degli anime, metriche, notifiche e controllo di Foundry.
+highlight: 18.000 righe · 104 test · Docker
 stack:
-  - React Native
   - TypeScript
-  - React
-  - SQLite
+  - React Native
   - Node.js
-  - Express
+  - SQLite
   - Docker
-  - Caddy
   - Linux
-  - Python
-  - Flask
 languages: [TypeScript, JavaScript, Python]
-types: [fullstack, mobile, backend, devops, API, frontend]
+types: [fullstack, mobile, backend, devops]
 priority: 1
 status: active
 featured: true
@@ -28,6 +23,26 @@ Nel Raspberry Pi di casa convivevano già diversi servizi: metriche di sistema, 
 
 I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che restano in casa e due client molto diversi, macOS e Android. Il progetto è cresciuto per strati: prima il backend Python, poi la riscrittura in TypeScript, poi il client React Native e, da ultimo, il catalogo progetti che stai leggendo.
 
+## Il mio ruolo
+
+Progetto personale, interamente mio, dal primo file all'ultimo. Sono circa 18.000 righe di TypeScript: 5.400 nel server e 12.800 nel client, con 104 test automatici sul backend e una pipeline che li esegue a ogni push.
+
+## Screenshot
+
+<table>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/dashboard.jpg" alt="Dashboard con stato dei servizi" width="430"></td>
+    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/anilist.jpg" alt="Lista anime con prossimo episodio" width="430"></td>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/raspberry.jpg" alt="Metriche del Raspberry" width="430"></td>
+    <td><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/login-dark.jpg" alt="Accesso, tema scuro" width="430"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="https://raw.githubusercontent.com/TechAle/home-server/main/docs/screenshots/login-light.jpg" alt="Accesso, tema chiaro" width="430"></td>
+  </tr>
+</table>
+
 ## Cosa fa
 
 - **Dashboard**: stato dei servizi e metriche live del Raspberry (CPU, RAM, disco, temperatura), con refresh manuale.
@@ -38,7 +53,8 @@ I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che resta
 - **Foundry**: status, start e restart tramite un helper sul host, senza dare privilegi al container.
 - **Sicurezza**: password con scrypt, token di sessione salvati solo come hash, rate limit sul login e URL di download firmati.
 - **API `/projects`**: il catalogo che legge questo file, con sync giornaliera da GitHub e SQLite.
-- File Server, Media e Backup sono schermate segnaposto: esistono nell'interfaccia, non hanno ancora endpoint.
+
+File Server, Media e Backup sono schermate segnaposto: esistono nell'interfaccia, non hanno ancora endpoint.
 
 ## Architettura
 
@@ -46,7 +62,7 @@ I vincoli erano quelli di un home server: poca RAM, niente cloud, dati che resta
 
 La parte che mi interessa di più è il loader. Il server scandisce `src/services/executables`, importa ogni modulo, istanzia la classe e legge i metadati che i decorator `route`, `scheduledTask` e `serverFunction` hanno attaccato ai metodi. Aggiungere un servizio significa aggiungere un file: non c'è un registro centrale da aggiornare. La logica pura sta fuori da `executables/`, così il loader non la istanzia per sbaglio.
 
-I dati stanno in SQLite, in WAL: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
+I dati stanno in SQLite in modalità WAL, che permette letture mentre si scrive: un database per utenti e sessioni, uno per il catalogo progetti. Le password usano scrypt con salt casuale; i token di sessione sono hash SHA-256, quindi un dump del database non espone chiavi utilizzabili. I file scaricati dal server usano URL firmati HMAC, perché un tag video non può mandare l'header `Authorization`.
 
 Sul Raspberry gira Docker Compose con host networking: l'API ascolta solo su loopback, Caddy fa da reverse proxy con DuckDNS e un piccolo helper systemd gestisce Foundry sul host. Il client persiste sessione, impostazioni, download e posizioni di riproduzione, così la libreria e il resume funzionano anche offline.
 
@@ -60,15 +76,15 @@ La vecchia versione usava Flask, `requests`, `psutil` e `python-dotenv`. La migr
 
 ## Scelte tecniche
 
-- **React Native bare invece di Expo**: macOS nativo e downloader in background sono requisiti, non nice-to-have.
+- **React Native bare invece di Expo**: macOS nativo e downloader in background sono requisiti, non preferenze.
 - **Embed web per gli stream, file locale per i download**: l'embed copre i player che non espongono un MP4 diretto; il file locale dà resume, skip e offline. Il player parla con React Native tramite un unico contratto di messaggi.
 - **Animazioni sul native driver**: transform e opacity, niente width o layout sul thread JS; `useReducedMotion` rispetta le preferenze di sistema.
-- **SQLite invece di un database esterno**: zero servizi da gestire sul Pi, WAL per letture concorrenti, prepared statement.
+- **SQLite invece di un database esterno**: zero servizi da gestire sul Pi, WAL per le letture concorrenti, prepared statement.
 - **Helper sul host per Foundry**: il container non deve avere privilegi sul host; un servizio systemd espone solo status, start e restart.
-- **API `/projects` pubblica**: ho mangiato il mio cibo; il catalogo è lo stesso schema che il portfolio consuma.
+- **API `/projects` pubblica**: il portfolio consuma la mia stessa API, quindi lo schema è vincolato a essere utile davvero e non solo plausibile.
 
 ## Stato e limiti
 
 Funzionano login, dashboard, metriche, lista anime, download, player, offline, notifiche, Foundry, Debug e l'API `/projects`. File Server, Media e Backup sono segnaposto: le schermate esistono, gli endpoint no, e preferisco dirlo invece di far finta.
 
-I prossimi passi sono i tre servizi mancanti, un packaging più comodo per macOS e Android e più test sul resolver dei media. Il progetto è attivo: la parte più recente è proprio il catalogo progetti, nato per raccontare il resto.
+Il progetto è attivo: la parte più recente è il catalogo progetti, nato per raccontare il resto.
