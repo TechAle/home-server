@@ -51,6 +51,8 @@ function record(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     types: ["fullstack"],
     priority: 10,
     status: "active",
+    start_date: null,
+    end_date: null,
     featured: false,
     cover: null,
     url: "https://github.com/TechAle/home-server",
@@ -139,6 +141,8 @@ test("parseProjectFile applies defaults and frontmatter", () => {
     "types: backend",
     "priority: 5",
     "status: paused",
+    "start_date: 2024-01",
+    "end_date: 2024-12",
     "featured: true",
     "cover: https://example.com/cover.png",
     "live: https://example.com",
@@ -161,6 +165,8 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   assert.deepEqual(project.types, ["backend"]); // a comma string is accepted
   assert.equal(project.priority, 5);
   assert.equal(project.status, "paused");
+  assert.equal(project.start_date, "2024-01");
+  assert.equal(project.end_date, "2024-12");
   assert.equal(project.featured, true);
   assert.equal(project.cover, "https://example.com/cover.png");
   assert.equal(project.homepage, "https://example.com");
@@ -219,6 +225,10 @@ test("parseProjectFile handles draft, legacy finished and invalid input", () => 
     () => parseProjectFile(repo(), "---\nstack: {a: b}\n---\n", "now"),
     /stack must be a list/,
   );
+  assert.throws(
+    () => parseProjectFile(repo(), "---\nstart_date: gennaio 2024\n---\n", "now"),
+    /start_date must be/,
+  );
 });
 
 test("store replaces rows, keeps child order and survives a rename", () => {
@@ -231,6 +241,8 @@ test("store replaces rows, keeps child order and survives a rename", () => {
       priority: 2,
       tagline: "Tagline alpha",
       highlight: "45k LOC · 56 stelle",
+      start_date: "2024-01",
+      end_date: "2024-12",
       stack: ["TypeScript", "React Native"],
       languages: ["TypeScript", "Python"],
       types: ["web"],
@@ -247,6 +259,8 @@ test("store replaces rows, keeps child order and survives a rename", () => {
   assert.deepEqual(rows.map((row) => row.id), ["beta", "alpha"]); // priority asc
   assert.equal(rows[1].tagline, "Tagline alpha");
   assert.equal(rows[1].highlight, "45k LOC · 56 stelle");
+  assert.equal(rows[1].start_date, "2024-01");
+  assert.equal(rows[1].end_date, "2024-12");
   assert.deepEqual(rows[1].stack, ["TypeScript", "React Native"]);
   assert.deepEqual(rows[1].languages, ["TypeScript", "Python"]);
   assert.deepEqual(rows[1].sections.map((section) => section.id), ["uno", "due"]);
@@ -312,11 +326,18 @@ test("store migrates a catalog created before tagline and highlight", async () =
     const store = createProjectsStore(path);
     try {
       store.replaceAll([
-        record({ tagline: "Tagline", highlight: "45k LOC · 56 stelle" }),
+        record({
+          tagline: "Tagline",
+          highlight: "45k LOC · 56 stelle",
+          start_date: "2024-01",
+          end_date: "2024-12",
+        }),
       ]);
       const [row] = store.list();
       assert.equal(row.tagline, "Tagline");
       assert.equal(row.highlight, "45k LOC · 56 stelle");
+      assert.equal(row.start_date, "2024-01");
+      assert.equal(row.end_date, "2024-12");
     } finally {
       store.close();
     }

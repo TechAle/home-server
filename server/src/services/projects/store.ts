@@ -33,6 +33,8 @@ interface ProjectRow {
   highlight: string | null;
   priority: number;
   status: ProjectStatus;
+  start_date: string | null;
+  end_date: string | null;
   featured: number;
   cover: string | null;
   url: string;
@@ -69,6 +71,8 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
       priority    INTEGER NOT NULL DEFAULT 1000,
       status      TEXT    NOT NULL DEFAULT 'active'
                           CHECK (status IN ('active', 'finished', 'paused')),
+      start_date  TEXT,
+      end_date    TEXT,
       featured    INTEGER NOT NULL DEFAULT 0 CHECK (featured IN (0, 1)),
       cover       TEXT,
       url         TEXT    NOT NULL,
@@ -157,6 +161,8 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
   };
   ensureColumn("projects", "tagline", "TEXT");
   ensureColumn("projects", "highlight", "TEXT");
+  ensureColumn("projects", "start_date", "TEXT");
+  ensureColumn("projects", "end_date", "TEXT");
 
   const statements = {
     githubIds: db.prepare("SELECT github_id FROM projects"),
@@ -164,10 +170,10 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
     deleteCollision: db.prepare("DELETE FROM projects WHERE id = ? AND github_id <> ?"),
     upsertProject: db.prepare(`
       INSERT INTO projects (
-        id, github_id, name, tagline, description, highlight, priority, status, featured, cover,
+        id, github_id, name, tagline, description, highlight, priority, status, start_date, end_date, featured, cover,
         url, homepage, stars, language, pushed_at, synced_at
       ) VALUES (
-        @id, @github_id, @name, @tagline, @description, @highlight, @priority, @status, @featured, @cover,
+        @id, @github_id, @name, @tagline, @description, @highlight, @priority, @status, @start_date, @end_date, @featured, @cover,
         @url, @homepage, @stars, @language, @pushed_at, @synced_at
       )
       ON CONFLICT(github_id) DO UPDATE SET
@@ -178,6 +184,8 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
         highlight = excluded.highlight,
         priority = excluded.priority,
         status = excluded.status,
+        start_date = excluded.start_date,
+        end_date = excluded.end_date,
         featured = excluded.featured,
         cover = excluded.cover,
         url = excluded.url,
@@ -286,6 +294,8 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           highlight: project.highlight,
           priority: project.priority,
           status: project.status,
+          start_date: project.start_date,
+          end_date: project.end_date,
           featured: project.featured ? 1 : 0,
           cover: project.cover,
           url: project.url,
@@ -385,6 +395,8 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           types: [],
           priority: row.priority,
           status: row.status,
+          start_date: row.start_date,
+          end_date: row.end_date,
           featured: row.featured === 1,
           cover: row.cover,
           url: row.url,

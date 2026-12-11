@@ -202,6 +202,8 @@ languages: [TypeScript, JavaScript, Python]
 types: [fullstack, devops]
 priority: 10
 status: active          # active | finished | paused
+start_date: 2024-01
+end_date: 2025-06
 featured: true
 cover: https://example.com/cover.png
 live: https://example.com
@@ -224,6 +226,8 @@ draft: false
   fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
 - `stack` lists the technologies, `languages` the programming languages
   (`TypeScript`, `JavaScript`, `Python`, …): they are separate lists.
+- `start_date` and `end_date` are editorial dates (`YYYY`, `YYYY-MM` or
+  `YYYY-MM-DD`); leave `end_date` empty while the project is ongoing.
 - `url` is the project link: absent, it is the repository root; a path such as
   `/blob/main/src/report.pdf` (or `/tree/main/src`) is appended to the
   repository URL; an absolute `http(s)` URL is used as-is.

@@ -736,6 +736,7 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           <code class="inline">stack</code>, <code class="inline">languages</code>,
           <code class="inline">types</code>,
           <code class="inline">priority</code>, <code class="inline">status</code>,
+          <code class="inline">start_date</code>, <code class="inline">end_date</code>,
           <code class="inline">featured</code>, <code class="inline">cover</code>,
           <code class="inline">url</code>, <code class="inline">live</code>,
           <code class="inline">draft</code>) e corpo
@@ -744,7 +745,11 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           riga breve sotto il titolo, <code class="inline">highlight</code> una
           particolarità come “Tirocinio · Milano”,
           <code class="inline">languages</code> elenca i linguaggi (TypeScript,
-          Python…) separatamente dallo stack. <code class="inline">url</code> è il link
+          Python…) separatamente dallo stack; <code class="inline">start_date</code> e
+          <code class="inline">end_date</code> accettano <code class="inline">YYYY</code>,
+          <code class="inline">YYYY-MM</code> o <code class="inline">YYYY-MM-DD</code>, con
+          <code class="inline">end_date</code> vuoto per un progetto in corso.
+          <code class="inline">url</code> è il link
           del progetto: assente = radice della repo, un path come
           <code class="inline">/blob/main/src/report.pdf</code> viene appeso all’URL
           della repo, un URL assoluto resta com’è. La sync parte al boot se il catalogo è più

@@ -185,6 +185,8 @@ export function parseProjectFile(
   const priority = readNumber(fm, "priority") ?? 1000;
   const featured = readBoolean(fm, "featured") ?? false;
   const cover = readString(fm, "cover") ?? null;
+  const startDate = readDate(fm, "start_date");
+  const endDate = readDate(fm, "end_date");
   const url = resolveProjectUrl(readString(fm, "url"), repo.html_url);
   const homepage =
     readString(fm, "live") ??
@@ -203,6 +205,8 @@ export function parseProjectFile(
     types,
     priority,
     status: readStatus(fm, repo.archived),
+    start_date: startDate,
+    end_date: endDate,
     featured,
     cover,
     url,
@@ -292,6 +296,17 @@ function readBoolean(fm: Record<string, unknown>, key: string): boolean | undefi
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "boolean") {
     throw new ProjectDocumentError(`${key} must be true or false`);
+  }
+  return value;
+}
+
+const DATE = /^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
+
+function readDate(fm: Record<string, unknown>, key: string): string | null {
+  const value = readString(fm, key);
+  if (!value) return null;
+  if (!DATE.test(value)) {
+    throw new ProjectDocumentError(`${key} must be YYYY, YYYY-MM or YYYY-MM-DD`);
   }
   return value;
 }

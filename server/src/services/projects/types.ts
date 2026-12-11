@@ -31,6 +31,10 @@ export interface ProjectRecord {
   types: string[];
   priority: number;
   status: ProjectStatus;
+  /** Editorial date: YYYY, YYYY-MM or YYYY-MM-DD. Null when unknown. */
+  start_date: string | null;
+  /** Null while the project is ongoing. */
+  end_date: string | null;
   featured: boolean;
   cover: string | null;
   url: string;
