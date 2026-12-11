@@ -17,6 +17,7 @@ types: [fullstack, mobile, backend, devops, api]
 priority: 1
 status: active
 start_date: 2025-05
+end_date:
 featured: true
 ---
 
