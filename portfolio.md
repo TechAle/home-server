@@ -8,6 +8,7 @@ stack:
   - React
   - React Native
   - Node.js
+  - Flask
   - SQLite
   - Docker
   - Linux
