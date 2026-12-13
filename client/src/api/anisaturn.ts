@@ -66,11 +66,15 @@ export async function resolveEpisodeEmbed(pageUrl: string): Promise<ResolvedEmbe
     const data = await request<{
       url: string;
       headers?: Record<string, string>;
+      streamUrl?: string;
     }>('/anime/media', {
       method: 'POST',
       body: {url: pageUrl},
     });
-    return {url: data.url, headers: data.headers ?? {}, media: true};
+    // Prefer the server proxy: the WebView gets a 503 from the CDN directly.
+    return data.streamUrl
+      ? {url: data.streamUrl, media: true}
+      : {url: data.url, headers: data.headers ?? {}, media: true};
   }
 
   if (!ANISATURN_PAGE.test(pageUrl)) {

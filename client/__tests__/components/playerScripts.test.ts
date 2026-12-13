@@ -27,6 +27,21 @@ test('allows the direct signed MP4 document', () => {
   expect(isAllowedEmbedRequest(`${media}&range=0-`, media)).toBe(true);
 });
 
+test('allows the server stream proxy document', () => {
+  const proxy = 'http://127.0.0.1:5000/anime/stream/0f8fad5b.mp4';
+  expect(isAllowedEmbedRequest(proxy, proxy)).toBe(true);
+  expect(isAllowedEmbedRequest(`${proxy}?x=1`, proxy)).toBe(true);
+  expect(
+    isAllowedEmbedRequest(
+      'http://127.0.0.1:5000/anime/stream/other.mp4',
+      proxy,
+    ),
+  ).toBe(false);
+  expect(isAllowedEmbedRequest('http://127.0.0.1:5000/get_anime', proxy)).toBe(
+    false,
+  );
+});
+
 test('rejects other media files', () => {
   expect(
     isAllowedEmbedRequest(

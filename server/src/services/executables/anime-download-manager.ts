@@ -16,6 +16,7 @@ import {
   type DownloadView,
 } from "../anime/downloads.js";
 import { assertMediaPage, resolveEmbed, resolveMedia } from "../anime/sources.js";
+import { getStream, proxyStream, registerStream } from "../anime/stream-proxy.js";
 import { nextEpisodeLink } from "../anilist/resolvers.js";
 import { fetchSkipTimes } from "../anime/skip-times.js";
 
@@ -29,6 +30,14 @@ function notFound(): Error & { status: number } {
   return Object.assign(new Error("Download not found."), { status: 404 });
 }
 
+/** Origin the client used, so the WebView can reach the same server. */
+function requestOrigin(req: Request): string {
+  const host = req.get("host")?.trim();
+  if (!host) return "";
+  const protocol = (req.protocol || "http").split(",")[0].trim();
+  return `${protocol}://${host}`;
+}
+
 export default class AnimeDownloadManager {
   /** Resolve the signed MP4 so the client can download it locally. */
   media = route("/anime/media", ["POST"])(async (req) => {
@@ -36,7 +45,27 @@ export default class AnimeDownloadManager {
     const page = assertMediaPage(
       typeof body.url === "string" ? body.url : "",
     );
-    return resolveMedia(page.toString());
+    const media = await resolveMedia(page.toString());
+    // The same file is exposed through /anime/stream for the WebView, which
+    // cannot send headers and sometimes gets a 503 from the CDN directly.
+    const origin = requestOrigin(req);
+    const streamUrl = origin
+      ? `${origin}/anime/stream/${registerStream(media)}.mp4`
+      : undefined;
+    return { ...media, streamUrl };
+  });
+
+  /** Range-capable proxy of a resolved MP4 for the player WebView. */
+  stream = route("/anime/stream/:file", ["GET", "HEAD"])(async (req, res) => {
+    const id = req.params.file.replace(/\.mp4$/i, "");
+    const source = getStream(id);
+    if (!source) {
+      throw Object.assign(
+        new Error("Stream not found or expired: reopen the episode."),
+        { status: 404 },
+      );
+    }
+    await proxyStream(source, req, res);
   });
 
   /** Resolve the player document shown in the WebView (both sources). */
