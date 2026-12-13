@@ -8,7 +8,7 @@
  */
 import { route, scheduledTask } from "../../rules.js";
 import { createAniListClient, type AniListClient, type AniListEntry } from "../anilist/client.js";
-import { nextEpisodeLink } from "../anilist/links.js";
+import { episodeBaseFrom, nextEpisodeLink } from "../anilist/resolvers.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
 import {
   anilistAuthorizeUrl,
@@ -38,7 +38,7 @@ export interface AnimeToWatch {
   progress: number;
   /** Episodes available to download (aired or total for completed shows). */
   episodes: number;
-  /** AniSaturn anime URL without the trailing `/ep-N`. */
+  /** Episode source anime URL without the episode part. */
   episodeBase: string;
   link: string[];
   nextEpisode: NextEpisode | null;
@@ -338,7 +338,7 @@ export default class AnilistManager {
     const toWatch: ToWatch = {};
     candidates.forEach(({ entry, title, nextEpisode }, index) => {
       const link = links[index] ?? [];
-      const episodeBase = link[0]?.replace(/\/ep-\d+\/?$/, "") ?? "";
+      const episodeBase = episodeBaseFrom(link[0]);
       const total = Number(entry.media.episodes ?? 0);
       const next = Number(entry.media.nextAiringEpisode?.episode ?? 0);
       const lastAired = next > 1 ? next - 1 : 0;

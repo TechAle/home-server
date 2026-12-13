@@ -15,15 +15,8 @@ import {
   startDownload,
   type DownloadView,
 } from "../anime/downloads.js";
-import { assertEpisodePage, resolveEpisodeMp4 } from "../anime/stream.js";
+import { assertMediaPage, resolveEmbed, resolveMedia } from "../anime/sources.js";
 import { fetchSkipTimes } from "../anime/skip-times.js";
-
-const MEDIA_HEADERS = {
-  Accept: "video/mp4,*/*",
-  "User-Agent":
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
-  Referer: "https://play.saturncdn.net/",
-};
 
 function readBody(req: Request): Record<string, unknown> {
   const body: unknown = req.body;
@@ -39,13 +32,19 @@ export default class AnimeDownloadManager {
   /** Resolve the signed MP4 so the client can download it locally. */
   media = route("/anime/media", ["POST"])(async (req) => {
     const body = readBody(req);
-    const page = assertEpisodePage(
+    const page = assertMediaPage(
       typeof body.url === "string" ? body.url : "",
     );
-    return {
-      url: await resolveEpisodeMp4(page.toString()),
-      headers: MEDIA_HEADERS,
-    };
+    return resolveMedia(page.toString());
+  });
+
+  /** Resolve the player document shown in the WebView (both sources). */
+  embed = route("/anime/embed", ["POST"])(async (req) => {
+    const body = readBody(req);
+    const page = assertMediaPage(
+      typeof body.url === "string" ? body.url : "",
+    );
+    return { embedUrl: await resolveEmbed(page.toString()) };
   });
 
   /** Intro/outro/recap timestamps for a downloaded episode. */

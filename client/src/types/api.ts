@@ -67,7 +67,7 @@ export interface AnimeToWatch {
   progress: number;
   /** Episodes available to download. */
   episodes: number;
-  /** AniSaturn anime URL without `/ep-N`. */
+  /** Source anime URL without the episode part. */
   episodeBase: string;
   link: string[];
   nextEpisode: NextEpisode | null;

@@ -1,13 +1,20 @@
 /**
- * AniSaturn scraping, client side: the episode page embeds the real stream in
- * `<iframe id="watch-iframe" src="https://play.saturncdn.net/embed/…">`.
- * The app fetches the page, extracts that URL and shows only the player.
+ * Player resolution, client side.
+ *
+ * AniSaturn embeds its stream in `<iframe id="watch-iframe" …>`; the app fetches
+ * the page and extracts that URL. AnimeUnity pages are resolved by the server
+ * (`POST /anime/embed`), because the Inertia data and Cloudflare are easier to
+ * handle there. The WebView only receives the final player URL.
  */
+import {request} from './client';
+
+/** Browser UA used by the WebView for both sources. */
 export const ANISATURN_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 
 const EMBED_HOST = /(^|\.)saturncdn\.net$/i;
 const ANISATURN_PAGE = /^https:\/\/(?:www\.)?animesaturn\.net\//i;
+const ANIMEUNITY_PAGE = /^https:\/\/(?:www\.)?animeunity\.(?:to|cv|co)\//i;
 
 function decodeEmbedValue(value: string): string {
   return value
@@ -42,6 +49,16 @@ export function extractEmbedUrl(html: string): string | null {
 }
 
 export async function resolveEpisodeEmbed(pageUrl: string): Promise<string> {
+  // AnimeUnity pages are parsed by the server: the site is behind Cloudflare
+  // and the Inertia data is easier to read server-side.
+  if (ANIMEUNITY_PAGE.test(pageUrl)) {
+    const data = await request<{embedUrl: string}>('/anime/embed', {
+      method: 'POST',
+      body: {url: pageUrl},
+    });
+    return data.embedUrl;
+  }
+
   if (!ANISATURN_PAGE.test(pageUrl)) {
     throw new Error('Link episodio non valido.');
   }

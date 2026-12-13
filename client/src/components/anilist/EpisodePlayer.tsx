@@ -49,7 +49,7 @@ import {usePlayerChrome} from './usePlayerChrome';
 import {styles} from './playerStyles';
 
 interface EpisodePlayerProps {
-  /** AniSaturn episode page; the client extracts the player iframe from it. */
+  /** Source episode page; resolved to the player by the client/server. */
   url: string;
   /** Direct MP4 of a local download; skips the embed resolution. */
   playUrl?: string;
@@ -63,7 +63,7 @@ interface EpisodePlayerProps {
   status: AnimeListStatus;
   /** Number of available episodes (for the picker). */
   episodes: number;
-  /** AniSaturn anime URL without `/ep-N`. */
+  /** Source anime URL without the episode part. */
   episodeBase: string;
   onNext: (stream: EpisodeStream) => void;
   onClose: () => void;

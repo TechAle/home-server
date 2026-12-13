@@ -109,6 +109,14 @@ AniList title often has no result. The search tries, in order:
    (`Ascendance of a Bookworm: Adopted Daughter of an Archduke` ->
    `Ascendance of a Bookworm`).
 
+### AnimeUnity (spike)
+
+`ANIME_SOURCE=animeunity` makes `/get_anime` resolve AnimeUnity episode pages.
+The server reads the Inertia `data-page`, the VixCloud embed and the signed MP4;
+the client uses `POST /anime/embed` for the stream. `ANIMEUNITY_LANGUAGE=jpn`
+(default) or `ita`. The download overlay still builds AniSaturn `ep-N` URLs, so
+mapping episode numbers to AnimeUnity video ids is the next piece.
+
 ## Episode downloads
 
 `POST /anime/download` resolves the AniSaturn page to its signed MP4 and streams
