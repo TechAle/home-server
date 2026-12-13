@@ -3,7 +3,7 @@ import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 
 /**
- * Resolve the embed document for an episode, or use the direct MP4 when the
+ * Resolve the player document for an episode, or use the direct stream when the
  * download is local. Retry is an attempt counter so the effect can re-run.
  */
 export function useEmbedResolution(url: string, playUrl: string | undefined) {

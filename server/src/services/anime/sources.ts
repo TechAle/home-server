@@ -61,16 +61,20 @@ export async function resolveMedia(pageUrl: string): Promise<ResolvedMedia> {
 export interface ResolvedEmbed {
   url: string;
   headers: Record<string, string>;
+  /** HLS master playlist for sources that expose one (AnimeUnity/VixCloud). */
+  hlsUrl?: string | null;
 }
 
 /** Resolve the player document and the headers its host requires. */
 export async function resolveEmbed(pageUrl: string): Promise<ResolvedEmbed> {
   const page = assertMediaPage(pageUrl);
   if (isAnimeUnityPage(page.toString())) {
+    const embed = await getAnimeUnityResolver().resolveEmbed(page.toString());
     return {
-      url: await getAnimeUnityResolver().resolveEmbed(page.toString()),
+      url: embed.embedUrl,
       // VixCloud answers 403 without the AnimeUnity referer.
       headers: { Referer: "https://www.animeunity.to/" },
+      hlsUrl: embed.hlsUrl,
     };
   }
 
@@ -85,5 +89,5 @@ export async function resolveEmbed(pageUrl: string): Promise<ResolvedEmbed> {
   if (!embed) {
     throw httpError(502, "Player not found on the AniSaturn page.");
   }
-  return { url: embed, headers: {} };
+  return { url: embed, headers: {}, hlsUrl: null };
 }

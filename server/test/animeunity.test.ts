@@ -4,6 +4,7 @@ import {
   assertAnimeUnityPage,
   createAnimeUnityResolver,
   extractDownloadUrl,
+  extractPlaylistUrl,
   parseAnimeUnityPage,
 } from "../src/services/anime/animeunity.js";
 import { episodeBaseFrom } from "../src/services/anilist/resolvers.js";
@@ -46,6 +47,42 @@ test("extracts the signed MP4 from the VixCloud embed", () => {
     url,
   );
   assert.equal(extractDownloadUrl("<html>no download</html>"), null);
+});
+
+test("builds the HLS playlist from the active VixCloud stream", () => {
+  const html = `
+    <script>
+      window.streams = [
+        {"name":"Server1","active":false,"url":"https:\\/\\/vixcloud.cc\\/playlist\\/328381?ab=1"},
+        {"name":"Server2","active":true,"url":"https:\\/\\/vixcloud.cc\\/playlist\\/328381?ub=1"}
+      ];
+      window.masterPlaylist = {
+        params: { 'token': 'tok123', 'expires': '1802385907', 'asn': '' },
+        url: 'https://vixcloud.cc/playlist/328381',
+      }
+      window.canPlayFHD = true
+    </script>`;
+  const playlist = extractPlaylistUrl(html);
+  assert.ok(playlist);
+  const url = new URL(playlist);
+  assert.equal(url.hostname, "vixcloud.cc");
+  assert.equal(url.pathname, "/playlist/328381");
+  assert.equal(url.searchParams.get("ub"), "1");
+  assert.equal(url.searchParams.get("ab"), null);
+  assert.equal(url.searchParams.get("token"), "tok123");
+  assert.equal(url.searchParams.get("expires"), "1802385907");
+  assert.equal(url.searchParams.get("h"), "1");
+  assert.equal(url.searchParams.get("asn"), null);
+});
+
+test("rejects a playlist that is missing or on another host", () => {
+  assert.equal(extractPlaylistUrl("<html>no player</html>"), null);
+  assert.equal(
+    extractPlaylistUrl(
+      `<script>window.streams = [{"active":true,"url":"https://evil.example/playlist/1"}];</script>`,
+    ),
+    null,
+  );
 });
 
 test("accepts AnimeUnity episode URLs and derives the anime base", () => {

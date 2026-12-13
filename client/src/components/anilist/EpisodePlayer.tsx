@@ -122,7 +122,7 @@ export function EpisodePlayer({
           isLocalFile ? buildLocalVideoJs(startAt) : ''
         }`;
       }
-      // The signed MP4 is also a media document: fill the view and keyboard.
+      // The HLS playlist is also a media document: fill the view and keyboard.
       if (directMedia) {
         return `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}`;
       }
@@ -381,6 +381,7 @@ export function EpisodePlayer({
             embedUrl={embedUrl}
             embedHeaders={embedHeaders}
             playUrl={playUrl}
+            direct={directMedia}
             injectedScript={injectedScript}
             onLoadStart={() => setWebviewLoading(true)}
             onLoadEnd={() => setWebviewLoading(false)}

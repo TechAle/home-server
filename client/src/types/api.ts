@@ -100,8 +100,6 @@ export interface OkResponse {
 export interface AnimeMedia {
   url: string;
   headers: Record<string, string>;
-  /** Same media through the server, for the player WebView (Range support). */
-  streamUrl?: string;
 }
 
 export interface MarkWatchedResult {

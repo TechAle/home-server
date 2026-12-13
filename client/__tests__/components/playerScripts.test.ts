@@ -27,17 +27,17 @@ test('allows the direct signed MP4 document', () => {
   expect(isAllowedEmbedRequest(`${media}&range=0-`, media)).toBe(true);
 });
 
-test('allows the server stream proxy document', () => {
-  const proxy = 'http://127.0.0.1:5000/anime/stream/0f8fad5b.mp4';
-  expect(isAllowedEmbedRequest(proxy, proxy)).toBe(true);
-  expect(isAllowedEmbedRequest(`${proxy}?x=1`, proxy)).toBe(true);
+test('allows the VixCloud HLS playlist document', () => {
+  const hls =
+    'https://vixcloud.cc/playlist/328381?ub=1&token=abc&expires=1802385907&h=1';
+  expect(isAllowedEmbedRequest(hls, hls)).toBe(true);
   expect(
     isAllowedEmbedRequest(
-      'http://127.0.0.1:5000/anime/stream/other.mp4',
-      proxy,
+      'https://vixcloud.cc/playlist/999999?ub=1&token=abc',
+      hls,
     ),
   ).toBe(false);
-  expect(isAllowedEmbedRequest('http://127.0.0.1:5000/get_anime', proxy)).toBe(
+  expect(isAllowedEmbedRequest('https://evil.example/playlist/328381', hls)).toBe(
     false,
   );
 });

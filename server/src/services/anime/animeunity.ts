@@ -136,6 +136,62 @@ export function extractDownloadUrl(html: string): string | null {
   return url.toString();
 }
 
+/**
+ * VixCloud HLS master playlist from the embed HTML, or null.
+ *
+ * The embed builds this URL at runtime from `window.streams` (the active
+ * server) plus `window.masterPlaylist.params` and `h=1` for FHD. Handing the
+ * m3u8 to the WebView makes AVFoundation stream the segments directly from the
+ * CDN, with no server relay and no 235 MB progressive download.
+ */
+export function extractPlaylistUrl(html: string): string | null {
+  const streams = /window\.streams\s*=\s*(\[[\s\S]*?\]);/.exec(html)?.[1];
+  if (!streams) return null;
+
+  let list: Array<{ active?: boolean; url?: string }>;
+  try {
+    list = JSON.parse(streams) as Array<{ active?: boolean; url?: string }>;
+  } catch {
+    return null;
+  }
+
+  const stream =
+    list.find((item) => item.active && typeof item.url === "string") ??
+    list.find((item) => typeof item.url === "string");
+  if (!stream?.url) return null;
+
+  let url: URL;
+  try {
+    url = new URL(stream.url);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "vixcloud.cc" ||
+    !/^\/playlist\/\d+$/.test(url.pathname)
+  ) {
+    return null;
+  }
+
+  const token = /'token':\s*'([^']*)'/.exec(html)?.[1] ?? "";
+  const expires = /'expires':\s*'([^']*)'/.exec(html)?.[1] ?? "";
+  const asn = /'asn':\s*'([^']*)'/.exec(html)?.[1] ?? "";
+  if (token) url.searchParams.set("token", token);
+  if (expires) url.searchParams.set("expires", expires);
+  if (asn) url.searchParams.set("asn", asn);
+  if (/window\.canPlayFHD\s*=\s*true/.test(html)) {
+    url.searchParams.set("h", "1");
+  }
+  return url.toString();
+}
+
+export interface AnimeUnityEmbed {
+  embedUrl: string;
+  /** HLS master playlist, when the embed exposes one. */
+  hlsUrl: string | null;
+}
+
 export interface AnimeUnityResolverOptions {
   fetchImpl?: FetchLike;
   language?: string;
@@ -148,7 +204,7 @@ export interface AnimeUnityResolver {
   episodes(animeId: number): Promise<AnimeUnityEpisode[]>;
   episodeLink(title: string, progress: number, year?: number | null): Promise<string[]>;
   resolve(pageUrl: string): Promise<AnimeUnityPageData>;
-  resolveEmbed(pageUrl: string): Promise<string>;
+  resolveEmbed(pageUrl: string): Promise<AnimeUnityEmbed>;
   resolveMedia(pageUrl: string): Promise<AnimeUnityMedia>;
 }
 
@@ -298,8 +354,10 @@ export function createAnimeUnityResolver({
     return parseAnimeUnityPage(html);
   }
 
-  async function resolveEmbed(pageUrl: string): Promise<string> {
-    return (await resolve(pageUrl)).embedUrl;
+  async function resolveEmbed(pageUrl: string): Promise<AnimeUnityEmbed> {
+    const data = await resolve(pageUrl);
+    const html = await request(data.embedUrl, "text/html");
+    return { embedUrl: data.embedUrl, hlsUrl: extractPlaylistUrl(html) };
   }
 
   async function resolveMedia(pageUrl: string): Promise<AnimeUnityMedia> {

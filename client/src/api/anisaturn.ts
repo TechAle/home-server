@@ -5,9 +5,9 @@
  * the page and extracts that URL. AnimeUnity pages are resolved by the server,
  * because the Inertia data and Cloudflare are easier to handle there.
  *
- * AnimeUnity streams use the signed 1080p MP4 (`POST /anime/media`), the same
- * file the download queue saves: its VixCloud embed page often never starts
- * inside the WebView, while the MP4 plays as a plain media document.
+ * AnimeUnity streams use the VixCloud HLS playlist: the segments come straight
+ * from the CDN and AVFoundation handles seeking/quality. The progressive MP4
+ * (used by downloads) is not loaded by the WebView: it answered 503 there.
  */
 import {request} from './client';
 
@@ -54,27 +54,27 @@ export function extractEmbedUrl(html: string): string | null {
 export interface ResolvedEmbed {
   url: string;
   headers?: Record<string, string>;
-  /** Direct media file: the WebView shows a media document, not a player page. */
+  /** Direct HLS/MP4 stream: the WebView shows a media document, not a page. */
   media?: boolean;
 }
 
 export async function resolveEpisodeEmbed(pageUrl: string): Promise<ResolvedEmbed> {
   // AnimeUnity pages are parsed by the server: the site is behind Cloudflare
-  // and the Inertia data is easier to read server-side. Prefer the signed MP4
-  // over the VixCloud embed, which stalls in the WebView on the first load.
+  // and the Inertia data is easier to read server-side. The VixCloud HLS
+  // playlist streams the segments directly from the CDN, so no server relay
+  // and no progressive MP4 (the WebView got a 503 loading it directly).
   if (ANIMEUNITY_PAGE.test(pageUrl)) {
     const data = await request<{
-      url: string;
+      embedUrl: string;
       headers?: Record<string, string>;
-      streamUrl?: string;
-    }>('/anime/media', {
+      hlsUrl?: string | null;
+    }>('/anime/embed', {
       method: 'POST',
       body: {url: pageUrl},
     });
-    // Prefer the server proxy: the WebView gets a 503 from the CDN directly.
-    return data.streamUrl
-      ? {url: data.streamUrl, media: true}
-      : {url: data.url, headers: data.headers ?? {}, media: true};
+    return data.hlsUrl
+      ? {url: data.hlsUrl, media: true}
+      : {url: data.embedUrl, headers: data.headers ?? {}};
   }
 
   if (!ANISATURN_PAGE.test(pageUrl)) {

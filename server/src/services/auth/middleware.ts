@@ -60,16 +60,6 @@ export function requireAuth() {
       }
     }
 
-    // The player WebView cannot send headers either: the opaque stream id is
-    // the capability (random UUID, expires after six hours).
-    if (
-      (req.method === "GET" || req.method === "HEAD") &&
-      req.path.startsWith("/anime/stream/")
-    ) {
-      next();
-      return;
-    }
-
     const token = bearerToken(req);
     if (!token) {
       res.status(401).json({ error: "Missing API key." });
