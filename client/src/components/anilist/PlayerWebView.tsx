@@ -10,6 +10,7 @@ export type PlayerWebViewRef = ElementRef<typeof WebView>;
 export function PlayerWebView({
   webViewRef,
   embedUrl,
+  embedHeaders,
   playUrl,
   injectedScript,
   onLoadStart,
@@ -20,6 +21,8 @@ export function PlayerWebView({
 }: {
   webViewRef: RefObject<PlayerWebViewRef | null>;
   embedUrl: string;
+  /** Headers required by the player host (VixCloud needs an AnimeUnity referer). */
+  embedHeaders?: Record<string, string>;
   playUrl?: string;
   injectedScript: string;
   onLoadStart: () => void;
@@ -33,7 +36,16 @@ export function PlayerWebView({
   return (
     <WebView
       ref={webViewRef}
-      source={{uri: embedUrl}}
+      source={
+        playUrl
+          ? {uri: playUrl}
+          : {
+              uri: embedUrl,
+              ...(embedHeaders && Object.keys(embedHeaders).length > 0
+                ? {headers: embedHeaders}
+                : null),
+            }
+      }
       style={styles.webview}
       userAgent={ANISATURN_USER_AGENT}
       originWhitelist={['*']}

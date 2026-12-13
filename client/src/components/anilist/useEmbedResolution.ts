@@ -8,6 +8,9 @@ import {errorMessage} from '../../lib/errors';
  */
 export function useEmbedResolution(url: string, playUrl: string | undefined) {
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
+  const [embedHeaders, setEmbedHeaders] = useState<
+    Record<string, string> | undefined
+  >(undefined);
   const [resolving, setResolving] = useState(true);
   const [webviewLoading, setWebviewLoading] = useState(false);
   const [error, setError] = useState('');
@@ -18,6 +21,7 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
 
     setResolving(true);
     setEmbedUrl(null);
+    setEmbedHeaders(undefined);
     setError('');
 
     if (playUrl) {
@@ -31,9 +35,10 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
     }
 
     resolveEpisodeEmbed(url)
-      .then(resolvedUrl => {
+      .then(resolved => {
         if (!cancelled) {
-          setEmbedUrl(resolvedUrl);
+          setEmbedUrl(resolved.url);
+          setEmbedHeaders(resolved.headers);
           setWebviewLoading(true);
         }
       })
@@ -55,6 +60,7 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
 
   return {
     embedUrl,
+    embedHeaders,
     resolving,
     webviewLoading,
     error,

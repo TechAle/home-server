@@ -121,7 +121,7 @@ export function EpisodePlayer({
     [isLocalFile, playUrl, startAt],
   );
 
-  const {embedUrl, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
+  const {embedUrl, embedHeaders, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
     useEmbedResolution(url, playUrl);
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
@@ -369,6 +369,7 @@ export function EpisodePlayer({
           <PlayerWebView
             webViewRef={webViewRef}
             embedUrl={embedUrl}
+            embedHeaders={embedHeaders}
             playUrl={playUrl}
             injectedScript={injectedScript}
             onLoadStart={() => setWebviewLoading(true)}

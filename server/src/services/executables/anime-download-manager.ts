@@ -45,7 +45,8 @@ export default class AnimeDownloadManager {
     const page = assertMediaPage(
       typeof body.url === "string" ? body.url : "",
     );
-    return { embedUrl: await resolveEmbed(page.toString()) };
+    const embed = await resolveEmbed(page.toString());
+    return { embedUrl: embed.url, headers: embed.headers };
   });
 
   /** Resolve the source page of any episode, for the picker and downloads. */

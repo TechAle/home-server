@@ -48,15 +48,23 @@ export function extractEmbedUrl(html: string): string | null {
   return null;
 }
 
-export async function resolveEpisodeEmbed(pageUrl: string): Promise<string> {
+export interface ResolvedEmbed {
+  url: string;
+  headers?: Record<string, string>;
+}
+
+export async function resolveEpisodeEmbed(pageUrl: string): Promise<ResolvedEmbed> {
   // AnimeUnity pages are parsed by the server: the site is behind Cloudflare
   // and the Inertia data is easier to read server-side.
   if (ANIMEUNITY_PAGE.test(pageUrl)) {
-    const data = await request<{embedUrl: string}>('/anime/embed', {
+    const data = await request<{
+      embedUrl: string;
+      headers?: Record<string, string>;
+    }>('/anime/embed', {
       method: 'POST',
       body: {url: pageUrl},
     });
-    return data.embedUrl;
+    return {url: data.embedUrl, headers: data.headers ?? {}};
   }
 
   if (!ANISATURN_PAGE.test(pageUrl)) {
@@ -81,7 +89,7 @@ export async function resolveEpisodeEmbed(pageUrl: string): Promise<string> {
       throw new Error("Player non trovato nella pagina dell'episodio.");
     }
 
-    return embedUrl;
+    return {url: embedUrl, headers: {}};
   } catch (error) {
     if ((error as Error | null)?.name === 'AbortError') {
       throw new Error('AniSaturn non ha risposto in tempo.');
