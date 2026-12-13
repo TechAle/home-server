@@ -111,18 +111,25 @@ export function EpisodePlayer({
       playbackReady && playUrl && playbackKey ? readPosition(playbackKey) : 0,
     [playbackReady, playUrl, playbackKey],
   );
-  const injectedScript = useMemo(
-    () =>
-      playUrl
-        ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${
-            isLocalFile ? buildLocalVideoJs(startAt) : ''
-          }`
-        : NO_POPUPS_JS,
-    [isLocalFile, playUrl, startAt],
-  );
 
-  const {embedUrl, embedHeaders, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
+  const {embedUrl, embedHeaders, directMedia, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
     useEmbedResolution(url, playUrl);
+
+  const injectedScript = useMemo(
+    () => {
+      if (playUrl) {
+        return `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${
+          isLocalFile ? buildLocalVideoJs(startAt) : ''
+        }`;
+      }
+      // The signed MP4 is also a media document: fill the view and keyboard.
+      if (directMedia) {
+        return `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}`;
+      }
+      return NO_POPUPS_JS;
+    },
+    [directMedia, isLocalFile, playUrl, startAt],
+  );
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
@@ -328,7 +335,10 @@ export function EpisodePlayer({
   const loading =
     resolving ||
     (Boolean(playUrl) && !playbackReady) ||
-    (Boolean(embedUrl) && !playUrl && webviewLoading);
+    (Boolean(embedUrl) &&
+      !playUrl &&
+      !directMedia &&
+      webviewLoading);
 
   return (
     <SafeAreaView

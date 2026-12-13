@@ -260,6 +260,12 @@ export function isAllowedEmbedRequest(
   if (requestUrl === 'about:blank') {return true;}
   if (/^(?:data|blob):/i.test(requestUrl)) {return true;}
 
+  // A direct media document (AnimeUnity signed MP4) has no /embed/ path: only
+  // the document itself may load.
+  if (/\.mp4(?:$|[?#])/i.test(embedUrl)) {
+    return requestUrl.split(/[?#]/)[0] === embedUrl.split(/[?#]/)[0];
+  }
+
   const allowed = /^https:\/\/([^/?#]+)(\/embed\/[^?#]*)/i.exec(embedUrl);
   if (!allowed) {return false;}
   const target = /^https:\/\/([^/?#]+)(\/embed\/[^?#]*)/i.exec(requestUrl);

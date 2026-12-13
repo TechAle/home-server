@@ -2,9 +2,12 @@
  * Player resolution, client side.
  *
  * AniSaturn embeds its stream in `<iframe id="watch-iframe" …>`; the app fetches
- * the page and extracts that URL. AnimeUnity pages are resolved by the server
- * (`POST /anime/embed`), because the Inertia data and Cloudflare are easier to
- * handle there. The WebView only receives the final player URL.
+ * the page and extracts that URL. AnimeUnity pages are resolved by the server,
+ * because the Inertia data and Cloudflare are easier to handle there.
+ *
+ * AnimeUnity streams use the signed 1080p MP4 (`POST /anime/media`), the same
+ * file the download queue saves: its VixCloud embed page often never starts
+ * inside the WebView, while the MP4 plays as a plain media document.
  */
 import {request} from './client';
 
@@ -51,20 +54,23 @@ export function extractEmbedUrl(html: string): string | null {
 export interface ResolvedEmbed {
   url: string;
   headers?: Record<string, string>;
+  /** Direct media file: the WebView shows a media document, not a player page. */
+  media?: boolean;
 }
 
 export async function resolveEpisodeEmbed(pageUrl: string): Promise<ResolvedEmbed> {
   // AnimeUnity pages are parsed by the server: the site is behind Cloudflare
-  // and the Inertia data is easier to read server-side.
+  // and the Inertia data is easier to read server-side. Prefer the signed MP4
+  // over the VixCloud embed, which stalls in the WebView on the first load.
   if (ANIMEUNITY_PAGE.test(pageUrl)) {
     const data = await request<{
-      embedUrl: string;
+      url: string;
       headers?: Record<string, string>;
-    }>('/anime/embed', {
+    }>('/anime/media', {
       method: 'POST',
       body: {url: pageUrl},
     });
-    return {url: data.embedUrl, headers: data.headers ?? {}};
+    return {url: data.url, headers: data.headers ?? {}, media: true};
   }
 
   if (!ANISATURN_PAGE.test(pageUrl)) {
