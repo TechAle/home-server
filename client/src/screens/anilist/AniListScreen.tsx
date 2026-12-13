@@ -391,11 +391,17 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
 
                   <PressableScale
                     accessibilityRole="button"
-                    onPress={() =>
+                    accessibilityState={{disabled: !item.link[0]}}
+                    disabled={!item.link[0]}
+                    onPress={() => {
+                      const url = item.link[0];
+                      if (!url) {
+                        return;
+                      }
                       setChoice({
                         title,
                         episode: item.progress + 1,
-                        url: item.link[0],
+                        url,
                         mediaId: item.mediaId,
                         idMal: item.idMal ?? null,
                         progress: item.progress,
@@ -405,13 +411,13 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                         episodes: item.episodes || item.progress + 1,
                         episodeBase:
                           item.episodeBase ||
-                          item.link[0].replace(/\/ep-\d+\/?$/, ''),
+                          url.replace(/\/ep-\d+\/?$/, ''),
                         status: item.status,
-                      })
-                    }
+                      });
+                    }}
                     style={[
                       styles.play,
-                      cursorPointer,
+                      item.link[0] ? cursorPointer : styles.playDisabled,
                       {backgroundColor: theme.colors.accent},
                     ]}>
                     <Text
@@ -420,7 +426,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                         styles.playText,
                         {color: theme.colors.onAccent},
                       ]}>
-                      Esegui ep
+                      {item.link[0] ? 'Esegui ep' : 'Non disp.'}
                     </Text>
                   </PressableScale>
                 </View>
@@ -566,6 +572,7 @@ const styles = StyleSheet.create({
   rowTitle: {flex: 1, fontSize: 14.5, fontWeight: '700', letterSpacing: -0.2},
   actions: {flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap'},
   play: {paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8},
+  playDisabled: {opacity: 0.45},
   playText: {fontSize: 12, fontWeight: '700'},
   ghost: {paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1},
   ghostText: {fontSize: 12, fontWeight: '700'},

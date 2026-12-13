@@ -24,10 +24,8 @@ export function fetchAniSkipTimes(input: {
     malId: String(input.malId),
     episode: String(input.episode),
     duration: String(input.duration),
+    ...(input.refresh ? {refresh: '1'} : {}),
   });
-  if (input.refresh) {
-    params.set('refresh', '1');
-  }
   return request<AniSkipTimes>(`/anime/skip-times?${params.toString()}`);
 }
 
@@ -72,10 +70,8 @@ export async function resolveEpisodeSource(
   const params = new URLSearchParams({
     title,
     episode: String(episode),
+    ...(year && Number.isFinite(year) ? {year: String(year)} : {}),
   });
-  if (year && Number.isFinite(year)) {
-    params.set('year', String(year));
-  }
   const data = await request<{url: string}>(
     `/anime/source?${params.toString()}`,
   );

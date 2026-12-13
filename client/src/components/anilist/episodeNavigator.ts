@@ -71,6 +71,11 @@ function statusOf(value: string): AnimeListStatus {
       : 'CURRENT';
 }
 
+/** AnimeUnity episodes have no `ep-N` fallback: the resolver provides the id. */
+function isAnimeUnity(value: string): boolean {
+  return /animeunity\.(?:to|cv|co)/i.test(value);
+}
+
 /**
  * Resolve what to play for one episode: a local file or a stream. The module
  * owns progress arithmetic, rewatch monotonicity, the offline policy and the
@@ -152,7 +157,8 @@ export function createEpisodeNavigator({
     let nextUrl = entry?.link[0] ?? '';
     if (!nextUrl && effects.resolveEpisodeUrl) {
       nextUrl = await effects.resolveEpisodeUrl(nextEpisode).catch(() => '');
-    } else if (!nextUrl && nextBase) {
+    }
+    if (!nextUrl && nextBase && !isAnimeUnity(nextBase)) {
       nextUrl = `${nextBase}/ep-${nextEpisode}`;
     }
     if (!nextUrl) {
@@ -218,7 +224,9 @@ export function createEpisodeNavigator({
     const resolved = effects.resolveEpisodeUrl
       ? await effects.resolveEpisodeUrl(target).catch(() => '')
       : '';
-    const nextUrl = resolved || (nextBase ? `${nextBase}/ep-${target}` : '');
+    const nextUrl =
+      resolved ||
+      (nextBase && !isAnimeUnity(nextBase) ? `${nextBase}/ep-${target}` : '');
     if (!nextUrl) {
       return {error: 'Link episodio non disponibile.'};
     }
