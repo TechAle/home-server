@@ -399,6 +399,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                         mediaId: item.mediaId,
                         idMal: item.idMal ?? null,
                         progress: item.progress,
+                        year: item.year ?? null,
                         // Fallbacks keep the action working with a cache created
                         // before episodes/episodeBase existed.
                         episodes: item.episodes || item.progress + 1,
@@ -479,6 +480,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
             episode: choice.episode,
             status: choice.status,
             episodes: choice.episodes,
+            year: choice.year ?? null,
             episodeBase: choice.episodeBase,
             mode: 'stream',
           });
@@ -492,6 +494,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           setDownload({
             title: choice.title,
             progress: choice.progress,
+            year: choice.year ?? null,
             episodes: choice.episodes,
             episodeBase: choice.episodeBase,
             mediaId: choice.mediaId,
@@ -514,6 +517,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               episode,
               status: download.status,
               episodes: download.episodes,
+              year: download.year ?? null,
               episodeBase: download.episodeBase,
               mode: 'file',
               playUrl,

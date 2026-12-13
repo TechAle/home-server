@@ -102,6 +102,7 @@ export function MainNavigator() {
           status={stream.status}
           episodes={stream.episodes}
           episodeBase={stream.episodeBase}
+          year={stream.year}
           onNext={setStream}
           onClose={() => setStream(null)}
         />

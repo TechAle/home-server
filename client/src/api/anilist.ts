@@ -63,6 +63,25 @@ export function resolveAnimeMedia(pageUrl: string): Promise<AnimeMedia> {
   });
 }
 
+/** Resolve the source page of an episode for the current source. */
+export async function resolveEpisodeSource(
+  title: string,
+  episode: number,
+  year?: number | null,
+): Promise<string> {
+  const params = new URLSearchParams({
+    title,
+    episode: String(episode),
+  });
+  if (year && Number.isFinite(year)) {
+    params.set('year', String(year));
+  }
+  const data = await request<{url: string}>(
+    `/anime/source?${params.toString()}`,
+  );
+  return data.url;
+}
+
 /** Mark the given progress on the user's AniList entry. */
 export function markAnimeWatched(
   mediaId: number,

@@ -65,6 +65,8 @@ export interface AnimeToWatch {
   idMal?: number | null;
   status: AnimeListStatus;
   progress: number;
+  /** AniList release year, used to resolve AnimeUnity episodes. */
+  year?: number | null;
   /** Episodes available to download. */
   episodes: number;
   /** Source anime URL without the episode part. */
@@ -79,6 +81,7 @@ export type AnimeDownloadStatus = 'queued' | 'downloading' | 'done' | 'error';
 export interface AnimeDownloadRequest {
   title: string;
   progress: number;
+  year?: number | null;
   episodes: number;
   episodeBase: string;
   mediaId: number;

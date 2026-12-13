@@ -1,5 +1,5 @@
 import {FileSystem} from 'react-native-file-access';
-import {resolveAnimeMedia} from '@/api/anilist';
+import {resolveAnimeMedia, resolveEpisodeSource} from '@/api/anilist';
 import {downloadEpisode, downloadId, removeWatchedDownloads} from '@/downloads';
 import {useLocalDownloads} from '@/store/downloads';
 import {whenHydrated} from '@/store/hydrate';
@@ -8,11 +8,15 @@ import type {LocalDownload} from '@/types/downloads';
 
 jest.mock('@/api/anilist', () => ({
   resolveAnimeMedia: jest.fn(),
+  resolveEpisodeSource: jest.fn(),
 }));
 
 const fileSystem = FileSystem as jest.Mocked<typeof FileSystem>;
 const resolveMedia = resolveAnimeMedia as jest.MockedFunction<
   typeof resolveAnimeMedia
+>;
+const resolveSource = resolveEpisodeSource as jest.MockedFunction<
+  typeof resolveEpisodeSource
 >;
 
 const request: AnimeDownloadRequest = {
@@ -43,6 +47,9 @@ beforeEach(() => {
     useLocalDownloads.getState().removeJob(job.id);
   }
   jest.clearAllMocks();
+  resolveSource.mockImplementation(
+    async (_title, episode) => `${request.episodeBase}/ep-${episode}`,
+  );
 });
 
 test('downloadEpisode saves the resolved MP4 locally and marks it done', async () => {
@@ -110,7 +117,8 @@ test('downloadEpisode starts up to three transfers at once', async () => {
     const jobs = useLocalDownloads.getState().jobs;
     return (
       jobs.length === 4 &&
-      jobs.filter(job => job.status === 'downloading').length === 3
+      jobs.filter(job => job.status === 'downloading').length === 3 &&
+      fileSystem.fetchManaged.mock.calls.length === 3
     );
   });
 
@@ -220,5 +228,6 @@ test('downloadEpisode does not enqueue the same episode twice', async () => {
   );
 
   expect(useLocalDownloads.getState().jobs).toHaveLength(1);
+  await waitFor(() => fileSystem.fetchManaged.mock.calls.length === 1);
   expect(fileSystem.fetchManaged).toHaveBeenCalledTimes(1);
 });

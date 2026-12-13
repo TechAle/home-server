@@ -21,10 +21,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { serverRoot } from "../../config.js";
 import { signDownload } from "./download-token.js";
-import { assertEpisodePage, assertMediaUrl, resolveEpisodeMp4 } from "./stream.js";
+import { assertMediaPage, resolveMedia } from "./sources.js";
 
-const USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36";
 const DOWNLOADS_DIR = join(serverRoot, "data", "downloads");
 const INDEX_PATH = join(DOWNLOADS_DIR, "index.json");
 const MAX_BYTES = 2 * 1024 ** 3;
@@ -223,24 +221,18 @@ async function freeBytes(): Promise<number> {
 async function downloadToFile(
   url: string,
   destination: string,
+  headers: Record<string, string>,
   onProgress: (bytes: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<number> {
   const response = await fetch(url, {
-    headers: {
-      Accept: "video/mp4,*/*",
-      "User-Agent": USER_AGENT,
-      Referer: "https://play.saturncdn.net/",
-    },
+    headers,
     redirect: "follow",
     signal,
   });
 
   if (!response.ok) {
     throw httpError(502, `Media server answered ${response.status}.`);
-  }
-  if (response.url) {
-    assertMediaUrl(response.url);
   }
 
   const total = Number(response.headers.get("content-length") ?? 0);
@@ -290,11 +282,12 @@ async function run(job: Job, pageUrl: string): Promise<void> {
   const timeout = setTimeout(() => controller.abort(), 30 * 60_000);
 
   try {
-    const mediaUrl = await resolveEpisodeMp4(pageUrl);
+    const media = await resolveMedia(pageUrl);
     job.total = 0;
     const bytes = await downloadToFile(
-      mediaUrl,
+      media.url,
       join(DOWNLOADS_DIR, job.file),
+      media.headers,
       (done, total) => {
         job.bytes = done;
         if (total > 0) job.total = total;
@@ -410,7 +403,7 @@ function metadata(input: DownloadInput): {
 }
 
 export function startDownload(input: DownloadInput): DownloadView {
-  const page = assertEpisodePage(input.url);
+  const page = assertMediaPage(input.url);
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const episode = Number(input.episode);
 

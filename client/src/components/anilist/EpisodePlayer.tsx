@@ -24,6 +24,7 @@ import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skip';
 import {errorMessage} from '../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
+import {resolveEpisodeSource} from '../../api/anilist';
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
 import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
@@ -65,6 +66,8 @@ interface EpisodePlayerProps {
   episodes: number;
   /** Source anime URL without the episode part. */
   episodeBase: string;
+  /** AniList release year, used to resolve AnimeUnity episodes. */
+  year?: number | null;
   onNext: (stream: EpisodeStream) => void;
   onClose: () => void;
 }
@@ -79,6 +82,7 @@ export function EpisodePlayer({
   status,
   episodes,
   episodeBase,
+  year,
   onNext,
   onClose,
 }: EpisodePlayerProps) {
@@ -168,6 +172,7 @@ export function EpisodePlayer({
         status,
         episodes,
         episodeBase,
+        year,
         url,
         offline,
       },
@@ -181,6 +186,8 @@ export function EpisodePlayer({
         },
         removeWatched: current =>
           void removeWatchedDownloads(title, current, mediaId),
+        resolveEpisodeUrl: episode =>
+          resolveEpisodeSource(title, episode, year),
       },
     });
 

@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import AnilistManager, { type ToWatch } from "../src/services/executables/anilist-manager.js";
 import { resetAniListTokenForTests } from "../src/services/anilist/token.js";
 
-beforeEach(() => resetAniListTokenForTests());
+beforeEach(() => {
+  resetAniListTokenForTests();
+  process.env.ANIME_SOURCE = "animesaturn";
+});
 
 test("getAnime keeps airing titles with link [] and a nextEpisode schedule", async (t) => {
   const original = globalThis.fetch;
@@ -84,6 +87,7 @@ test("getAnime keeps airing titles with link [] and a nextEpisode schedule", asy
     idMal: null,
     status: "CURRENT",
     progress: 6,
+    year: 2026,
     episodes: 6,
     episodeBase: "",
     link: [],
@@ -94,6 +98,7 @@ test("getAnime keeps airing titles with link [] and a nextEpisode schedule", asy
     idMal: null,
     status: "PLANNING",
     progress: 0,
+    year: 2023,
     episodes: 28,
     episodeBase: "https://www.animesaturn.net/anime/frieren-QEd4Q",
     link: ["https://www.animesaturn.net/anime/frieren-QEd4Q/ep-1"],

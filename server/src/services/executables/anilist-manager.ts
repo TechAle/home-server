@@ -36,6 +36,8 @@ export interface AnimeToWatch {
   idMal: number | null;
   status: string;
   progress: number;
+  /** AniList release year, used to tell seasons apart. */
+  year: number | null;
   /** Episodes available to download (aired or total for completed shows). */
   episodes: number;
   /** Episode source anime URL without the episode part. */
@@ -354,6 +356,7 @@ export default class AnilistManager {
         idMal: entry.media.idMal ?? null,
         status: entry.status,
         progress: entry.progress,
+        year: entry.media.startDate?.year ?? null,
         episodes,
         episodeBase,
         link,

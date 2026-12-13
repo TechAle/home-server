@@ -111,11 +111,12 @@ AniList title often has no result. The search tries, in order:
 
 ### AnimeUnity (spike)
 
-`ANIME_SOURCE=animeunity` makes `/get_anime` resolve AnimeUnity episode pages.
-The server reads the Inertia `data-page`, the VixCloud embed and the signed MP4;
-the client uses `POST /anime/embed` for the stream. `ANIMEUNITY_LANGUAGE=jpn`
-(default) or `ita`. The download overlay still builds AniSaturn `ep-N` URLs, so
-mapping episode numbers to AnimeUnity video ids is the next piece.
+`ANIME_SOURCE=animeunity` is the default on this branch; set
+`ANIME_SOURCE=animesaturn` to fall back. The server reads the Inertia
+`data-page`, the VixCloud embed and the signed MP4; the client uses
+`POST /anime/embed` for the stream. `ANIMEUNITY_LANGUAGE=jpn` (default) or
+`ita`. `/anime/source` maps an episode number to the source URL, used by the
+picker and the download queue.
 
 ## Episode downloads
 

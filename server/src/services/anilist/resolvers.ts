@@ -14,12 +14,12 @@ export function nextEpisodeLink(
   progress: number,
   year?: number | null,
 ): Promise<string[]> {
-  const source = (process.env.ANIME_SOURCE ?? "").trim().toLowerCase();
-  if (source === "animeunity") {
-    return getAnimeUnityResolver().episodeLink(title, progress, year);
+  const source = (process.env.ANIME_SOURCE ?? "animeunity").trim().toLowerCase();
+  if (source === "animesaturn") {
+    anisaturn ??= createAnisaturnResolver();
+    return anisaturn.episodeLink(title, progress, year);
   }
-  anisaturn ??= createAnisaturnResolver();
-  return anisaturn.episodeLink(title, progress, year);
+  return getAnimeUnityResolver().episodeLink(title, progress, year);
 }
 
 /** Base URL for the episode picker: strip AniSaturn `/ep-N` or AnimeUnity `/{videoId}`. */

@@ -16,6 +16,7 @@ import {
   type DownloadView,
 } from "../anime/downloads.js";
 import { assertMediaPage, resolveEmbed, resolveMedia } from "../anime/sources.js";
+import { nextEpisodeLink } from "../anilist/resolvers.js";
 import { fetchSkipTimes } from "../anime/skip-times.js";
 
 function readBody(req: Request): Record<string, unknown> {
@@ -45,6 +46,29 @@ export default class AnimeDownloadManager {
       typeof body.url === "string" ? body.url : "",
     );
     return { embedUrl: await resolveEmbed(page.toString()) };
+  });
+
+  /** Resolve the source page of any episode, for the picker and downloads. */
+  source = route("/anime/source", ["GET"])(async (req) => {
+    const title =
+      typeof req.query.title === "string" ? req.query.title.trim() : "";
+    const episode = Number(req.query.episode);
+    const year = Number(req.query.year);
+    if (!title || !Number.isInteger(episode) || episode <= 0) {
+      throw Object.assign(
+        new Error("title and a positive episode are required."),
+        { status: 400 },
+      );
+    }
+    const links = await nextEpisodeLink(
+      title,
+      episode - 1,
+      Number.isFinite(year) && year > 0 ? year : null,
+    );
+    if (!links[0]) {
+      throw Object.assign(new Error("Episode not found."), { status: 404 });
+    }
+    return { url: links[0] };
   });
 
   /** Intro/outro/recap timestamps for a downloaded episode. */

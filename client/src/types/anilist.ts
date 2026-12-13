@@ -10,6 +10,7 @@ export interface EpisodeSelection {
   episode: number;
   status: AnimeListStatus;
   episodes: number;
+  year?: number | null;
   episodeBase: string;
 }
 
