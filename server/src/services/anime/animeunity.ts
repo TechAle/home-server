@@ -174,13 +174,13 @@ export function extractPlaylistUrl(html: string): string | null {
     return null;
   }
 
-  const token = /'token':\s*'([^']*)'/.exec(html)?.[1] ?? "";
-  const expires = /'expires':\s*'([^']*)'/.exec(html)?.[1] ?? "";
-  const asn = /'asn':\s*'([^']*)'/.exec(html)?.[1] ?? "";
+  const token = /['"]token['"]\s*:\s*['"]([^'"]*)['"]/.exec(html)?.[1] ?? "";
+  const expires = /['"]expires['"]\s*:\s*['"]([^'"]*)['"]/.exec(html)?.[1] ?? "";
+  const asn = /['"]asn['"]\s*:\s*['"]([^'"]*)['"]/.exec(html)?.[1] ?? "";
   if (token) url.searchParams.set("token", token);
   if (expires) url.searchParams.set("expires", expires);
   if (asn) url.searchParams.set("asn", asn);
-  if (/window\.canPlayFHD\s*=\s*true/.test(html)) {
+  if (/window\.canPlayFHD\s*=\s*(?:true|1)\b/.test(html)) {
     url.searchParams.set("h", "1");
   }
   return url.toString();
