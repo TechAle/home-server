@@ -7,6 +7,7 @@
  *   { [animeTitle]: { mediaId, status, progress, episodes, episodeBase, link, nextEpisode } }
  */
 import { route, scheduledTask } from "../../rules.js";
+import type { Request } from "express";
 import { createAniListClient, type AniListClient, type AniListEntry } from "../anilist/client.js";
 import { episodeBaseFrom, nextEpisodeLink } from "../anilist/resolvers.js";
 import { nextEpisodeState, type NextEpisode } from "../anilist/next-episode.js";
@@ -138,7 +139,7 @@ export default class AnilistManager {
   }
 
   /** Token state for the Debug screen; never returns the token itself. */
-  private authStatus(): AniListAuthStatus {
+  private authStatus(req?: Request): AniListAuthStatus {
     const runtime = runtimeAniListToken();
     const token = runtime || this.accessToken;
     return {
@@ -147,17 +148,42 @@ export default class AnilistManager {
       tokenPreview: previewAniListToken(token),
       clientId: this.clientId,
       clientSecretConfigured: Boolean(this.clientSecret),
-      redirectUri: this.redirectUri,
+      redirectUri: req ? this.redirectUriFor(req) : this.redirectUri,
       authorizeUrl: anilistTokenAuthorizeUrl(this.clientId),
       tokenUpdatedAt: runtimeAniListTokenUpdatedAt(),
     };
   }
 
-  status = route("/anilist/status", ["GET"])(async () => this.authStatus());
+  /**
+   * OAuth callback on the origin that started the flow. Behind Caddy the
+   * configured public URI wins; a local request gets 127.0.0.1:5000, so the
+   * browser comes back to the server that asked for the token.
+   */
+  private redirectUriFor(req: Request): string {
+    const configured = this.redirectUri.trim();
+    const host = req.get("host")?.trim() ?? "";
+    if (!host) return configured;
+
+    const origin = `${(req.protocol || "http").split(",")[0].trim()}://${host}`;
+    if (!configured) return `${origin}/anilist/oauth/callback`;
+
+    try {
+      const parsed = new URL(configured);
+      if (parsed.hostname.toLowerCase() === req.hostname.toLowerCase()) {
+        return configured;
+      }
+      return `${origin}${parsed.pathname || "/anilist/oauth/callback"}`;
+    } catch {
+      return `${origin}/anilist/oauth/callback`;
+    }
+  }
+
+  status = route("/anilist/status", ["GET"])(async (req) => this.authStatus(req));
 
   /** Starts the browser flow; the callback below saves the token automatically. */
-  startOAuth = route("/anilist/oauth/start", ["POST"])(async () => {
-    if (!this.clientId.trim() || !this.redirectUri.trim()) {
+  startOAuth = route("/anilist/oauth/start", ["POST"])(async (req) => {
+    const redirectUri = this.redirectUriFor(req);
+    if (!this.clientId.trim() || !redirectUri.trim()) {
       throw Object.assign(
         new Error("AniList OAuth non configurato: servono clientId e redirectUri."),
         { status: 400 },
@@ -171,8 +197,8 @@ export default class AnilistManager {
     }
     const state = createOAuthState();
     return {
-      authorizeUrl: anilistAuthorizeUrl(this.clientId, this.redirectUri, state),
-      redirectUri: this.redirectUri,
+      authorizeUrl: anilistAuthorizeUrl(this.clientId, redirectUri, state),
+      redirectUri,
     };
   });
 
@@ -220,7 +246,7 @@ export default class AnilistManager {
       const token = await exchangeAniListCode(code, {
         clientId: this.clientId,
         clientSecret: this.clientSecret,
-        redirectUri: this.redirectUri,
+        redirectUri: this.redirectUriFor(req),
       });
       saveAniListToken(token);
       this.#client = null;

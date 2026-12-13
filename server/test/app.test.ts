@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { createApp } from "../src/app.js";
 import { serverRoot, type AppConfig } from "../src/config.js";
 import { closeAuth } from "../src/services/auth/index.js";
+import { resetAniListTokenForTests } from "../src/services/anilist/token.js";
 import type { Logger } from "../src/registry.js";
 
 const silent: Logger = { info() {}, warn() {}, error() {} };
@@ -69,6 +70,7 @@ async function registerUser(username: string): Promise<string> {
 }
 
 before(async () => {
+  resetAniListTokenForTests();
   token = await registerUser("tester");
 });
 
