@@ -34,7 +34,11 @@ export interface CreateAppOptions {
 }
 
 interface Configurable {
-  configure(anilist: AppConfig["anilist"], log: Logger): unknown;
+  configure(
+    anilist: AppConfig["anilist"],
+    log: Logger,
+    local?: AppConfig["anilistLocal"],
+  ): unknown;
 }
 
 function isConfigurable(value: object): value is Configurable {
@@ -131,7 +135,9 @@ export async function createApp(
     log,
     setup(instance) {
       // Services that need configuration expose `configure` (AnilistManager).
-      if (isConfigurable(instance)) instance.configure(config.anilist, log);
+      if (isConfigurable(instance)) {
+        instance.configure(config.anilist, log, config.anilistLocal ?? null);
+      }
       if (isProjectsConfigurable(instance)) instance.configureProjects(config.projects, log);
     },
   });

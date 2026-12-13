@@ -40,6 +40,8 @@ export interface ProjectsConfig {
 
 export interface AppConfig {
   anilist: AniListConfig;
+  /** Optional second AniList app for requests arriving on localhost. */
+  anilistLocal?: AniListConfig | null;
   auth: AuthConfig;
   projects: ProjectsConfig;
   templates: string;
@@ -68,14 +70,29 @@ export async function loadConfiguration(root: string = serverRoot): Promise<AppC
 
   dotenv.config({ path: join(root, ".env"), quiet: true });
 
+  const api = config.anilist?.api ?? "https://graphql.anilist.co";
+  const accessToken = process.env.ANILIST_ACCESS_TOKEN ?? "";
+  const localClientId = (process.env.ANILIST_LOCAL_CLIENT_ID ?? "").trim();
+
   return {
     anilist: {
-      api: config.anilist?.api ?? "https://graphql.anilist.co",
+      api,
       clientId: config.anilist?.clientId ?? "",
       clientSecret: process.env.ANILIST_CLIENT_SECRET ?? "",
       redirectUri: config.anilist?.redirectUri ?? "",
-      accessToken: process.env.ANILIST_ACCESS_TOKEN ?? "",
+      accessToken,
     },
+    anilistLocal: localClientId
+      ? {
+          api,
+          clientId: localClientId,
+          clientSecret: (process.env.ANILIST_LOCAL_CLIENT_SECRET ?? "").trim(),
+          redirectUri:
+            (process.env.ANILIST_LOCAL_REDIRECT_URI ?? "").trim() ||
+            "http://127.0.0.1:5000/anilist/oauth/callback",
+          accessToken,
+        }
+      : null,
     auth: {
       databasePath: (process.env.DATABASE_PATH ?? "").trim() || join(root, "data", "home-server.db"),
       registrationKey: (process.env.REGISTRATION_KEY ?? "").trim(),

@@ -108,6 +108,17 @@ function oauthPage(title: string, message: string, ok: boolean): string {
 </html>`;
 }
 
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === "127.0.0.1" ||
+    host === "localhost" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host === "10.0.2.2"
+  );
+}
+
 export default class AnilistManager {
   #client: AniListClient | null = null;
   #clientToken = "";
@@ -118,10 +129,16 @@ export default class AnilistManager {
   clientSecret = "";
   redirectUri = "";
   accessToken = "";
+  localAnilist: Partial<AniListConfig> | null = null;
 
   /** Called by the loader once the configuration is available. */
-  configure(anilist: Partial<AniListConfig>, log: Logger = console): this {
+  configure(
+    anilist: Partial<AniListConfig>,
+    log: Logger = console,
+    local: Partial<AniListConfig> | null = null,
+  ): this {
     Object.assign(this, anilist);
+    this.localAnilist = local;
     this.#log = log;
     // Rebuild lazily with the new token/API on the next request.
     this.#client = null;
@@ -138,58 +155,62 @@ export default class AnilistManager {
     return this.#client;
   }
 
+  /** The local app for localhost requests, the public app otherwise. */
+  private profileFor(req?: Request): {
+    api: string;
+    accessToken: string;
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+  } {
+    const local = this.localAnilist;
+    if (!local || !req || !isLocalHost(req.hostname)) {
+      return {
+        api: this.api,
+        accessToken: this.accessToken,
+        clientId: this.clientId,
+        clientSecret: this.clientSecret,
+        redirectUri: this.redirectUri,
+      };
+    }
+    return {
+      api: local.api ?? this.api,
+      accessToken: local.accessToken ?? this.accessToken,
+      clientId: local.clientId ?? this.clientId,
+      clientSecret: local.clientSecret ?? this.clientSecret,
+      redirectUri: local.redirectUri ?? this.redirectUri,
+    };
+  }
+
   /** Token state for the Debug screen; never returns the token itself. */
   private authStatus(req?: Request): AniListAuthStatus {
+    const profile = this.profileFor(req);
     const runtime = runtimeAniListToken();
     const token = runtime || this.accessToken;
     return {
       configured: Boolean(token),
       tokenSource: runtime ? "runtime" : this.accessToken ? "env" : "none",
       tokenPreview: previewAniListToken(token),
-      clientId: this.clientId,
-      clientSecretConfigured: Boolean(this.clientSecret),
-      redirectUri: req ? this.redirectUriFor(req) : this.redirectUri,
-      authorizeUrl: anilistTokenAuthorizeUrl(this.clientId),
+      clientId: profile.clientId,
+      clientSecretConfigured: Boolean(profile.clientSecret),
+      redirectUri: profile.redirectUri,
+      authorizeUrl: anilistTokenAuthorizeUrl(profile.clientId),
       tokenUpdatedAt: runtimeAniListTokenUpdatedAt(),
     };
-  }
-
-  /**
-   * OAuth callback on the origin that started the flow. Behind Caddy the
-   * configured public URI wins; a local request gets 127.0.0.1:5000, so the
-   * browser comes back to the server that asked for the token.
-   */
-  private redirectUriFor(req: Request): string {
-    const configured = this.redirectUri.trim();
-    const host = req.get("host")?.trim() ?? "";
-    if (!host) return configured;
-
-    const origin = `${(req.protocol || "http").split(",")[0].trim()}://${host}`;
-    if (!configured) return `${origin}/anilist/oauth/callback`;
-
-    try {
-      const parsed = new URL(configured);
-      if (parsed.hostname.toLowerCase() === req.hostname.toLowerCase()) {
-        return configured;
-      }
-      return `${origin}${parsed.pathname || "/anilist/oauth/callback"}`;
-    } catch {
-      return `${origin}/anilist/oauth/callback`;
-    }
   }
 
   status = route("/anilist/status", ["GET"])(async (req) => this.authStatus(req));
 
   /** Starts the browser flow; the callback below saves the token automatically. */
   startOAuth = route("/anilist/oauth/start", ["POST"])(async (req) => {
-    const redirectUri = this.redirectUriFor(req);
-    if (!this.clientId.trim() || !redirectUri.trim()) {
+    const profile = this.profileFor(req);
+    if (!profile.clientId.trim() || !profile.redirectUri.trim()) {
       throw Object.assign(
         new Error("AniList OAuth non configurato: servono clientId e redirectUri."),
         { status: 400 },
       );
     }
-    if (!this.clientSecret.trim()) {
+    if (!profile.clientSecret.trim()) {
       throw Object.assign(
         new Error("ANILIST_CLIENT_SECRET mancante: impossibile completare l’OAuth."),
         { status: 400 },
@@ -197,8 +218,8 @@ export default class AnilistManager {
     }
     const state = createOAuthState();
     return {
-      authorizeUrl: anilistAuthorizeUrl(this.clientId, redirectUri, state),
-      redirectUri,
+      authorizeUrl: anilistAuthorizeUrl(profile.clientId, profile.redirectUri, state),
+      redirectUri: profile.redirectUri,
     };
   });
 
@@ -242,11 +263,12 @@ export default class AnilistManager {
       return;
     }
 
+    const profile = this.profileFor(req);
     try {
       const token = await exchangeAniListCode(code, {
-        clientId: this.clientId,
-        clientSecret: this.clientSecret,
-        redirectUri: this.redirectUriFor(req),
+        clientId: profile.clientId,
+        clientSecret: profile.clientSecret,
+        redirectUri: profile.redirectUri,
       });
       saveAniListToken(token);
       this.#client = null;
