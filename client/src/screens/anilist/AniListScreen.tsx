@@ -14,6 +14,7 @@ import {PageHead} from '../../components/ui/PageHead';
 import {PressableScale} from '../../components/ui/PressableScale';
 import {StatusBadge} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
+import {resolveEpisodeSource} from '../../api/anilist';
 import {useNow} from '../../hooks/useNow';
 import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {selectAniList, type AnimeFilter} from '../../lib/anilistSummary';
@@ -474,23 +475,39 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
         title={choice?.title ?? ''}
         episode={choice?.episode ?? 0}
         onClose={() => setChoice(null)}
-        onStream={() => {
+        onStream={async () => {
           if (!choice) {
             return;
           }
-          onPlay({
-            title: choice.title,
-            url: choice.url,
-            mediaId: choice.mediaId,
-            progress: choice.progress,
-            episode: choice.episode,
-            status: choice.status,
-            episodes: choice.episodes,
-            year: choice.year ?? null,
-            episodeBase: choice.episodeBase,
-            mode: 'stream',
-          });
-          setChoice(null);
+          setMarkError(null);
+          try {
+            // Resolve the same way the picker and downloads do: the link from
+            // /get_anime can be missing or stale on the first click.
+            const url = await resolveEpisodeSource(
+              choice.title,
+              choice.episode,
+              choice.year,
+            );
+            onPlay({
+              title: choice.title,
+              url,
+              mediaId: choice.mediaId,
+              progress: choice.progress,
+              episode: choice.episode,
+              status: choice.status,
+              episodes: choice.episodes,
+              year: choice.year ?? null,
+              episodeBase: choice.episodeBase,
+              mode: 'stream',
+            });
+          } catch (error) {
+            setMarkError({
+              title: choice.title,
+              message: errorMessage(error),
+            });
+          } finally {
+            setChoice(null);
+          }
         }}
         onDownload={() => {
           if (!choice) {
