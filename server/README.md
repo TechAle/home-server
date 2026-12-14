@@ -113,38 +113,26 @@ AniList title often has no result. The search tries, in order:
 
 `ANIME_SOURCE=animeunity` is the default on this branch; set
 `ANIME_SOURCE=animesaturn` to fall back. The server reads the Inertia
-`data-page`, the VixCloud embed and the signed MP4; the client uses
-`POST /anime/embed` for the stream. `ANIMEUNITY_LANGUAGE=jpn` (default) or
+`data-page` and the VixCloud embed, then returns the HLS master playlist
+(`hlsUrl`) from `POST /anime/embed`; the client streams the playlist and its
+segments directly from the CDN. `ANIMEUNITY_LANGUAGE=jpn` (default) or
 `ita`. VixCloud needs `Referer: https://www.animeunity.to/`; `/anime/embed`
-returns it and the client passes it to the WebView. `/anime/source` maps an
+returns it for players that still use the iframe. `/anime/source` maps an
 episode number to the source URL, used by the picker and the download queue.
 
-## Episode downloads
+## Streaming and downloads
 
-`POST /anime/download` resolves the AniSaturn page to its signed MP4 and streams
-it to `server/data/downloads` (the job runs in the background):
+The server resolves links only; it never stores or relays video bytes.
 
-```json
-{"url":"https://www.animesaturn.net/anime/…/ep-1","title":"…","episode":1}
-```
+- `POST /anime/embed` returns the player URL and, for VixCloud, the HLS master
+  playlist (`hlsUrl`). The client plays it directly from the CDN.
+- `POST /anime/media` returns the signed MP4 URL used by the app's download
+  queue; the transfer runs on the client.
+- `GET /anime/source` maps an episode number to its source page for the picker
+  and downloads.
 
-`GET /anime/download/<id>` returns `status`
-(`queued`/`downloading`/`done`/`error`), `progress`, byte counts and, once done,
-a `playUrl`. Downloads are serialized: one runs at a time, extra requests return
-`queued` and start automatically when the previous job finishes. `GET
-/anime/downloads?title=…` lists the jobs for one title (including queued and
-active ones); without `title` it returns the completed library across all anime.
-`DELETE /anime/download/<id>` cancels an active download (aborting the transfer
-and removing partial data) or deletes a finished file. The file is served by
-`GET /downloads/<file>` with HTTP Range support, protected by a short-lived
-HMAC signature in the query string (the `<video>` player cannot send the
-Bearer header on range requests). Downloads are capped at 2 GB and the newest
-10 files are kept; set `DOWNLOAD_SECRET` to keep signed links valid across
-restarts.
-
-Each completed entry stores a snapshot of the AniList metadata (media id,
-episode base, status and progress) so the completed library can play an episode
-without looking it up again.
+The app keeps its downloads on the device; `server/data/downloads` is no longer
+used by the server.
 
 When several results share the base name, the AniList `startDate.year` picks
 the right season (`Ascendance of a Bookworm` 2019 vs `... 4` 2026). Requests
@@ -348,12 +336,11 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
 | GET | `/get_memory_usage` | ComputerManager |
 | GET | `/get_system_resource_info` | ComputerManager |
 | GET | `/get_anime` | AnilistManager |
-| POST | `/anime/download` | AnimeDownloadManager |
-| GET | `/anime/download/:id` | AnimeDownloadManager |
-| GET | `/anime/downloads` | AnimeDownloadManager |
-| DELETE | `/anime/download/:id` | AnimeDownloadManager |
+| POST | `/anime/media` | AnimeManager |
+| POST | `/anime/embed` | AnimeManager |
+| GET | `/anime/source` | AnimeManager |
+| GET | `/anime/skip-times` | AnimeManager |
 | POST | `/anime/rewatch` | AnilistManager |
-| GET | `/downloads/:file` | AnimeDownloadManager (signed URL) |
 | GET | `/foundry/status` | FoundryManager |
 | POST | `/foundry/start` | FoundryManager |
 | POST | `/foundry/restart` | FoundryManager |
