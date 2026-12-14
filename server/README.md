@@ -184,9 +184,9 @@ answers `401` without a valid key.
 `GET /projects` is the public portfolio endpoint. It serves the catalog stored
 in SQLite; GitHub is never called during a request.
 
-- Every **public** repository of the configured GitHub user (forks included) can
-  opt in with a `portfolio.md` file at its root. Repositories without the file
-  are ignored (and removed from the catalog if they had one before).
+- Every **public, non-fork** repository of the configured GitHub user can opt
+  in with a `portfolio.md` file at its root. Repositories without the file are
+  ignored (and removed from the catalog if they had one before).
 - The file is YAML frontmatter plus a Markdown body:
 
 ```md
