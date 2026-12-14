@@ -8,7 +8,6 @@ import {
   extractPlayerData,
   resolveEpisodeMp4,
 } from "../src/services/anime/stream.js";
-import { signDownload, verifyDownload } from "../src/services/anime/download-token.js";
 
 const pageUrl = "https://www.animesaturn.net/anime/slime-ySAuE/ep-1";
 const mediaUrl =
@@ -95,13 +94,4 @@ test("validates the episode page and the media host", async () => {
   assert.equal(assertMediaUrl(mediaUrl).hostname, "srv30.sake.streampeaker.org");
   assert.throws(() => assertMediaUrl("https://evil.example/media.mp4"));
   assert.throws(() => assertMediaUrl("https://srv30.sake.streampeaker.org/media.m3u8"));
-});
-
-test("download signatures are bound to the file and expire", () => {
-  const signed = signDownload("0123456789abcdef0123.mp4");
-  assert.equal(verifyDownload("0123456789abcdef0123.mp4", signed.expires, signed.sig), true);
-  assert.equal(verifyDownload("other.mp4", signed.expires, signed.sig), false);
-  assert.equal(verifyDownload("0123456789abcdef0123.mp4", signed.expires + 1, signed.sig), false);
-  assert.equal(verifyDownload("0123456789abcdef0123.mp4", Date.now() - 1, signed.sig), false);
-  assert.equal(verifyDownload("0123456789abcdef0123.mp4", signed.expires, "bad"), false);
 });

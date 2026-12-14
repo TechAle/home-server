@@ -26,6 +26,8 @@ export interface LocalDownload {
   mediaId: number;
   /** MyAnimeList id, used to fetch skip times. */
   malId?: number | null;
+  /** AniList release year, used to resolve AnimeUnity episodes. */
+  year?: number | null;
   episodeBase: string;
   animeStatus: string;
   animeProgress: number;

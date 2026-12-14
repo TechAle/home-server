@@ -3,11 +3,15 @@ import {resolveEpisodeEmbed} from '../../api/anisaturn';
 import {errorMessage} from '../../lib/errors';
 
 /**
- * Resolve the embed document for an episode, or use the direct MP4 when the
+ * Resolve the player document for an episode, or use the direct stream when the
  * download is local. Retry is an attempt counter so the effect can re-run.
  */
 export function useEmbedResolution(url: string, playUrl: string | undefined) {
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
+  const [embedHeaders, setEmbedHeaders] = useState<
+    Record<string, string> | undefined
+  >(undefined);
+  const [directMedia, setDirectMedia] = useState(false);
   const [resolving, setResolving] = useState(true);
   const [webviewLoading, setWebviewLoading] = useState(false);
   const [error, setError] = useState('');
@@ -18,6 +22,8 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
 
     setResolving(true);
     setEmbedUrl(null);
+    setEmbedHeaders(undefined);
+    setDirectMedia(false);
     setError('');
 
     if (playUrl) {
@@ -31,10 +37,14 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
     }
 
     resolveEpisodeEmbed(url)
-      .then(resolvedUrl => {
+      .then(resolved => {
         if (!cancelled) {
-          setEmbedUrl(resolvedUrl);
-          setWebviewLoading(true);
+          setEmbedUrl(resolved.url);
+          setEmbedHeaders(resolved.headers);
+          setDirectMedia(Boolean(resolved.media));
+          // A media document may never fire onLoadEnd: showing a spinner until
+          // then would leave the player loading forever.
+          setWebviewLoading(!resolved.media);
         }
       })
       .catch(reason => {
@@ -55,6 +65,8 @@ export function useEmbedResolution(url: string, playUrl: string | undefined) {
 
   return {
     embedUrl,
+    embedHeaders,
+    directMedia,
     resolving,
     webviewLoading,
     error,

@@ -24,6 +24,7 @@ import {createEpisodeNavigator} from './episodeNavigator';
 import type {ActiveSkip} from '../../downloads/skip';
 import {errorMessage} from '../../lib/errors';
 import {useAnimeLinks, useMarkWatched} from '../../queries/anilist';
+import {resolveEpisodeSource} from '../../api/anilist';
 import {useAuthStore} from '../../store/auth';
 import {useLocalDownloads} from '../../store/downloads';
 import {usePlaybackHydrated} from '../../hooks/usePlaybackHydrated';
@@ -49,7 +50,7 @@ import {usePlayerChrome} from './usePlayerChrome';
 import {styles} from './playerStyles';
 
 interface EpisodePlayerProps {
-  /** AniSaturn episode page; the client extracts the player iframe from it. */
+  /** Source episode page; resolved to the player by the client/server. */
   url: string;
   /** Direct MP4 of a local download; skips the embed resolution. */
   playUrl?: string;
@@ -63,8 +64,10 @@ interface EpisodePlayerProps {
   status: AnimeListStatus;
   /** Number of available episodes (for the picker). */
   episodes: number;
-  /** AniSaturn anime URL without `/ep-N`. */
+  /** Source anime URL without the episode part. */
   episodeBase: string;
+  /** AniList release year, used to resolve AnimeUnity episodes. */
+  year?: number | null;
   onNext: (stream: EpisodeStream) => void;
   onClose: () => void;
 }
@@ -79,6 +82,7 @@ export function EpisodePlayer({
   status,
   episodes,
   episodeBase,
+  year,
   onNext,
   onClose,
 }: EpisodePlayerProps) {
@@ -107,18 +111,25 @@ export function EpisodePlayer({
       playbackReady && playUrl && playbackKey ? readPosition(playbackKey) : 0,
     [playbackReady, playUrl, playbackKey],
   );
-  const injectedScript = useMemo(
-    () =>
-      playUrl
-        ? `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${
-            isLocalFile ? buildLocalVideoJs(startAt) : ''
-          }`
-        : NO_POPUPS_JS,
-    [isLocalFile, playUrl, startAt],
-  );
 
-  const {embedUrl, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
+  const {embedUrl, embedHeaders, directMedia, resolving, webviewLoading, error, attempt, setError, setWebviewLoading, retry} =
     useEmbedResolution(url, playUrl);
+
+  const injectedScript = useMemo(
+    () => {
+      if (playUrl) {
+        return `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}\n${
+          isLocalFile ? buildLocalVideoJs(startAt) : ''
+        }`;
+      }
+      // The HLS playlist is also a media document: fill the view and keyboard.
+      if (directMedia) {
+        return `${NO_POPUPS_JS}\n${FILL_LOCAL_VIDEO_JS}`;
+      }
+      return NO_POPUPS_JS;
+    },
+    [directMedia, isLocalFile, playUrl, startAt],
+  );
   const [nextLoading, setNextLoading] = useState(false);
   const [nextError, setNextError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
@@ -168,6 +179,7 @@ export function EpisodePlayer({
         status,
         episodes,
         episodeBase,
+        year,
         url,
         offline,
       },
@@ -181,6 +193,8 @@ export function EpisodePlayer({
         },
         removeWatched: current =>
           void removeWatchedDownloads(title, current, mediaId),
+        resolveEpisodeUrl: episode =>
+          resolveEpisodeSource(title, episode, year),
       },
     });
 
@@ -321,7 +335,10 @@ export function EpisodePlayer({
   const loading =
     resolving ||
     (Boolean(playUrl) && !playbackReady) ||
-    (Boolean(embedUrl) && !playUrl && webviewLoading);
+    (Boolean(embedUrl) &&
+      !playUrl &&
+      !directMedia &&
+      webviewLoading);
 
   return (
     <SafeAreaView
@@ -362,7 +379,9 @@ export function EpisodePlayer({
           <PlayerWebView
             webViewRef={webViewRef}
             embedUrl={embedUrl}
+            embedHeaders={embedHeaders}
             playUrl={playUrl}
+            direct={directMedia}
             injectedScript={injectedScript}
             onLoadStart={() => setWebviewLoading(true)}
             onLoadEnd={() => setWebviewLoading(false)}

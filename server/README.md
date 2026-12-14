@@ -109,32 +109,30 @@ AniList title often has no result. The search tries, in order:
    (`Ascendance of a Bookworm: Adopted Daughter of an Archduke` ->
    `Ascendance of a Bookworm`).
 
-## Episode downloads
+### AnimeUnity (spike)
 
-`POST /anime/download` resolves the AniSaturn page to its signed MP4 and streams
-it to `server/data/downloads` (the job runs in the background):
+`ANIME_SOURCE=animeunity` is the default on this branch; set
+`ANIME_SOURCE=animesaturn` to fall back. The server reads the Inertia
+`data-page` and the VixCloud embed, then returns the HLS master playlist
+(`hlsUrl`) from `POST /anime/embed`; the client streams the playlist and its
+segments directly from the CDN. `ANIMEUNITY_LANGUAGE=jpn` (default) or
+`ita`. VixCloud needs `Referer: https://www.animeunity.to/`; `/anime/embed`
+returns it for players that still use the iframe. `/anime/source` maps an
+episode number to the source URL, used by the picker and the download queue.
 
-```json
-{"url":"https://www.animesaturn.net/anime/…/ep-1","title":"…","episode":1}
-```
+## Streaming and downloads
 
-`GET /anime/download/<id>` returns `status`
-(`queued`/`downloading`/`done`/`error`), `progress`, byte counts and, once done,
-a `playUrl`. Downloads are serialized: one runs at a time, extra requests return
-`queued` and start automatically when the previous job finishes. `GET
-/anime/downloads?title=…` lists the jobs for one title (including queued and
-active ones); without `title` it returns the completed library across all anime.
-`DELETE /anime/download/<id>` cancels an active download (aborting the transfer
-and removing partial data) or deletes a finished file. The file is served by
-`GET /downloads/<file>` with HTTP Range support, protected by a short-lived
-HMAC signature in the query string (the `<video>` player cannot send the
-Bearer header on range requests). Downloads are capped at 2 GB and the newest
-10 files are kept; set `DOWNLOAD_SECRET` to keep signed links valid across
-restarts.
+The server resolves links only; it never stores or relays video bytes.
 
-Each completed entry stores a snapshot of the AniList metadata (media id,
-episode base, status and progress) so the completed library can play an episode
-without looking it up again.
+- `POST /anime/embed` returns the player URL and, for VixCloud, the HLS master
+  playlist (`hlsUrl`). The client plays it directly from the CDN.
+- `POST /anime/media` returns the signed MP4 URL used by the app's download
+  queue; the transfer runs on the client.
+- `GET /anime/source` maps an episode number to its source page for the picker
+  and downloads.
+
+The app keeps its downloads on the device; `server/data/downloads` is no longer
+used by the server.
 
 When several results share the base name, the AniList `startDate.year` picks
 the right season (`Ascendance of a Bookworm` 2019 vs `... 4` 2026). Requests
@@ -197,7 +195,11 @@ name: Home Server
 tagline: Un solo posto per casa
 description: Dashboard personale per il Raspberry Pi.
 highlight: 7 servizi · 3 piattaforme
-stack: [React Native, TypeScript, Express, SQLite]
+stack:
+  - frontend: [React Native]
+  - backend: [Express]
+  - database: [SQLite]
+  - devops: [Docker, Linux]
 languages: [TypeScript, JavaScript, Python]
 types: [fullstack, devops]
 priority: 10
@@ -224,8 +226,15 @@ draft: false
   `archived → finished`; `draft: true` removes the project.
 - `tagline` is the one-line text under the card title; `highlight` is a notable
   fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
-- `stack` lists the technologies, `languages` the programming languages
-  (`TypeScript`, `JavaScript`, `Python`, …): they are separate lists.
+- `stack` is a list of category mappings (`dati: [NumPy, pandas]`) or a single
+  mapping; a flat list of strings is still accepted. The API keeps `stack` as
+  the flat, unique technologies (filters and existing clients) and adds
+  `stack_groups` (`[{ category, technologies }]`) with the original groups.
+- `languages` lists the programming languages (`TypeScript`, `JavaScript`,
+  `Python`, …). If the stack contains a `linguaggi`/`languages` category, its
+  technologies are merged into `languages` (explicit values first, then the
+  category, without duplicates) and the category is removed from `stack` and
+  `stack_groups`.
 - `start_date` and `end_date` are editorial dates (`YYYY`, `YYYY-MM` or
   `YYYY-MM-DD`); leave `end_date` empty while the project is ongoing.
 - `url` is the project link: absent, it is the repository root; a path such as
@@ -338,12 +347,11 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
 | GET | `/get_memory_usage` | ComputerManager |
 | GET | `/get_system_resource_info` | ComputerManager |
 | GET | `/get_anime` | AnilistManager |
-| POST | `/anime/download` | AnimeDownloadManager |
-| GET | `/anime/download/:id` | AnimeDownloadManager |
-| GET | `/anime/downloads` | AnimeDownloadManager |
-| DELETE | `/anime/download/:id` | AnimeDownloadManager |
+| POST | `/anime/media` | AnimeManager |
+| POST | `/anime/embed` | AnimeManager |
+| GET | `/anime/source` | AnimeManager |
+| GET | `/anime/skip-times` | AnimeManager |
 | POST | `/anime/rewatch` | AnilistManager |
-| GET | `/downloads/:file` | AnimeDownloadManager (signed URL) |
 | GET | `/foundry/status` | FoundryManager |
 | POST | `/foundry/start` | FoundryManager |
 | POST | `/foundry/restart` | FoundryManager |

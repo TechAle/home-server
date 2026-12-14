@@ -260,6 +260,12 @@ export function isAllowedEmbedRequest(
   if (requestUrl === 'about:blank') {return true;}
   if (/^(?:data|blob):/i.test(requestUrl)) {return true;}
 
+  // A direct stream document (HLS playlist or signed MP4) has no /embed/
+  // path: only the document itself may load.
+  if (!/\/embed\//i.test(embedUrl)) {
+    return requestUrl.split(/[?#]/)[0] === embedUrl.split(/[?#]/)[0];
+  }
+
   const allowed = /^https:\/\/([^/?#]+)(\/embed\/[^?#]*)/i.exec(embedUrl);
   if (!allowed) {return false;}
   const target = /^https:\/\/([^/?#]+)(\/embed\/[^?#]*)/i.exec(requestUrl);

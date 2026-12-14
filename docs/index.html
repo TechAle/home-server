@@ -163,7 +163,7 @@
         <h2>Download e player <a class="anchor" href="#download">#</a></h2>
 
         <figure class="diagram">
-          <img src="architecture-download.svg" alt="Sequenza download: client, server, AniSaturn, CDN, downloader e file locale" />
+          <img src="architecture-download.svg" alt="Sequenza download: client, server, AnimeUnity/VixCloud, CDN, downloader e file locale" />
           <figcaption>
             <span>Risoluzione del link, download locale e riproduzione</span>
             <span><a href="architecture.md">sorgente Mermaid</a></span>
@@ -628,7 +628,6 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
             <tbody>
               <tr><td>Database SQLite</td><td><code>server/data/home-server.db</code></td></tr>
               <tr><td>Catalogo progetti</td><td><code>server/data/projects.db</code></td></tr>
-              <tr><td>Download legacy</td><td><code>server/data/downloads</code></td></tr>
               <tr><td>Segreti</td><td><code>server/.env</code> (ignorato da git)</td></tr>
               <tr><td>Config non segreta</td><td><code>server/configuration.json</code></td></tr>
               <tr><td>Token AniList runtime</td><td><code>server/data/anilist-config.json</code></td></tr>
@@ -685,13 +684,10 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           <table>
             <thead><tr><th>Metodo</th><th>Rotta</th><th>Descrizione</th></tr></thead>
             <tbody>
-              <tr><td>POST</td><td><code>/anime/media</code></td><td><strong>nuovo flusso</strong>: risolve l’MP4 firmato</td></tr>
+              <tr><td>POST</td><td><code>/anime/embed</code></td><td>restituisce l’embed e, per VixCloud, la playlist HLS (<code>hlsUrl</code>); il client riproduce direttamente dal CDN</td></tr>
+              <tr><td>POST</td><td><code>/anime/media</code></td><td>risolve l’MP4 firmato; il download lo esegue il client</td></tr>
+              <tr><td>GET</td><td><code>/anime/source</code></td><td>URL della pagina episodio per picker e download</td></tr>
               <tr><td>GET</td><td><code>/anime/skip-times</code></td><td>intro/outro/recap da AniSkip; <code>malId</code>, <code>episode</code>, <code>duration</code>; <code>refresh=1</code> bypassa la cache</td></tr>
-              <tr><td>POST</td><td><code>/anime/download</code></td><td>download server legacy</td></tr>
-              <tr><td>GET</td><td><code>/anime/downloads</code></td><td>lista download legacy</td></tr>
-              <tr><td>GET</td><td><code>/anime/download/:id</code></td><td>stato di un download legacy</td></tr>
-              <tr><td>DELETE</td><td><code>/anime/download/:id</code></td><td>elimina un download legacy</td></tr>
-              <tr><td>GET/HEAD</td><td><code>/downloads/:file</code></td><td>file legacy con URL firmato (HMAC)</td></tr>
             </tbody>
           </table>
         </div>
@@ -745,7 +741,15 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           riga breve sotto il titolo, <code class="inline">highlight</code> una
           particolarità come “Tirocinio · Milano”,
           <code class="inline">languages</code> elenca i linguaggi (TypeScript,
-          Python…) separatamente dallo stack; <code class="inline">start_date</code> e
+          Python…) separatamente dallo stack. <code class="inline">stack</code> è una
+          lista di dizionari categoria → tecnologie
+          (<code class="inline">dati: [NumPy, pandas]</code>); l’API restituisce
+          anche <code class="inline">stack_groups</code> con le categorie, mentre
+          <code class="inline">stack</code> resta la lista piatta e unica. Una
+          categoria <code class="inline">linguaggi</code> viene unita a
+          <code class="inline">languages</code> (prima i valori espliciti, senza
+          duplicati) e tolta dallo stack, per non ripetere i linguaggi.
+          <code class="inline">start_date</code> e
           <code class="inline">end_date</code> accettano <code class="inline">YYYY</code>,
           <code class="inline">YYYY-MM</code> o <code class="inline">YYYY-MM-DD</code>, con
           <code class="inline">end_date</code> vuoto per un progetto in corso.
@@ -821,7 +825,6 @@ npm start                # http://127.0.0.1:5000</code></pre>
               <tr><td><code>SESSION_TTL_DAYS</code></td><td>durata sessione (default 30)</td></tr>
               <tr><td><code>FOUNDRY_CONTROL_TOKEN</code></td><td>token condiviso con l’helper Foundry</td></tr>
               <tr><td><code>FOUNDRY_CONTROL_URL</code></td><td>default <code>http://127.0.0.1:5050</code></td></tr>
-              <tr><td><code>DOWNLOAD_SECRET</code></td><td>HMAC per URL download legacy; vuoto = generato al boot</td></tr>
               <tr><td><code>NTFY_TOPIC</code></td><td>topic ntfy di default; vuoto = notifiche disattivate (modificabile da Debug)</td></tr>
               <tr><td><code>NTFY_URL</code></td><td>istanza ntfy, default <code>https://ntfy.sh</code></td></tr>
               <tr><td><code>NTFY_TOKEN</code></td><td>token per topic protetti su istanze self-hosted</td></tr>

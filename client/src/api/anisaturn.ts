@@ -1,13 +1,23 @@
 /**
- * AniSaturn scraping, client side: the episode page embeds the real stream in
- * `<iframe id="watch-iframe" src="https://play.saturncdn.net/embed/…">`.
- * The app fetches the page, extracts that URL and shows only the player.
+ * Player resolution, client side.
+ *
+ * AniSaturn embeds its stream in `<iframe id="watch-iframe" …>`; the app fetches
+ * the page and extracts that URL. AnimeUnity pages are resolved by the server,
+ * because the Inertia data and Cloudflare are easier to handle there.
+ *
+ * AnimeUnity streams use the VixCloud HLS playlist: the segments come straight
+ * from the CDN and AVFoundation handles seeking/quality. The progressive MP4
+ * (used by downloads) is not loaded by the WebView: it answered 503 there.
  */
+import {request} from './client';
+
+/** Browser UA used by the WebView for both sources. */
 export const ANISATURN_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36';
 
 const EMBED_HOST = /(^|\.)saturncdn\.net$/i;
 const ANISATURN_PAGE = /^https:\/\/(?:www\.)?animesaturn\.net\//i;
+const ANIMEUNITY_PAGE = /^https:\/\/(?:www\.)?animeunity\.(?:to|cv|co)\//i;
 
 function decodeEmbedValue(value: string): string {
   return value
@@ -41,7 +51,32 @@ export function extractEmbedUrl(html: string): string | null {
   return null;
 }
 
-export async function resolveEpisodeEmbed(pageUrl: string): Promise<string> {
+export interface ResolvedEmbed {
+  url: string;
+  headers?: Record<string, string>;
+  /** Direct HLS/MP4 stream: the WebView shows a media document, not a page. */
+  media?: boolean;
+}
+
+export async function resolveEpisodeEmbed(pageUrl: string): Promise<ResolvedEmbed> {
+  // AnimeUnity pages are parsed by the server: the site is behind Cloudflare
+  // and the Inertia data is easier to read server-side. The VixCloud HLS
+  // playlist streams the segments directly from the CDN, so no server relay
+  // and no progressive MP4 (the WebView got a 503 loading it directly).
+  if (ANIMEUNITY_PAGE.test(pageUrl)) {
+    const data = await request<{
+      embedUrl: string;
+      headers?: Record<string, string>;
+      hlsUrl?: string | null;
+    }>('/anime/embed', {
+      method: 'POST',
+      body: {url: pageUrl},
+    });
+    return data.hlsUrl
+      ? {url: data.hlsUrl, media: true}
+      : {url: data.embedUrl, headers: data.headers ?? {}};
+  }
+
   if (!ANISATURN_PAGE.test(pageUrl)) {
     throw new Error('Link episodio non valido.');
   }
@@ -64,7 +99,7 @@ export async function resolveEpisodeEmbed(pageUrl: string): Promise<string> {
       throw new Error("Player non trovato nella pagina dell'episodio.");
     }
 
-    return embedUrl;
+    return {url: embedUrl, headers: {}};
   } catch (error) {
     if ((error as Error | null)?.name === 'AbortError') {
       throw new Error('AniSaturn non ha risposto in tempo.');

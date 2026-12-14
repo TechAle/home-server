@@ -24,20 +24,18 @@ sequenceDiagram
   actor U as Utente
   participant UI as App React Native
   participant API as Server /anime/media
-  participant AS as AniSaturn
-  participant CDN as SaturnCDN
+  participant AU as AnimeUnity / VixCloud
+  participant CDN as VixCloud CDN
   participant DL as Downloader locale
   participant FS as DocumentDir/downloads
 
   U->>UI: Scarica episodio
   UI->>API: POST /anime/media { url }
-  API->>AS: pagina episodio
-  AS-->>API: embed player
-  API->>AS: pagina embed
-  AS-->>API: playlist cifrata
+  API->>AU: pagina episodio + embed
+  AU-->>API: HTML / metadati
   API-->>UI: { url MP4 firmato, headers }
   UI->>DL: accoda il job
-  DL->>CDN: GET MP4 + Referer
+  DL->>CDN: GET MP4
   CDN-->>DL: bytes
   DL->>FS: ep-hash-episodio.mp4
   DL-->>UI: done + playUrl file://
@@ -50,6 +48,10 @@ sequenceDiagram
   end
   UI->>UI: salva posizione ogni 30 s
 ```
+
+Per lo streaming il client chiama `POST /anime/embed`, riceve `hlsUrl` e
+riproduce la playlist direttamente dal CDN: il server restituisce solo il link,
+nessun byte di video lo attraversa.
 
 Versione SVG: [`architecture-download.svg`](architecture-download.svg)
 
@@ -81,10 +83,9 @@ flowchart LR
   end
   subgraph Anime["Anime"]
     MED["POST /anime/media\nresolver MP4"]
+    EMB["POST /anime/embed\nHLS / embed"]
+    SRC["GET /anime/source"]
     SK["GET /anime/skip-times\nAniSkip"]
-    D1["POST /anime/download\nlegacy"]
-    D2["GET /anime/downloads"]
-    D3["GET /downloads/:file"]
   end
   subgraph System["Sistema"]
     I["GET /get_computer_info"]
@@ -118,7 +119,6 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 | Timestamp skip | job del download + AsyncStorage |
 | Downloader Android | MMKV del background downloader |
 | Impostazioni e sessione | AsyncStorage |
-| Download legacy del server | `server/data/downloads` |
 | Segreti server | `server/.env` (non versionato) |
 | Config non segreta | `server/configuration.json` |
 | Token AniList runtime | `server/data/anilist-config.json` |
@@ -157,7 +157,10 @@ richieste/15 minuti per IP (`PROJECTS_RATE_LIMIT_MAX`).
 Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `tagline`, `description`, `highlight`, `stack`,
 `languages`, `types`, `priority`, `status`, `start_date`, `end_date`,
-`featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. Il corpo è
+`featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. `stack` accetta
+categorie (`dati: [NumPy, pandas]`); l’API espone `stack_groups` e mantiene
+`stack` come lista piatta. Una categoria `linguaggi` viene unita a
+`languages` (valori espliciti prima, senza duplicati) e rimossa dallo stack. Il corpo è
 diviso sui titoli `##` in `sections` (`{id, title, markdown}`), con
 `title: null` per l’introduzione; i `##` dentro i code fence non contano.
 

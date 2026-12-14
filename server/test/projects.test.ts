@@ -47,6 +47,7 @@ function record(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     description: "Dashboard",
     highlight: null,
     stack: ["TypeScript", "React Native"],
+    stack_groups: [],
     languages: [],
     types: ["fullstack"],
     priority: 10,
@@ -161,6 +162,7 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   assert.equal(project.description, "Un'API per i miei progetti");
   assert.equal(project.highlight, "Tirocinio · Milano");
   assert.deepEqual(project.stack, ["TypeScript", "Express"]);
+  assert.deepEqual(project.stack_groups, []);
   assert.deepEqual(project.languages, ["TypeScript", "Python"]);
   assert.deepEqual(project.types, ["backend"]); // a comma string is accepted
   assert.equal(project.priority, 5);
@@ -174,6 +176,116 @@ test("parseProjectFile applies defaults and frontmatter", () => {
   assert.equal(project.sections[0].title, "Contesto");
 });
 
+test("parseProjectFile groups the stack by category", () => {
+  const raw = [
+    "---",
+    "stack:",
+    "  - linguaggi: [C, C#, Python]",
+    "  - frontend:",
+    "      - React",
+    "      - React Native",
+    "  - category: dati",
+    "    technologies: [NumPy, matplotlib, NumPy]",
+    "  - devops: Docker, Linux",
+    "  - giochi: [Forge, p5.js]",
+    "  - frontend: [p5.js, Vite]",
+    "---",
+  ].join("\n");
+
+  const project = parseProjectFile(repo(), raw, "now");
+  assert.ok(project);
+  // The linguaggi category feeds `languages` and disappears from the stack.
+  assert.deepEqual(project.languages, ["C", "C#", "Python"]);
+  // Flat list: unique, in file order, for filters and current clients.
+  assert.deepEqual(project.stack, [
+    "React",
+    "React Native",
+    "NumPy",
+    "matplotlib",
+    "Docker",
+    "Linux",
+    "Forge",
+    "p5.js",
+    "Vite",
+  ]);
+  // Categories are preserved, including a technology that appears twice.
+  assert.deepEqual(project.stack_groups, [
+    { category: "frontend", technologies: ["React", "React Native"] },
+    { category: "dati", technologies: ["NumPy", "matplotlib"] },
+    { category: "devops", technologies: ["Docker", "Linux"] },
+    { category: "giochi", technologies: ["Forge", "p5.js"] },
+    { category: "frontend", technologies: ["p5.js", "Vite"] },
+  ]);
+});
+
+test("merges explicit languages with the linguaggi stack category", () => {
+  const project = parseProjectFile(
+    repo(),
+    [
+      "---",
+      "languages: [TypeScript]",
+      "stack:",
+      "  - linguaggi: [C, C#, Python, TypeScript]",
+      "  - frontend: [React]",
+      "---",
+    ].join("\n"),
+    "now",
+  );
+  assert.ok(project);
+  assert.deepEqual(project.languages, ["TypeScript", "C", "C#", "Python"]);
+  assert.deepEqual(project.stack, ["React"]);
+  assert.deepEqual(project.stack_groups, [
+    { category: "frontend", technologies: ["React"] },
+  ]);
+});
+
+test("fills languages from the stack when languages is empty", () => {
+  const project = parseProjectFile(
+    repo(),
+    [
+      "---",
+      "languages: []",
+      "stack:",
+      "  - linguaggi: [C, C#, Python]",
+      "  - frontend: [React]",
+      "---",
+    ].join("\n"),
+    "now",
+  );
+  assert.ok(project);
+  assert.deepEqual(project.languages, ["C", "C#", "Python"]);
+  assert.deepEqual(project.stack, ["React"]);
+  assert.deepEqual(project.stack_groups, [
+    { category: "frontend", technologies: ["React"] },
+  ]);
+});
+
+test("parseProjectFile accepts a single stack mapping and the stacks alias", () => {
+  const project = parseProjectFile(
+    repo(),
+    "---\nstacks:\n  dati: [NumPy, pandas]\n  frontend: React, Vite\n---\n",
+    "now",
+  );
+  assert.ok(project);
+  assert.deepEqual(project.stack, ["NumPy", "pandas", "React", "Vite"]);
+  assert.deepEqual(project.stack_groups, [
+    { category: "dati", technologies: ["NumPy", "pandas"] },
+    { category: "frontend", technologies: ["React", "Vite"] },
+  ]);
+});
+
+test("parseProjectFile rejects an incomplete stack group", () => {
+  assert.throws(
+    () =>
+      parseProjectFile(
+        repo(),
+        "---\nstack:\n  - category: dati\n---\n",
+        "now",
+      ),
+    /needs a list of technologies/,
+  );
+});
+
 test("parseProjectFile falls back to GitHub metadata and archived state", () => {
   const project = parseProjectFile(repo({ archived: true }), "## Solo corpo", "2026-12-09T10:00:00.000Z");
   assert.ok(project);
@@ -181,6 +293,7 @@ test("parseProjectFile falls back to GitHub metadata and archived state", () => 
   assert.equal(project.description, "descrizione GitHub");
   assert.equal(project.status, "finished");
   assert.deepEqual(project.stack, []);
+  assert.deepEqual(project.stack_groups, []);
   assert.equal(project.priority, 1000);
 });
 
@@ -222,8 +335,12 @@ test("parseProjectFile handles draft, legacy finished and invalid input", () => 
     /status must be one of/,
   );
   assert.throws(
-    () => parseProjectFile(repo(), "---\nstack: {a: b}\n---\n", "now"),
-    /stack must be a list/,
+    () => parseProjectFile(repo(), "---\nstack: 42\n---\n", "now"),
+    /stack must be a list or a mapping/,
+  );
+  assert.throws(
+    () => parseProjectFile(repo(), "---\nstack: [42]\n---\n", "now"),
+    /stack items must be strings or mappings/,
   );
   assert.throws(
     () => parseProjectFile(repo(), "---\nstart_date: gennaio 2024\n---\n", "now"),
@@ -244,6 +361,12 @@ test("store replaces rows, keeps child order and survives a rename", () => {
       start_date: "2024-01",
       end_date: "2024-12",
       stack: ["TypeScript", "React Native"],
+      stack_groups: [
+        {
+          category: "linguaggi",
+          technologies: ["TypeScript", "React Native"],
+        },
+      ],
       languages: ["TypeScript", "Python"],
       types: ["web"],
       sections: [
@@ -262,6 +385,10 @@ test("store replaces rows, keeps child order and survives a rename", () => {
   assert.equal(rows[1].start_date, "2024-01");
   assert.equal(rows[1].end_date, "2024-12");
   assert.deepEqual(rows[1].stack, ["TypeScript", "React Native"]);
+  assert.deepEqual(rows[1].stack_groups, [
+    { category: "linguaggi", technologies: ["TypeScript", "React Native"] },
+  ]);
+  assert.deepEqual(rows[0].stack_groups, []);
   assert.deepEqual(rows[1].languages, ["TypeScript", "Python"]);
   assert.deepEqual(rows[1].sections.map((section) => section.id), ["uno", "due"]);
 
@@ -331,6 +458,9 @@ test("store migrates a catalog created before tagline and highlight", async () =
           highlight: "45k LOC · 56 stelle",
           start_date: "2024-01",
           end_date: "2024-12",
+          stack_groups: [
+            { category: "linguaggi", technologies: ["TypeScript"] },
+          ],
         }),
       ]);
       const [row] = store.list();
@@ -338,6 +468,9 @@ test("store migrates a catalog created before tagline and highlight", async () =
       assert.equal(row.highlight, "45k LOC · 56 stelle");
       assert.equal(row.start_date, "2024-01");
       assert.equal(row.end_date, "2024-12");
+      assert.deepEqual(row.stack_groups, [
+        { category: "linguaggi", technologies: ["TypeScript"] },
+      ]);
     } finally {
       store.close();
     }

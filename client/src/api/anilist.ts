@@ -24,10 +24,8 @@ export function fetchAniSkipTimes(input: {
     malId: String(input.malId),
     episode: String(input.episode),
     duration: String(input.duration),
+    ...(input.refresh ? {refresh: '1'} : {}),
   });
-  if (input.refresh) {
-    params.set('refresh', '1');
-  }
   return request<AniSkipTimes>(`/anime/skip-times?${params.toString()}`);
 }
 
@@ -61,6 +59,23 @@ export function resolveAnimeMedia(pageUrl: string): Promise<AnimeMedia> {
     method: 'POST',
     body: {url: pageUrl},
   });
+}
+
+/** Resolve the source page of an episode for the current source. */
+export async function resolveEpisodeSource(
+  title: string,
+  episode: number,
+  year?: number | null,
+): Promise<string> {
+  const params = new URLSearchParams({
+    title,
+    episode: String(episode),
+    ...(year && Number.isFinite(year) ? {year: String(year)} : {}),
+  });
+  const data = await request<{url: string}>(
+    `/anime/source?${params.toString()}`,
+  );
+  return data.url;
 }
 
 /** Mark the given progress on the user's AniList entry. */

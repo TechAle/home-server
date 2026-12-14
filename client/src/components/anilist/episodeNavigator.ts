@@ -15,6 +15,7 @@ export interface EpisodeNavigatorContext {
   episode: number;
   status: AnimeListStatus;
   episodes: number;
+  year?: number | null;
   episodeBase: string;
   url: string;
   offline: boolean;
@@ -28,6 +29,8 @@ export interface EpisodeNavigatorEffects {
   }) => Promise<void>;
   refetchEntry: (title: string) => Promise<AnimeToWatch | undefined>;
   removeWatched: (episode: number) => void;
+  /** Resolve an arbitrary episode for the active source (AnimeUnity). */
+  resolveEpisodeUrl?: (episode: number) => Promise<string>;
 }
 
 export type NavigationResult =
@@ -66,6 +69,11 @@ function statusOf(value: string): AnimeListStatus {
     : value === 'PLANNING'
       ? 'PLANNING'
       : 'CURRENT';
+}
+
+/** AnimeUnity episodes have no `ep-N` fallback: the resolver provides the id. */
+function isAnimeUnity(value: string): boolean {
+  return /animeunity\.(?:to|cv|co)/i.test(value);
 }
 
 /**
@@ -131,6 +139,7 @@ export function createEpisodeNavigator({
           episode: nextEpisode,
           status: nextStatus,
           episodes: nextEpisodes,
+          year: context.year,
           episodeBase: nextBase,
         },
         'file',
@@ -145,8 +154,13 @@ export function createEpisodeNavigator({
       return {error: 'Episodio successivo non scaricato.'};
     }
 
-    const nextUrl =
-      entry?.link[0] ?? (nextBase ? `${nextBase}/ep-${nextEpisode}` : '');
+    let nextUrl = entry?.link[0] ?? '';
+    if (!nextUrl && effects.resolveEpisodeUrl) {
+      nextUrl = await effects.resolveEpisodeUrl(nextEpisode).catch(() => '');
+    }
+    if (!nextUrl && nextBase && !isAnimeUnity(nextBase)) {
+      nextUrl = `${nextBase}/ep-${nextEpisode}`;
+    }
     if (!nextUrl) {
       return {
         error: 'Episodio segnato come visto, ma il successivo non è ancora disponibile.',
@@ -161,6 +175,7 @@ export function createEpisodeNavigator({
         episode: nextEpisode,
         status: nextStatus,
         episodes: nextEpisodes,
+        year: context.year,
         episodeBase: nextBase,
       },
       'stream',
@@ -191,6 +206,7 @@ export function createEpisodeNavigator({
             episode: target,
             status: context.status,
             episodes: context.episodes,
+            year: context.year,
             episodeBase: nextBase,
           },
           'file',
@@ -205,7 +221,13 @@ export function createEpisodeNavigator({
     }
 
     const nextBase = base();
-    if (!nextBase) {
+    const resolved = effects.resolveEpisodeUrl
+      ? await effects.resolveEpisodeUrl(target).catch(() => '')
+      : '';
+    const nextUrl =
+      resolved ||
+      (nextBase && !isAnimeUnity(nextBase) ? `${nextBase}/ep-${target}` : '');
+    if (!nextUrl) {
       return {error: 'Link episodio non disponibile.'};
     }
 
@@ -218,10 +240,11 @@ export function createEpisodeNavigator({
           episode: target,
           status: context.status,
           episodes: context.episodes,
+          year: context.year,
           episodeBase: nextBase,
         },
         'stream',
-        `${nextBase}/ep-${target}`,
+        nextUrl,
       ),
     };
   }
@@ -248,6 +271,7 @@ export function planSavedEpisode(
         episode: job.episode,
         status: entry?.status ?? statusOf(job.animeStatus),
         episodes: entry?.episodes ?? Math.max(job.episode, job.animeProgress),
+        year: entry?.year ?? job.year ?? null,
         episodeBase,
       },
       'file',

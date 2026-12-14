@@ -245,15 +245,3 @@ export function createAnisaturnResolver({
 
   return { search, episodeLink };
 }
-
-let defaultResolver: AnisaturnResolver | null = null;
-
-/** Convenience wrapper over a shared resolver. */
-export function nextEpisodeLink(
-  title: string,
-  progress: number,
-  year?: number | null,
-): Promise<string[]> {
-  defaultResolver ??= createAnisaturnResolver();
-  return defaultResolver.episodeLink(title, progress, year);
-}

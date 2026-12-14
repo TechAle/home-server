@@ -1,5 +1,5 @@
 import {Platform} from 'react-native';
-import {resolveAnimeMedia} from '../api/anilist';
+import {resolveAnimeMedia, resolveEpisodeSource} from '../api/anilist';
 import type {
   LocalDownload,
   TransferAdapter,
@@ -107,9 +107,12 @@ export function createDownloadQueue(
     }
 
     try {
-      const media = await resolveAnimeMedia(
-        `${job.episodeBase}/ep-${job.episode}`,
+      const sourceUrl = await resolveEpisodeSource(
+        job.title,
+        job.episode,
+        job.year,
       );
+      const media = await resolveAnimeMedia(sourceUrl);
       await ensureDownloadsDir();
       // The user may have cancelled while the media URL was resolving.
       if (cancelled.delete(job.id)) {

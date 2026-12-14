@@ -14,6 +14,7 @@ import {PageHead} from '../../components/ui/PageHead';
 import {PressableScale} from '../../components/ui/PressableScale';
 import {StatusBadge} from '../../components/ui/StatusBadge';
 import {errorMessage} from '../../lib/errors';
+import {resolveEpisodeSource} from '../../api/anilist';
 import {useNow} from '../../hooks/useNow';
 import {useVisibilityAnimation} from '../../hooks/useVisibilityAnimation';
 import {selectAniList, type AnimeFilter} from '../../lib/anilistSummary';
@@ -391,26 +392,33 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
 
                   <PressableScale
                     accessibilityRole="button"
-                    onPress={() =>
+                    accessibilityState={{disabled: !item.link[0]}}
+                    disabled={!item.link[0]}
+                    onPress={() => {
+                      const url = item.link[0];
+                      if (!url) {
+                        return;
+                      }
                       setChoice({
                         title,
                         episode: item.progress + 1,
-                        url: item.link[0],
+                        url,
                         mediaId: item.mediaId,
                         idMal: item.idMal ?? null,
                         progress: item.progress,
+                        year: item.year ?? null,
                         // Fallbacks keep the action working with a cache created
                         // before episodes/episodeBase existed.
                         episodes: item.episodes || item.progress + 1,
                         episodeBase:
                           item.episodeBase ||
-                          item.link[0].replace(/\/ep-\d+\/?$/, ''),
+                          url.replace(/\/ep-\d+\/?$/, ''),
                         status: item.status,
-                      })
-                    }
+                      });
+                    }}
                     style={[
                       styles.play,
-                      cursorPointer,
+                      item.link[0] ? cursorPointer : styles.playDisabled,
                       {backgroundColor: theme.colors.accent},
                     ]}>
                     <Text
@@ -419,7 +427,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
                         styles.playText,
                         {color: theme.colors.onAccent},
                       ]}>
-                      Esegui ep
+                      {item.link[0] ? 'Esegui ep' : 'Non disp.'}
                     </Text>
                   </PressableScale>
                 </View>
@@ -467,22 +475,39 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
         title={choice?.title ?? ''}
         episode={choice?.episode ?? 0}
         onClose={() => setChoice(null)}
-        onStream={() => {
+        onStream={async () => {
           if (!choice) {
             return;
           }
-          onPlay({
-            title: choice.title,
-            url: choice.url,
-            mediaId: choice.mediaId,
-            progress: choice.progress,
-            episode: choice.episode,
-            status: choice.status,
-            episodes: choice.episodes,
-            episodeBase: choice.episodeBase,
-            mode: 'stream',
-          });
-          setChoice(null);
+          setMarkError(null);
+          try {
+            // Resolve the same way the picker and downloads do: the link from
+            // /get_anime can be missing or stale on the first click.
+            const url = await resolveEpisodeSource(
+              choice.title,
+              choice.episode,
+              choice.year,
+            );
+            onPlay({
+              title: choice.title,
+              url,
+              mediaId: choice.mediaId,
+              progress: choice.progress,
+              episode: choice.episode,
+              status: choice.status,
+              episodes: choice.episodes,
+              year: choice.year ?? null,
+              episodeBase: choice.episodeBase,
+              mode: 'stream',
+            });
+          } catch (error) {
+            setMarkError({
+              title: choice.title,
+              message: errorMessage(error),
+            });
+          } finally {
+            setChoice(null);
+          }
         }}
         onDownload={() => {
           if (!choice) {
@@ -492,6 +517,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
           setDownload({
             title: choice.title,
             progress: choice.progress,
+            year: choice.year ?? null,
             episodes: choice.episodes,
             episodeBase: choice.episodeBase,
             mediaId: choice.mediaId,
@@ -514,6 +540,7 @@ export function AniListScreen({onPlay}: AniListScreenProps) {
               episode,
               status: download.status,
               episodes: download.episodes,
+              year: download.year ?? null,
               episodeBase: download.episodeBase,
               mode: 'file',
               playUrl,
@@ -562,6 +589,7 @@ const styles = StyleSheet.create({
   rowTitle: {flex: 1, fontSize: 14.5, fontWeight: '700', letterSpacing: -0.2},
   actions: {flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap'},
   play: {paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8},
+  playDisabled: {opacity: 0.45},
   playText: {fontSize: 12, fontWeight: '700'},
   ghost: {paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1},
   ghostText: {fontSize: 12, fontWeight: '700'},
