@@ -20,6 +20,7 @@ import {
   PROJECT_STATUSES,
   type ProjectRecord,
   type ProjectSection,
+  type ProjectStackGroup,
   type ProjectStatus,
 } from "./types.js";
 
@@ -179,8 +180,9 @@ export function parseProjectFile(
   const tagline = readString(fm, "tagline") ?? null;
   const description = readString(fm, "description") ?? (repo.description ?? "").trim();
   const highlight = readString(fm, "highlight") ?? null;
-  const stack = readStringList(fm, "stack");
-  const languages = readStringList(fm, "languages");
+  const parsedStack = readStack(fm);
+  const declaredLanguages = readStringList(fm, "languages");
+  const languages = mergeLanguages(declaredLanguages, parsedStack.languages);
   const types = readStringList(fm, "types");
   const priority = readNumber(fm, "priority") ?? 1000;
   const featured = readBoolean(fm, "featured") ?? false;
@@ -200,7 +202,8 @@ export function parseProjectFile(
     tagline,
     description,
     highlight,
-    stack,
+    stack: parsedStack.stack,
+    stack_groups: parsedStack.groups,
     languages,
     types,
     priority,
@@ -279,6 +282,225 @@ function readStringList(fm: Record<string, unknown>, key: string): string[] {
     if (trimmed) items.push(trimmed);
   }
   return items;
+}
+
+const STACK_CATEGORY_KEYS = [
+  "category",
+  "categoria",
+  "name",
+  "nome",
+  "label",
+  "etichetta",
+  "group",
+  "gruppo",
+  "title",
+  "titolo",
+  "type",
+] as const;
+
+const STACK_LIST_KEYS = [
+  "technologies",
+  "technology",
+  "tech",
+  "tecnologie",
+  "tecnologia",
+  "items",
+  "skills",
+  "tools",
+  "values",
+  "stack",
+  "list",
+  "entries",
+] as const;
+
+interface ParsedStack {
+  /** Flat, unique list for filters and the current clients. */
+  stack: string[];
+  /** Original categories, e.g. `[{category: "dati", technologies: [...]}]`. */
+  groups: ProjectStackGroup[];
+  /** Technologies from a `linguaggi`/`languages` category, used as fallback. */
+  languages: string[];
+}
+
+function splitStackList(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/** Union: explicit `languages` first, then the `linguaggi` stack category. */
+function mergeLanguages(
+  declared: readonly string[],
+  grouped: readonly string[],
+): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const language of [...declared, ...grouped]) {
+    const trimmed = language.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(trimmed);
+  }
+  return merged;
+}
+
+/** `languages` is a separate field: do not repeat the category in the stack. */
+function isLanguageCategory(value: string): boolean {
+  const key = value.trim().toLowerCase();
+  return (
+    key === "linguaggi" ||
+    key === "linguaggio" ||
+    key === "languages" ||
+    key === "language" ||
+    key === "linguaggi di programmazione" ||
+    key === "programming language" ||
+    key === "programming languages"
+  );
+}
+
+/** A category value: a YAML list, or a comma-separated string. */
+function readTechnologies(value: unknown, path: string): string[] {
+  const raw = typeof value === "string" ? splitStackList(value) : value;
+  if (!Array.isArray(raw)) {
+    throw new ProjectDocumentError(`${path} must be a list of strings`);
+  }
+  const items: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") {
+      throw new ProjectDocumentError(`${path} must be a list of strings`);
+    }
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(trimmed);
+  }
+  return items;
+}
+
+/**
+ * One dictionary of the grouped stack. Both shapes are accepted:
+ *
+ * ```yaml
+ * - category: dati
+ *   technologies: [NumPy, pandas]
+ * - dati: [NumPy, pandas]
+ * ```
+ */
+function stackGroupsFromObject(
+  value: Record<string, unknown>,
+  path: string,
+): ProjectStackGroup[] {
+  const categoryKey = STACK_CATEGORY_KEYS.find(
+    (key) =>
+      typeof value[key] === "string" && (value[key] as string).trim() !== "",
+  );
+  if (categoryKey) {
+    const listKey = STACK_LIST_KEYS.find((key) => value[key] !== undefined);
+    if (!listKey) {
+      throw new ProjectDocumentError(
+        `${path}.${categoryKey} needs a list of technologies`,
+      );
+    }
+    const category = (value[categoryKey] as string).trim();
+    const technologies = readTechnologies(value[listKey], `${path}.${listKey}`);
+    return technologies.length ? [{ category, technologies }] : [];
+  }
+
+  // No explicit `category`: every key is a category, e.g. `{dati: [...]}`.
+  const groups: ProjectStackGroup[] = [];
+  for (const [category, raw] of Object.entries(value)) {
+    const name = category.trim();
+    if (!name) continue;
+    const technologies = readTechnologies(raw, `${path}.${name}`);
+    if (technologies.length) groups.push({ category: name, technologies });
+  }
+  return groups;
+}
+
+function readStack(fm: Record<string, unknown>): ParsedStack {
+  const value =
+    fm.stack !== undefined && fm.stack !== null ? fm.stack : fm.stacks;
+  if (value === undefined || value === null) {
+    return { stack: [], groups: [], languages: [] };
+  }
+
+  const stack: string[] = [];
+  const groups: ProjectStackGroup[] = [];
+  const languages: string[] = [];
+  const seen = new Set<string>();
+  const seenLanguages = new Set<string>();
+
+  const add = (technologies: readonly string[]): void => {
+    for (const technology of technologies) {
+      const key = technology.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      stack.push(technology);
+    }
+  };
+
+  const addLanguages = (technologies: readonly string[]): void => {
+    for (const technology of technologies) {
+      const key = technology.toLowerCase();
+      if (seenLanguages.has(key)) continue;
+      seenLanguages.add(key);
+      languages.push(technology);
+    }
+  };
+
+  const addGroups = (parsed: readonly ProjectStackGroup[]): void => {
+    for (const group of parsed) {
+      if (isLanguageCategory(group.category)) {
+        // The dedicated `languages` field already carries these.
+        addLanguages(group.technologies);
+        continue;
+      }
+      groups.push(group);
+      add(group.technologies);
+    }
+  };
+
+  if (typeof value === "string") {
+    add(splitStackList(value));
+    return { stack, groups, languages };
+  }
+
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      if (typeof item === "string") {
+        add(splitStackList(item));
+        continue;
+      }
+      if (item && typeof item === "object" && !Array.isArray(item)) {
+        addGroups(
+          stackGroupsFromObject(
+            item as Record<string, unknown>,
+            `stack[${index}]`,
+          ),
+        );
+        continue;
+      }
+      throw new ProjectDocumentError(
+        "stack items must be strings or mappings",
+      );
+    }
+    return { stack, groups, languages };
+  }
+
+  if (typeof value === "object") {
+    addGroups(
+      stackGroupsFromObject(value as Record<string, unknown>, "stack"),
+    );
+    return { stack, groups, languages };
+  }
+
+  throw new ProjectDocumentError("stack must be a list or a mapping");
 }
 
 function readNumber(fm: Record<string, unknown>, key: string): number | undefined {

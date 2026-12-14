@@ -11,6 +11,12 @@ export interface ProjectSection {
   markdown: string;
 }
 
+/** One category of the stack, e.g. `dati: [NumPy, pandas]`. */
+export interface ProjectStackGroup {
+  category: string;
+  technologies: string[];
+}
+
 /**
  * One catalog entry. Columns are snake_case because they map 1:1 to the
  * SQLite schema and to the public JSON.
@@ -27,6 +33,8 @@ export interface ProjectRecord {
   /** Notable fact for the card, e.g. "Tirocinio · Milano". */
   highlight: string | null;
   stack: string[];
+  /** Grouped source stack; `stack` stays flat for existing consumers. */
+  stack_groups: ProjectStackGroup[];
   languages: string[];
   types: string[];
   priority: number;

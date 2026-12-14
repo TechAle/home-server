@@ -741,7 +741,15 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
           riga breve sotto il titolo, <code class="inline">highlight</code> una
           particolarità come “Tirocinio · Milano”,
           <code class="inline">languages</code> elenca i linguaggi (TypeScript,
-          Python…) separatamente dallo stack; <code class="inline">start_date</code> e
+          Python…) separatamente dallo stack. <code class="inline">stack</code> è una
+          lista di dizionari categoria → tecnologie
+          (<code class="inline">dati: [NumPy, pandas]</code>); l’API restituisce
+          anche <code class="inline">stack_groups</code> con le categorie, mentre
+          <code class="inline">stack</code> resta la lista piatta e unica. Una
+          categoria <code class="inline">linguaggi</code> viene unita a
+          <code class="inline">languages</code> (prima i valori espliciti, senza
+          duplicati) e tolta dallo stack, per non ripetere i linguaggi.
+          <code class="inline">start_date</code> e
           <code class="inline">end_date</code> accettano <code class="inline">YYYY</code>,
           <code class="inline">YYYY-MM</code> o <code class="inline">YYYY-MM-DD</code>, con
           <code class="inline">end_date</code> vuoto per un progetto in corso.

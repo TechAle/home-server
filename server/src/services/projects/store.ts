@@ -11,6 +11,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
   ProjectRecord,
+  ProjectStackGroup,
   ProjectStatus,
   SyncState,
 } from "./types.js";
@@ -35,6 +36,7 @@ interface ProjectRow {
   status: ProjectStatus;
   start_date: string | null;
   end_date: string | null;
+  stack_groups: string | null;
   featured: number;
   cover: string | null;
   url: string;
@@ -48,6 +50,32 @@ interface ProjectRow {
 /** Key used to deduplicate a technology across projects, symbols preserved. */
 function nameKey(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Decode the JSON column written by the sync; tolerate old/foreign rows. */
+function parseStackGroups(value: string | null): ProjectStackGroup[] {
+  if (!value) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const groups: ProjectStackGroup[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const category = (item as { category?: unknown }).category;
+    const technologies = (item as { technologies?: unknown }).technologies;
+    if (typeof category !== "string" || !Array.isArray(technologies)) continue;
+    groups.push({
+      category,
+      technologies: technologies.filter(
+        (technology): technology is string => typeof technology === "string",
+      ),
+    });
+  }
+  return groups;
 }
 
 export function createProjectsStore(databasePath: string): ProjectsStore {
@@ -73,6 +101,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
                           CHECK (status IN ('active', 'finished', 'paused')),
       start_date  TEXT,
       end_date    TEXT,
+      stack_groups TEXT,
       featured    INTEGER NOT NULL DEFAULT 0 CHECK (featured IN (0, 1)),
       cover       TEXT,
       url         TEXT    NOT NULL,
@@ -163,6 +192,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
   ensureColumn("projects", "highlight", "TEXT");
   ensureColumn("projects", "start_date", "TEXT");
   ensureColumn("projects", "end_date", "TEXT");
+  ensureColumn("projects", "stack_groups", "TEXT");
 
   const statements = {
     githubIds: db.prepare("SELECT github_id FROM projects"),
@@ -170,10 +200,10 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
     deleteCollision: db.prepare("DELETE FROM projects WHERE id = ? AND github_id <> ?"),
     upsertProject: db.prepare(`
       INSERT INTO projects (
-        id, github_id, name, tagline, description, highlight, priority, status, start_date, end_date, featured, cover,
+        id, github_id, name, tagline, description, highlight, priority, status, start_date, end_date, stack_groups, featured, cover,
         url, homepage, stars, language, pushed_at, synced_at
       ) VALUES (
-        @id, @github_id, @name, @tagline, @description, @highlight, @priority, @status, @start_date, @end_date, @featured, @cover,
+        @id, @github_id, @name, @tagline, @description, @highlight, @priority, @status, @start_date, @end_date, @stack_groups, @featured, @cover,
         @url, @homepage, @stars, @language, @pushed_at, @synced_at
       )
       ON CONFLICT(github_id) DO UPDATE SET
@@ -186,6 +216,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
         status = excluded.status,
         start_date = excluded.start_date,
         end_date = excluded.end_date,
+        stack_groups = excluded.stack_groups,
         featured = excluded.featured,
         cover = excluded.cover,
         url = excluded.url,
@@ -296,6 +327,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           status: project.status,
           start_date: project.start_date,
           end_date: project.end_date,
+          stack_groups: JSON.stringify(project.stack_groups ?? []),
           featured: project.featured ? 1 : 0,
           cover: project.cover,
           url: project.url,
@@ -391,6 +423,7 @@ export function createProjectsStore(databasePath: string): ProjectsStore {
           description: row.description,
           highlight: row.highlight,
           stack: [],
+          stack_groups: parseStackGroups(row.stack_groups),
           languages: [],
           types: [],
           priority: row.priority,

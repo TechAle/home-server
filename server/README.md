@@ -195,7 +195,11 @@ name: Home Server
 tagline: Un solo posto per casa
 description: Dashboard personale per il Raspberry Pi.
 highlight: 7 servizi · 3 piattaforme
-stack: [React Native, TypeScript, Express, SQLite]
+stack:
+  - frontend: [React Native]
+  - backend: [Express]
+  - database: [SQLite]
+  - devops: [Docker, Linux]
 languages: [TypeScript, JavaScript, Python]
 types: [fullstack, devops]
 priority: 10
@@ -222,8 +226,15 @@ draft: false
   `archived → finished`; `draft: true` removes the project.
 - `tagline` is the one-line text under the card title; `highlight` is a notable
   fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
-- `stack` lists the technologies, `languages` the programming languages
-  (`TypeScript`, `JavaScript`, `Python`, …): they are separate lists.
+- `stack` is a list of category mappings (`dati: [NumPy, pandas]`) or a single
+  mapping; a flat list of strings is still accepted. The API keeps `stack` as
+  the flat, unique technologies (filters and existing clients) and adds
+  `stack_groups` (`[{ category, technologies }]`) with the original groups.
+- `languages` lists the programming languages (`TypeScript`, `JavaScript`,
+  `Python`, …). If the stack contains a `linguaggi`/`languages` category, its
+  technologies are merged into `languages` (explicit values first, then the
+  category, without duplicates) and the category is removed from `stack` and
+  `stack_groups`.
 - `start_date` and `end_date` are editorial dates (`YYYY`, `YYYY-MM` or
   `YYYY-MM-DD`); leave `end_date` empty while the project is ongoing.
 - `url` is the project link: absent, it is the repository root; a path such as
