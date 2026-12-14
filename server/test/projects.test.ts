@@ -570,6 +570,32 @@ test("service syncs GitHub into SQLite and serves the catalog", async () => {
   service.close();
 });
 
+test("service includes a fork when it opts in with a portfolio.md", async () => {
+  const calls = { count: 0 };
+  const repos = [
+    repo({ id: 1, name: "konas-deobf-remap", fork: true }),
+    repo({ id: 2, name: "fork-without-file", fork: true }),
+  ];
+  const service = createProjectsService({
+    config: serviceConfig(),
+    log: silent,
+    fetcher: githubFetcher(
+      repos,
+      { "konas-deobf-remap/portfolio.md": portfolioFile },
+      calls,
+    ),
+  });
+
+  const summary = await service.sync();
+  assert.equal(summary.synced, true);
+  assert.equal(summary.count, 1);
+  assert.deepEqual(
+    service.catalog().projects.map(project => project.id),
+    ["konas-deobf-remap"],
+  );
+  service.close();
+});
+
 test("service removes a project whose file disappears", async () => {
   const calls = { count: 0 };
   let hasFile = true;
