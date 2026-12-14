@@ -1,18 +1,15 @@
 ---
 name: Home Server
-tagline: Un backend TypeScript e due app, su un server in casa (Raspberry Pi)
-description: Ecosistema personale su un server in casa (Raspberry Pi), con app per macOS e Android, backend TypeScript con servizi che si caricano da soli, download e player locale degli anime, metriche, notifiche e controllo di Foundry.
-highlight: Servizi dinamici, macOS e Android, Docker
+tagline: Backend TypeScript e due app, su un Raspberry in casa
+description: Ecosistema personale su un Raspberry Pi, con backend Node.js in TypeScript, servizi che si caricano da soli, API REST e due app, macOS e Android. Include download e player degli anime, metriche, notifiche e controllo di Foundry.
+highlight: Servizi dinamici · 2 app · Docker
 stack:
-  - TypeScript
-  - React
-  - React Native
-  - Node.js
-  - Flask
-  - SQLite
-  - Docker
-  - Linux
-languages: [TypeScript, JavaScript, Python]
+  linguaggi: [TypeScript, JavaScript, Python]
+  frontend: [React, React Native]
+  desktop: [React Native (macOS)]
+  backend: [Node.js, Flask]
+  database: [SQLite]
+  devops: [Docker, Linux]
 types: [fullstack, mobile, backend, devops, api]
 priority: 1
 status: active
@@ -20,6 +17,8 @@ start_date: 2025-05
 end_date:
 featured: true
 ---
+
+Un backend che si amministra da solo e due app, su un Raspberry Pi in casa, con API, database, download, player e notifiche in un unico posto.
 
 ## Contesto
 
