@@ -9,7 +9,7 @@ stack:
   desktop: [React Native (macOS)]
   backend: [Node.js, Flask]
   database: [SQLite]
-  devops: [Docker, Linux]
+  devops: [Docker, GitHub Actions, Linux]
 types: [fullstack, mobile, backend, devops, api]
 priority: 1
 status: active

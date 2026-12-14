@@ -227,9 +227,9 @@ draft: false
 - `tagline` is the one-line text under the card title; `highlight` is a notable
   fact such as `Tirocinio · Milano` or `45k LOC · 56 stelle`. Both are optional.
 - `stack` is a list of category mappings (`dati: [NumPy, pandas]`) or a single
-  mapping; a flat list of strings is still accepted. The API keeps `stack` as
-  the flat, unique technologies (filters and existing clients) and adds
-  `stack_groups` (`[{ category, technologies }]`) with the original groups.
+  mapping; a flat list of strings is still accepted. The public API exposes
+  `stack` as the grouped categories (`[{ category, technologies }]`); the flat
+  list is internal, for the normalized SQLite tables.
 - `languages` lists the programming languages (`TypeScript`, `JavaScript`,
   `Python`, …). If the stack contains a `linguaggi`/`languages` category, its
   technologies are merged into `languages` (explicit values first, then the

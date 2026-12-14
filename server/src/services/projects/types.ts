@@ -56,9 +56,15 @@ export interface ProjectRecord {
 }
 
 /**
- * Public JSON: the internal `github_id` and `synced_at` stay in SQLite.
+ * Public JSON: the internal `github_id`, `synced_at` and flat stack stay in
+ * SQLite; `stack` is exposed as the grouped categories.
  */
-export type PublicProject = Omit<ProjectRecord, "github_id" | "synced_at">;
+export type PublicProject = Omit<
+  ProjectRecord,
+  "github_id" | "synced_at" | "stack" | "stack_groups"
+> & {
+  stack: ProjectStackGroup[];
+};
 
 export interface SyncState {
   last_attempt_at: string | null;

@@ -510,7 +510,9 @@ const portfolioFile = [
   "---",
   "name: Home Server",
   "description: Dashboard personale",
-  "stack: [TypeScript, Express]",
+  "stack:",
+  "  - frontend: [TypeScript]",
+  "  - backend: [Express]",
   "types: [fullstack]",
   "priority: 1",
   "---",
@@ -543,12 +545,16 @@ test("service syncs GitHub into SQLite and serves the catalog", async () => {
   assert.equal(catalog.projects.length, 1);
   const project = catalog.projects[0];
   assert.equal(project.id, "home-server");
-  assert.deepEqual(project.stack, ["TypeScript", "Express"]);
+  assert.deepEqual(project.stack, [
+    { category: "frontend", technologies: ["TypeScript"] },
+    { category: "backend", technologies: ["Express"] },
+  ]);
   assert.deepEqual(project.types, ["fullstack"]);
   assert.equal(project.sections[0].title, "Contesto");
   assert.equal(project.status, "active");
   assert.equal("github_id" in project, false);
   assert.equal("synced_at" in project, false);
+  assert.equal("stack_groups" in project, false);
 
   // Within 24h the boot hook does not hit GitHub again.
   const before = calls.count;

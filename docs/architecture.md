@@ -158,8 +158,8 @@ Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `tagline`, `description`, `highlight`, `stack`,
 `languages`, `types`, `priority`, `status`, `start_date`, `end_date`,
 `featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. `stack` accetta
-categorie (`dati: [NumPy, pandas]`); l’API espone `stack_groups` e mantiene
-`stack` come lista piatta. Una categoria `linguaggi` viene unita a
+categorie (`dati: [NumPy, pandas]`) e l’API lo restituisce già raggruppato
+(`[{category, technologies}]`). Una categoria `linguaggi` viene unita a
 `languages` (valori espliciti prima, senza duplicati) e rimossa dallo stack. Il corpo è
 diviso sui titoli `##` in `sections` (`{id, title, markdown}`), con
 `title: null` per l’introduzione; i `##` dentro i code fence non contano.
