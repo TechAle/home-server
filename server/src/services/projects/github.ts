@@ -82,7 +82,8 @@ export async function listRepos({
     for (const item of payload) {
       const repo = normalizeRepo(item);
       if (!repo) continue;
-      if (repo.private || repo.fork) continue;
+      // Forks can opt in too: only repos with a portfolio.md are kept later.
+      if (repo.private) continue;
       repos.push(repo);
     }
 

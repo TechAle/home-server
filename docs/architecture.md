@@ -154,7 +154,7 @@ catalogo del portfolio, salvato in `server/data/projects.db`. Durante la
 richiesta GitHub non viene mai contattato. La rotta è limitata a 120
 richieste/15 minuti per IP (`PROJECTS_RATE_LIMIT_MAX`).
 
-Ogni repo pubblica e non fork aderisce con un `portfolio.md` nella root:
+Ogni repo pubblico, anche fork, aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `tagline`, `description`, `highlight`, `stack`,
 `languages`, `types`, `priority`, `status`, `start_date`, `end_date`,
 `featured`, `cover`, `url`, `live`, `draft`) e corpo Markdown. `stack` accetta
