@@ -11,16 +11,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { SkillRecord } from "./types.js";
 
-export interface SkillRatingUpdate {
-  slug: string;
-  score: number | null;
-  favourite: boolean;
-  description: string;
-}
-
 export interface SkillsStore {
   list(): SkillRecord[];
-  upsertMany(entries: readonly SkillRatingUpdate[], updatedAt: string): void;
+  upsertMany(entries: readonly SkillRecord[], updatedAt: string): void;
   close(): void;
 }
 
@@ -85,7 +78,7 @@ export function createSkillsStore(databasePath: string): SkillsStore {
   `);
 
   const upsertAll = db.transaction(
-    (entries: readonly SkillRatingUpdate[], updatedAt: string) => {
+    (entries: readonly SkillRecord[], updatedAt: string) => {
       for (const entry of entries) {
         upsert.run({
           slug: entry.slug,

@@ -92,9 +92,8 @@ export async function createApp(
   });
   app.use(express.json({ limit: "16kb" }));
 
-  // The portfolio lives on another origin (GitHub Pages) and needs to read the
-  // catalog/skills, log in and POST updates (sync + ratings). Bearer tokens are
-  // used instead of cookies, so a wildcard origin is safe. Preflight OPTIONS is
+  // The portfolio is on another origin (GitHub Pages) and needs to read the
+  // catalog/skills and POST sync/ratings with a Bearer token. Preflight is
   // answered before the auth guard.
   const corsPaths = new Set([
     "/projects",

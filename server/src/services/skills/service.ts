@@ -28,10 +28,13 @@ function normalizeSlug(value: string): string {
 
 function readScore(value: unknown): number | null {
   if (value === null) return null;
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw badRequest("score must be a number between 1 and 5 in 0.5 steps, or null");
-  }
-  if (value < 1 || value > 5 || !Number.isInteger(value * 2)) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 1 ||
+    value > 5 ||
+    !Number.isInteger(value * 2)
+  ) {
     throw badRequest("score must be between 1 and 5 in 0.5 steps, or null");
   }
   return value;

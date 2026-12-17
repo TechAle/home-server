@@ -43,11 +43,7 @@ export interface ProjectsService {
   close(): void;
 }
 
-/**
- * Drop the columns that only the sync needs. The flat stack is internal: the
- * public API exposes `stack` as the grouped categories (one shape, no duplicate
- * `stack_groups` field).
- */
+/** Drop internal columns and expose the grouped stack as `stack`. */
 function toPublic({
   github_id: _githubId,
   synced_at: _syncedAt,
