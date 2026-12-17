@@ -16,4 +16,7 @@ export const queryKeys = {
   notifications: {
     status: ['notifications', 'status'] as const,
   },
+  skills: {
+    catalog: ['skills', 'catalog'] as const,
+  },
 };

@@ -177,6 +177,25 @@ export interface SkipInterval {
   end: number;
 }
 
+/** One skill returned by GET /skills, keyed by slug. */
+export interface SkillEntry {
+  name: string;
+  /** 1..5 in 0.5 steps, or null when not rated. */
+  score: number | null;
+  favourite: boolean;
+}
+
+export type SkillsCatalog = Record<string, SkillEntry>;
+
+/** POST /projects/sync result. */
+export interface ProjectSyncSummary {
+  synced: boolean;
+  count: number;
+  removed: number;
+  skipped: string[];
+  synced_at: string | null;
+}
+
 /** Response of /anime/skip-times (AniSkip). */
 export interface AniSkipTimes {
   found: boolean;

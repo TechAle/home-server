@@ -6,6 +6,7 @@ import {DownloadsPanel} from './panels/DownloadsPanel';
 import {NotificationPanel} from './panels/NotificationPanel';
 import {PlayerPanel} from './panels/PlayerPanel';
 import {RecentPanel} from './panels/RecentPanel';
+import {SkillsPanel} from './panels/SkillsPanel';
 import {StatusPanel} from './panels/StatusPanel';
 
 export function DebugScreen() {
@@ -32,6 +33,7 @@ export function DebugScreen() {
           <AniListPanel style={styles.panel} />
           <PlayerPanel style={styles.panel} />
           <DownloadsPanel style={styles.panel} />
+          <SkillsPanel style={styles.wide} />
           <RecentPanel style={styles.wide} />
         </View>
       </View>
