@@ -6,7 +6,6 @@ highlight: Servizi dinamici · 2 app · Docker
 stack:
   linguaggi: [TypeScript, JavaScript, Python]
   frontend: [React, React Native]
-  desktop: [React Native (macOS)]
   backend: [Node.js, Flask]
   database: [SQLite]
   devops: [Docker, GitHub Actions, Linux]

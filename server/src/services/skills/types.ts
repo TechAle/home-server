@@ -10,6 +10,8 @@ export interface SkillRecord {
   favourite: boolean;
   /** Free-text note shown by the portfolio, empty when missing. */
   description: string;
+  /** True for skills added manually instead of coming from a project stack. */
+  custom: boolean;
 }
 
 /** Public JSON: object keyed by slug, ready for the portfolio. */

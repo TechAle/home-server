@@ -44,6 +44,18 @@ function readScore(value: unknown): number | null {
 }
 
 const MAX_DESCRIPTION_LENGTH = 2000;
+const MAX_NAME_LENGTH = 80;
+
+function readName(value: unknown, rawKey: string): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw badRequest(`name for "${rawKey}" must be a non-empty string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_NAME_LENGTH) {
+    throw badRequest(`name for "${rawKey}" must be at most ${MAX_NAME_LENGTH} characters`);
+  }
+  return trimmed;
+}
 
 function readDescription(value: unknown): string {
   if (value === null) return "";
@@ -96,14 +108,29 @@ export function createSkillsService({
     for (const [rawKey, rawValue] of Object.entries(input as Record<string, unknown>)) {
       const slug = normalizeSlug(rawKey);
       if (!slug) throw badRequest("Skill slug cannot be empty.");
-      const existing = bySlug.get(slug);
-      if (!existing) throw badRequest(`Unknown skill: ${rawKey}`);
       if (!rawValue || typeof rawValue !== "object" || Array.isArray(rawValue)) {
         throw badRequest(`Skill "${rawKey}" must be an object.`);
       }
 
       const value = rawValue as Record<string, unknown>;
-      const next: SkillRecord = { ...(pending.get(slug) ?? existing) };
+      const existing = bySlug.get(slug);
+      let next: SkillRecord;
+      if (existing) {
+        next = { ...(pending.get(slug) ?? existing) };
+        if ("name" in value) next.name = readName(value.name, rawKey);
+      } else {
+        if (!("name" in value)) {
+          throw badRequest(`Unknown skill: ${rawKey}`);
+        }
+        next = {
+          slug,
+          name: readName(value.name, rawKey),
+          score: null,
+          favourite: false,
+          description: "",
+          custom: true,
+        };
+      }
       if ("score" in value) next.score = readScore(value.score);
       if ("favourite" in value) {
         if (typeof value.favourite !== "boolean") {

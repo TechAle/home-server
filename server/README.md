@@ -278,11 +278,12 @@ unrated skills, for the Home Server editor.
   boolean.
 - `description` is free text (trimmed, max 2000 characters, `""` when empty);
   `null` clears it.
-- `POST /skills` is protected and accepts the same map shape. Only `score`,
-  `favourite` and `description` are read (`name` is ignored), so sending back
-  the GET catalog after editing works. Every entry is validated before anything
-  is written; invalid scores, wrong types, too-long descriptions and unknown
-  slugs answer `400`. The response is the full updated catalog (unrated skills
+- `POST /skills` is protected and accepts the same map shape. `score`,
+  `favourite`, `description` and `name` are read: an unknown slug with a `name`
+  creates a custom skill (e.g. Git, Prolog), and `name` can rename an existing
+  one. Every entry is validated before anything is written; invalid scores,
+  wrong types, too-long descriptions/names and unknown slugs without a name
+  answer `400`. The response is the full updated catalog (unrated skills
   included).
 - Ratings live in the `skills` table of `projects.db`. The skills themselves
   come from the normalized `stacks`/`languages` tables, so a new project adds

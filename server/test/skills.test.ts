@@ -102,6 +102,41 @@ test("listRated omits unrated skills, even favourites", async () => {
   });
 });
 
+test("creates custom skills and renames existing ones", async () => {
+  await withStores(({ projects, skills }) => {
+    projects.replaceAll([project()]);
+    const catalog = skills.update({
+      typescript: { name: "TypeScript 5", score: 4, description: "TS" },
+      sql: { name: "SQL", score: 4, description: "Query" },
+      prolog: { name: "Prolog", score: 2 },
+    });
+    assert.equal(catalog.typescript.name, "TypeScript 5");
+    assert.equal(catalog.sql.name, "SQL");
+    assert.equal(catalog.sql.score, 4);
+    assert.equal(catalog.prolog.score, 2);
+    assert.deepEqual(Object.keys(skills.listRated()).sort(), [
+      "prolog",
+      "sql",
+      "typescript",
+    ]);
+
+    assert.throws(() => skills.update({ lisp: { score: 2 } }), /Unknown skill: lisp/);
+    assert.throws(
+      () => skills.update({ lisp: { name: "  ", score: 2 } }),
+      /name for "lisp"/,
+    );
+    assert.throws(
+      () => skills.update({ lisp: { name: "x".repeat(81), score: 2 } }),
+      /at most 80/,
+    );
+
+    // Custom skills survive project changes; project-only skills do not.
+    projects.replaceAll([]);
+    assert.equal(skills.list().sql.name, "SQL");
+    assert.equal("typescript" in skills.list(), false);
+  });
+});
+
 test("updates score, favourite and description, preserves partial updates and persists", async () => {
   const dir = await mkdtemp(join(tmpdir(), "home-server-skills-"));
   const path = join(dir, "projects.db");
