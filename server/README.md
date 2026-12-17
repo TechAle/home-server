@@ -262,19 +262,26 @@ project stacks and languages, keyed by slug:
 
 ```json
 {
-  "python": { "name": "Python", "score": 5, "favourite": true },
-  "javascript": { "name": "JavaScript", "score": 4.5, "favourite": false },
-  "p5.js": { "name": "p5.js", "score": null, "favourite": false }
+  "python": {
+    "name": "Python",
+    "score": 5,
+    "favourite": true,
+    "description": "Backend e API, script e automazione."
+  },
+  "javascript": { "name": "JavaScript", "score": 4.5, "favourite": false, "description": "" },
+  "p5.js": { "name": "p5.js", "score": null, "favourite": false, "description": "" }
 }
 ```
 
 - `score` is 1–5 in 0.5 steps, or `null` when not rated; `favourite` is a
   boolean.
-- `POST /skills` is protected and accepts the same map shape. Only `score` and
-  `favourite` are read (`name` is ignored), so sending back the GET catalog
-  after editing works. Every entry is validated before anything is written;
-  invalid scores, wrong types and unknown slugs answer `400`. The response is
-  the full updated catalog.
+- `description` is free text (trimmed, max 2000 characters, `""` when empty);
+  `null` clears it.
+- `POST /skills` is protected and accepts the same map shape. Only `score`,
+  `favourite` and `description` are read (`name` is ignored), so sending back
+  the GET catalog after editing works. Every entry is validated before anything
+  is written; invalid scores, wrong types, too-long descriptions and unknown
+  slugs answer `400`. The response is the full updated catalog.
 - Ratings live in the `skills` table of `projects.db`. The skills themselves
   come from the normalized `stacks`/`languages` tables, so a new project adds
   new skills automatically; if a skill disappears and later returns, its rating

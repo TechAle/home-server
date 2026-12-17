@@ -15,6 +15,7 @@ export interface SkillRatingUpdate {
   slug: string;
   score: number | null;
   favourite: boolean;
+  description: string;
 }
 
 export interface SkillsStore {
@@ -32,6 +33,7 @@ interface RatingRow {
   slug: string;
   score: number | null;
   favourite: number;
+  description: string;
 }
 
 export function createSkillsStore(databasePath: string): SkillsStore {
@@ -45,12 +47,19 @@ export function createSkillsStore(databasePath: string): SkillsStore {
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS skills (
-      slug       TEXT    PRIMARY KEY,
-      score      REAL,
-      favourite  INTEGER NOT NULL DEFAULT 0 CHECK (favourite IN (0, 1)),
-      updated_at TEXT    NOT NULL
+      slug        TEXT    PRIMARY KEY,
+      score       REAL,
+      favourite   INTEGER NOT NULL DEFAULT 0 CHECK (favourite IN (0, 1)),
+      description TEXT    NOT NULL DEFAULT '',
+      updated_at  TEXT    NOT NULL
     );
   `);
+
+  // Older catalogs created the table before descriptions existed.
+  const columns = db.prepare("PRAGMA table_info(skills)").all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "description")) {
+    db.exec("ALTER TABLE skills ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  }
 
   const selectAvailable = db.prepare(`
     SELECT slug, MIN(name) AS name
@@ -62,13 +71,16 @@ export function createSkillsStore(databasePath: string): SkillsStore {
     GROUP BY slug
     ORDER BY name COLLATE NOCASE ASC
   `);
-  const selectRatings = db.prepare("SELECT slug, score, favourite FROM skills");
+  const selectRatings = db.prepare(
+    "SELECT slug, score, favourite, description FROM skills",
+  );
   const upsert = db.prepare(`
-    INSERT INTO skills (slug, score, favourite, updated_at)
-    VALUES (@slug, @score, @favourite, @updated_at)
+    INSERT INTO skills (slug, score, favourite, description, updated_at)
+    VALUES (@slug, @score, @favourite, @description, @updated_at)
     ON CONFLICT(slug) DO UPDATE SET
       score = excluded.score,
       favourite = excluded.favourite,
+      description = excluded.description,
       updated_at = excluded.updated_at
   `);
 
@@ -79,6 +91,7 @@ export function createSkillsStore(databasePath: string): SkillsStore {
           slug: entry.slug,
           score: entry.score,
           favourite: entry.favourite ? 1 : 0,
+          description: entry.description,
           updated_at: updatedAt,
         });
       }
@@ -98,6 +111,7 @@ export function createSkillsStore(databasePath: string): SkillsStore {
           name: row.name,
           score: rating?.score ?? null,
           favourite: rating ? rating.favourite === 1 : false,
+          description: rating?.description ?? "",
         };
       });
     },

@@ -183,6 +183,8 @@ export interface SkillEntry {
   /** 1..5 in 0.5 steps, or null when not rated. */
   score: number | null;
   favourite: boolean;
+  /** Free-text note, empty when missing. */
+  description: string;
 }
 
 export type SkillsCatalog = Record<string, SkillEntry>;

@@ -8,10 +8,17 @@ export interface SkillRecord {
   /** 1..5 in 0.5 steps, or null when not rated. */
   score: number | null;
   favourite: boolean;
+  /** Free-text note shown by the portfolio, empty when missing. */
+  description: string;
 }
 
 /** Public JSON: object keyed by slug, ready for the portfolio. */
 export type SkillsCatalog = Record<
   string,
-  { name: string; score: number | null; favourite: boolean }
+  {
+    name: string;
+    score: number | null;
+    favourite: boolean;
+    description: string;
+  }
 >;

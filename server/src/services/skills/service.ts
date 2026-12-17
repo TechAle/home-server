@@ -37,6 +37,20 @@ function readScore(value: unknown): number | null {
   return value;
 }
 
+const MAX_DESCRIPTION_LENGTH = 2000;
+
+function readDescription(value: unknown): string {
+  if (value === null) return "";
+  if (typeof value !== "string") {
+    throw badRequest("description must be a string");
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_DESCRIPTION_LENGTH) {
+    throw badRequest(`description must be at most ${MAX_DESCRIPTION_LENGTH} characters`);
+  }
+  return trimmed;
+}
+
 function toCatalog(records: readonly SkillRecord[]): SkillsCatalog {
   const catalog: SkillsCatalog = {};
   for (const record of records) {
@@ -44,6 +58,7 @@ function toCatalog(records: readonly SkillRecord[]): SkillsCatalog {
       name: record.name,
       score: record.score,
       favourite: record.favourite,
+      description: record.description,
     };
   }
   return catalog;
@@ -85,6 +100,9 @@ export function createSkillsService({
           throw badRequest(`favourite for "${rawKey}" must be true or false.`);
         }
         next.favourite = value.favourite;
+      }
+      if ("description" in value) {
+        next.description = readDescription(value.description);
       }
       pending.set(slug, next);
     }

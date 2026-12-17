@@ -7,7 +7,7 @@ import {request} from './client';
 
 export type SkillUpdates = Record<
   string,
-  Partial<Pick<SkillEntry, 'score' | 'favourite'>>
+  Partial<Pick<SkillEntry, 'score' | 'favourite' | 'description'>>
 >;
 
 /** Every current stack/language with its rating and favourite flag. */

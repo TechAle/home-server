@@ -60,15 +60,35 @@ test("lists every stack and language with an unrated default", async () => {
   await withStores(({ projects, skills }) => {
     projects.replaceAll([project()]);
     assert.deepEqual(skills.list(), {
-      javascript: { name: "JavaScript", score: null, favourite: false },
-      "p5.js": { name: "p5.js", score: null, favourite: false },
-      python: { name: "Python", score: null, favourite: false },
-      typescript: { name: "TypeScript", score: null, favourite: false },
+      javascript: {
+        name: "JavaScript",
+        score: null,
+        favourite: false,
+        description: "",
+      },
+      "p5.js": {
+        name: "p5.js",
+        score: null,
+        favourite: false,
+        description: "",
+      },
+      python: {
+        name: "Python",
+        score: null,
+        favourite: false,
+        description: "",
+      },
+      typescript: {
+        name: "TypeScript",
+        score: null,
+        favourite: false,
+        description: "",
+      },
     });
   });
 });
 
-test("updates score and favourite, preserves partial updates and persists", async () => {
+test("updates score, favourite and description, preserves partial updates and persists", async () => {
   const dir = await mkdtemp(join(tmpdir(), "home-server-skills-"));
   const path = join(dir, "projects.db");
   try {
@@ -83,31 +103,59 @@ test("updates score and favourite, preserves partial updates and persists", asyn
       python: { score: 5, favourite: true },
       javascript: { score: 4.5 },
     });
-    assert.deepEqual(updated.python, { name: "Python", score: 5, favourite: true });
+    assert.deepEqual(updated.python, {
+      name: "Python",
+      score: 5,
+      favourite: true,
+      description: "",
+    });
     assert.deepEqual(updated.javascript, {
       name: "JavaScript",
       score: 4.5,
       favourite: false,
+      description: "",
     });
     assert.deepEqual(updated["p5.js"], {
       name: "p5.js",
       score: null,
       favourite: false,
+      description: "",
     });
 
-    // Partial update keeps the other field.
+    // Partial update keeps the other fields.
     const partial = skills.update({ python: { favourite: false } });
-    assert.deepEqual(partial.python, { name: "Python", score: 5, favourite: false });
+    assert.deepEqual(partial.python, {
+      name: "Python",
+      score: 5,
+      favourite: false,
+      description: "",
+    });
+
+    // Multiline description is trimmed around the edges.
+    const described = skills.update({
+      python: { description: "  Backend e API.\nEsperienza con FastAPI.  " },
+    });
+    assert.equal(
+      described.python.description,
+      "Backend e API.\nEsperienza con FastAPI.",
+    );
+    assert.equal(described.python.score, 5);
+    assert.equal(described.python.favourite, false);
 
     // Sending back the full GET map (with `name`) is accepted.
     const full = skills.list();
     full.python.score = 3.5;
+    full.python.description = "Descrizione aggiornata";
     const roundTrip = skills.update(full);
     assert.equal(roundTrip.python.score, 3.5);
+    assert.equal(roundTrip.python.description, "Descrizione aggiornata");
 
-    // Clearing a score with null.
-    const cleared = skills.update({ javascript: { score: null } });
+    // Clearing a score with null; clearing a description with null.
+    const cleared = skills.update({
+      javascript: { score: null, description: null },
+    });
     assert.equal(cleared.javascript.score, null);
+    assert.equal(cleared.javascript.description, "");
 
     skills.close();
     const reopened = createSkillsService({ databasePath: path });
@@ -115,6 +163,7 @@ test("updates score and favourite, preserves partial updates and persists", asyn
       name: "Python",
       score: 3.5,
       favourite: false,
+      description: "Descrizione aggiornata",
     });
     reopened.close();
     projects.close();
@@ -123,7 +172,7 @@ test("updates score and favourite, preserves partial updates and persists", asyn
   }
 });
 
-test("rejects invalid scores, types and unknown skills atomically", async () => {
+test("rejects invalid scores, descriptions, types and unknown skills atomically", async () => {
   await withStores(({ projects, skills }) => {
     projects.replaceAll([project()]);
     skills.update({ python: { score: 4, favourite: true } });
@@ -140,6 +189,14 @@ test("rejects invalid scores, types and unknown skills atomically", async () => 
       /favourite/,
     );
     assert.throws(
+      () => skills.update({ python: { description: 42 } }),
+      /description must be a string/,
+    );
+    assert.throws(
+      () => skills.update({ python: { description: "x".repeat(2001) } }),
+      /at most 2000 characters/,
+    );
+    assert.throws(
       () => skills.update({ rust: { score: 3 } }),
       /Unknown skill: rust/,
     );
@@ -154,20 +211,25 @@ test("rejects invalid scores, types and unknown skills atomically", async () => 
       name: "JavaScript",
       score: null,
       favourite: false,
+      description: "",
     });
     assert.deepEqual(skills.list().python, {
       name: "Python",
       score: 4,
       favourite: true,
+      description: "",
     });
   });
 });
 
-test("keeps ratings when a skill disappears and comes back", async () => {
+test("keeps ratings and descriptions when a skill disappears and comes back", async () => {
   await withStores(({ projects, skills }) => {
     projects.replaceAll([project()]);
-    skills.update({ "p5.js": { score: 4.5, favourite: true } });
+    skills.update({
+      "p5.js": { score: 4.5, favourite: true, description: "Grafica e giochi" },
+    });
     assert.equal(skills.list()["p5.js"].score, 4.5);
+    assert.equal(skills.list()["p5.js"].description, "Grafica e giochi");
 
     projects.replaceAll([
       project({
@@ -182,6 +244,7 @@ test("keeps ratings when a skill disappears and comes back", async () => {
       name: "p5.js",
       score: 4.5,
       favourite: true,
+      description: "Grafica e giochi",
     });
   });
 });
