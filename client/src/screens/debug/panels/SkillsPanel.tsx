@@ -1,4 +1,11 @@
-import {useEffect, useMemo, useState} from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {Panel} from '../../../components/ui/Panel';
@@ -11,6 +18,7 @@ import {
 import {useAuthStore} from '../../../store/auth';
 import {cursorPointer, useTheme} from '../../../theme';
 import type {SkillEntry, SkillsCatalog} from '../../../types/api';
+import type {SkillUpdates} from '../../../api/skills';
 import {DebugAction, DebugNotice, DebugPill} from '../parts';
 
 export interface SkillDescriptionRequest {
@@ -20,9 +28,192 @@ export interface SkillDescriptionRequest {
   onSave: (description: string) => Promise<void>;
 }
 
+const DEBOUNCE_MS = 5000;
+
 function formatScore(score: number): string {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
 }
+
+function sameEntry(a: SkillEntry, b: SkillEntry): boolean {
+  return (
+    a.score === b.score &&
+    a.favourite === b.favourite &&
+    a.description === b.description
+  );
+}
+
+const SkillRow = memo(
+  function SkillRow({
+    slug,
+    entry,
+    offline,
+    onScore,
+    onClear,
+    onToggleFavourite,
+    onOpenDescription,
+  }: {
+    slug: string;
+    entry: SkillEntry;
+    offline: boolean;
+    onScore: (slug: string, delta: number) => void;
+    onClear: (slug: string) => void;
+    onToggleFavourite: (slug: string) => void;
+    onOpenDescription: (slug: string) => void;
+  }) {
+    const theme = useTheme();
+    const canDecrease =
+      !offline && entry.score !== null && entry.score > 1;
+    const canIncrease =
+      !offline && (entry.score === null || entry.score < 5);
+
+    return (
+      <View
+        style={[
+          styles.row,
+          {borderColor: theme.colors.line, backgroundColor: theme.colors.inputBg},
+        ]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.name, {color: theme.colors.ink}]}>
+          {entry.name}
+        </Text>
+        <View style={styles.controls}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Diminuisci voto di ${entry.name}`}
+            disabled={!canDecrease}
+            onPress={() => onScore(slug, -0.5)}
+            style={[
+              styles.step,
+              cursorPointer,
+              {
+                borderColor: theme.colors.borderStrong,
+                opacity: canDecrease ? 1 : 0.35,
+              },
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[styles.stepText, {color: theme.colors.ink}]}>
+              −
+            </Text>
+          </Pressable>
+          <Text
+            style={[
+              styles.score,
+              {
+                color: entry.score === null ? theme.colors.muted : theme.colors.ink,
+              },
+            ]}>
+            {entry.score === null ? '—' : formatScore(entry.score)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Aumenta voto di ${entry.name}`}
+            disabled={!canIncrease}
+            onPress={() => onScore(slug, 0.5)}
+            style={[
+              styles.step,
+              cursorPointer,
+              {
+                borderColor: theme.colors.borderStrong,
+                opacity: canIncrease ? 1 : 0.35,
+              },
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[styles.stepText, {color: theme.colors.ink}]}>
+              +
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Azzera voto di ${entry.name}`}
+            disabled={offline || entry.score === null}
+            onPress={() => onClear(slug)}
+            style={[
+              styles.step,
+              cursorPointer,
+              {
+                borderColor: theme.colors.borderStrong,
+                opacity: offline || entry.score === null ? 0.35 : 1,
+              },
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[styles.stepText, {color: theme.colors.muted}]}>
+              ×
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Descrizione di ${entry.name}`}
+            accessibilityState={{selected: Boolean(entry.description)}}
+            onPress={() => onOpenDescription(slug)}
+            style={[
+              styles.step,
+              cursorPointer,
+              {
+                borderColor: entry.description
+                  ? theme.colors.accentText
+                  : theme.colors.borderStrong,
+                backgroundColor: entry.description
+                  ? theme.colors.accentSoft
+                  : 'transparent',
+              },
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.stepText,
+                {
+                  color: entry.description
+                    ? theme.colors.accentText
+                    : theme.colors.muted,
+                },
+              ]}>
+              ≡
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              entry.favourite
+                ? `Rimuovi ${entry.name} dai preferiti`
+                : `Aggiungi ${entry.name} ai preferiti`
+            }
+            accessibilityState={{selected: entry.favourite}}
+            disabled={offline}
+            onPress={() => onToggleFavourite(slug)}
+            style={[
+              styles.favourite,
+              cursorPointer,
+              {opacity: offline ? 0.35 : 1},
+            ]}>
+            <Text
+              pointerEvents="none"
+              style={[
+                styles.favouriteText,
+                {color: entry.favourite ? theme.colors.warn : theme.colors.muted},
+              ]}>
+              {entry.favourite ? '★' : '☆'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  },
+  (previous, next) =>
+    previous.slug === next.slug &&
+    previous.offline === next.offline &&
+    previous.entry.name === next.entry.name &&
+    previous.entry.score === next.entry.score &&
+    previous.entry.favourite === next.entry.favourite &&
+    previous.entry.description === next.entry.description &&
+    previous.onScore === next.onScore &&
+    previous.onClear === next.onClear &&
+    previous.onToggleFavourite === next.onToggleFavourite &&
+    previous.onOpenDescription === next.onOpenDescription,
+);
 
 export function SkillsPanel({
   style,
@@ -31,132 +222,254 @@ export function SkillsPanel({
   style?: StyleProp<ViewStyle>;
   onEditDescription?: (request: SkillDescriptionRequest) => void;
 }) {
-  const theme = useTheme();
   const offline = useAuthStore(state => state.offline);
   const skillsQuery = useSkills();
   const updateSkills = useUpdateSkills();
   const syncProjects = useSyncProjects();
-  const [skills, setSkills] = useState<SkillsCatalog>({});
-  const [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState<SkillsCatalog>({});
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  useEffect(() => {
-    if (skillsQuery.data) {
-      setSkills(skillsQuery.data);
-    }
-  }, [skillsQuery.data]);
-
+  const serverSkills = skillsQuery.data ?? {};
+  const merged = useMemo(
+    () => ({...serverSkills, ...drafts}),
+    [serverSkills, drafts],
+  );
   const entries = useMemo(
     () =>
-      Object.entries(skills)
+      Object.entries(merged)
         .map(([slug, entry]) => ({slug, ...entry}))
         .sort((a, b) => a.name.localeCompare(b.name, 'it')),
-    [skills],
+    [merged],
   );
   const rated = entries.filter(entry => entry.score !== null).length;
   const favourites = entries.filter(entry => entry.favourite).length;
 
-  const save = async (
-    slug: string,
-    patch: Partial<Pick<SkillEntry, 'score' | 'favourite'>>,
-  ) => {
-    if (busy || offline) {
-      return;
-    }
-    const current = skills[slug];
-    if (!current) {
-      return;
-    }
-    const next = {...current, ...patch};
-    setSkills(previous => ({...previous, [slug]: next}));
-    setBusy(true);
-    setFeedback('');
-    try {
-      const catalog = await updateSkills.mutateAsync({
-        [slug]: {
-          score: next.score,
-          favourite: next.favourite,
-          description: next.description,
-        },
-      });
-      setSkills(catalog);
-      setFeedback(`${next.name}: salvato.`);
-    } catch (error) {
-      setFeedback(errorMessage(error));
-      setSkills(previous => ({...previous, [slug]: current}));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const serverRef = useRef<SkillsCatalog>(serverSkills);
+  const draftsRef = useRef<SkillsCatalog>(drafts);
+  const mergedRef = useRef<SkillsCatalog>(merged);
+  const offlineRef = useRef(offline);
+  const onEditDescriptionRef = useRef(onEditDescription);
+  const pendingRef = useRef<Set<string>>(new Set());
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingRef = useRef<Promise<void> | null>(null);
+  const mutateRef = useRef(updateSkills.mutateAsync);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
 
-  const changeScore = (slug: string, delta: number) => {
-    const current = skills[slug];
-    if (!current) {
+  serverRef.current = serverSkills;
+  draftsRef.current = drafts;
+  mergedRef.current = merged;
+  offlineRef.current = offline;
+  onEditDescriptionRef.current = onEditDescription;
+  mutateRef.current = updateSkills.mutateAsync;
+
+  const flush = useCallback(async (): Promise<void> => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    while (savingRef.current) {
+      await savingRef.current.catch(() => {});
+    }
+    if (pendingRef.current.size === 0) {
       return;
     }
-    if (current.score === null) {
-      if (delta > 0) {
-        void save(slug, {score: 1});
+
+    const slugs = [...pendingRef.current];
+    pendingRef.current.clear();
+    const updates: SkillUpdates = {};
+    const sent: SkillsCatalog = {};
+    for (const slug of slugs) {
+      const entry = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (!entry) continue;
+      updates[slug] = {
+        score: entry.score,
+        favourite: entry.favourite,
+        description: entry.description,
+      };
+      sent[slug] = entry;
+    }
+    if (Object.keys(updates).length === 0) {
+      setDirty(false);
+      return;
+    }
+
+    setSaving(true);
+    const task = (async () => {
+      try {
+        await mutateRef.current(updates);
+        setDrafts(previous => {
+          const next = {...previous};
+          for (const [slug, sentEntry] of Object.entries(sent)) {
+            const current = next[slug];
+            if (current && sameEntry(current, sentEntry)) {
+              delete next[slug];
+            }
+          }
+          return next;
+        });
+        if (pendingRef.current.size === 0) {
+          setDirty(false);
+          setFeedback('Modifiche salvate.');
+        }
+      } catch (error) {
+        for (const slug of slugs) {
+          pendingRef.current.add(slug);
+        }
+        setDirty(true);
+        setFeedback(errorMessage(error));
+        throw error;
+      } finally {
+        setSaving(false);
       }
-      return;
-    }
-    const score = Math.min(5, Math.max(1, current.score + delta));
-    if (score !== current.score) {
-      void save(slug, {score});
-    }
-  };
-
-  const saveDescription = async (slug: string, description: string) => {
-    const current = skills[slug];
-    if (!current) {
-      throw new Error('Competenza non più disponibile.');
-    }
-    const next = {...current, description};
-    setSkills(previous => ({...previous, [slug]: next}));
+    })();
+    savingRef.current = task;
     try {
-      const catalog = await updateSkills.mutateAsync({
-        [slug]: {description},
-      });
-      setSkills(catalog);
-      setFeedback(`${current.name}: descrizione salvata.`);
-    } catch (error) {
-      setSkills(previous => ({...previous, [slug]: current}));
-      throw error;
+      await task;
+    } finally {
+      if (savingRef.current === task) {
+        savingRef.current = null;
+      }
     }
-  };
+  }, []);
+  flushRef.current = flush;
 
-  const openDescription = (slug: string) => {
-    const current = skills[slug];
-    if (!current) {
-      return;
+  const scheduleFlush = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
     }
-    onEditDescription?.({
-      slug,
-      name: current.name,
-      description: current.description,
-      onSave: description => saveDescription(slug, description),
-    });
-  };
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      void flushRef.current().catch(() => {});
+    }, DEBOUNCE_MS);
+  }, []);
+
+  const editDraft = useCallback(
+    (slug: string, patch: Partial<Pick<SkillEntry, 'score' | 'favourite'>>) => {
+      if (offlineRef.current) {
+        return;
+      }
+      const base = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (!base) {
+        return;
+      }
+      const nextDrafts = {...draftsRef.current, [slug]: {...base, ...patch}};
+      draftsRef.current = nextDrafts;
+      setDrafts(nextDrafts);
+      pendingRef.current.add(slug);
+      setDirty(true);
+      setFeedback('');
+      scheduleFlush();
+    },
+    [scheduleFlush],
+  );
+
+  const handleScore = useCallback(
+    (slug: string, delta: number) => {
+      const base = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (!base) {
+        return;
+      }
+      if (base.score === null) {
+        if (delta > 0) {
+          editDraft(slug, {score: 1});
+        }
+        return;
+      }
+      const score = Math.min(5, Math.max(1, base.score + delta));
+      if (score !== base.score) {
+        editDraft(slug, {score});
+      }
+    },
+    [editDraft],
+  );
+
+  const handleClear = useCallback(
+    (slug: string) => {
+      const base = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (base && base.score !== null) {
+        editDraft(slug, {score: null});
+      }
+    },
+    [editDraft],
+  );
+
+  const handleToggleFavourite = useCallback(
+    (slug: string) => {
+      const base = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (!base) {
+        return;
+      }
+      editDraft(slug, {favourite: !base.favourite});
+    },
+    [editDraft],
+  );
+
+  const saveDescription = useCallback(
+    async (slug: string, description: string): Promise<void> => {
+      const base = draftsRef.current[slug] ?? serverRef.current[slug];
+      if (!base) {
+        throw new Error('Competenza non più disponibile.');
+      }
+      const nextDrafts = {...draftsRef.current, [slug]: {...base, description}};
+      draftsRef.current = nextDrafts;
+      setDrafts(nextDrafts);
+      pendingRef.current.add(slug);
+      setDirty(true);
+      setFeedback('');
+      await flush();
+    },
+    [flush],
+  );
+
+  const handleOpenDescription = useCallback(
+    (slug: string) => {
+      const current = mergedRef.current[slug];
+      if (!current) {
+        return;
+      }
+      onEditDescriptionRef.current?.({
+        slug,
+        name: current.name,
+        description: current.description,
+        onSave: description => saveDescription(slug, description),
+      });
+    },
+    [saveDescription],
+  );
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (pendingRef.current.size > 0) {
+        void flushRef.current().catch(() => {});
+      }
+    },
+    [],
+  );
 
   const refreshProjects = async () => {
-    if (busy || offline) {
+    if (syncing || offline) {
       return;
     }
-    setBusy(true);
+    setSyncing(true);
     setFeedback('');
     try {
+      await flush();
       const summary = await syncProjects.mutateAsync();
-      const refreshed = await skillsQuery.refetch();
-      if (refreshed.data) {
-        setSkills(refreshed.data);
-      }
+      await skillsQuery.refetch();
       setFeedback(
         `Progetti aggiornati: ${summary.count} (${summary.removed} rimossi, ${summary.skipped.length} saltati).`,
       );
     } catch (error) {
       setFeedback(errorMessage(error));
     } finally {
-      setBusy(false);
+      setSyncing(false);
     }
   };
 
@@ -172,7 +485,9 @@ export function SkillsPanel({
               ? 'offline'
               : skillsQuery.isPending
                 ? 'carico'
-                : `${rated}/${entries.length} valutate · ${favourites} preferite`
+                : `${rated}/${entries.length} valutate · ${favourites} preferite${
+                    saving ? ' · salvo' : dirty ? ' · locale' : ''
+                  }`
           }
         />
       }
@@ -180,13 +495,14 @@ export function SkillsPanel({
         <DebugAction
           label="Aggiorna progetti"
           onPress={refreshProjects}
-          disabled={busy || offline}
+          disabled={syncing || offline}
         />
       }
       style={style}>
       <DebugNotice>
         Valuta ogni stack da 1 a 5 (passo 0,5), segna i preferiti e scrivi una
-        descrizione. Il salvataggio è immediato.
+        descrizione. Le modifiche restano locali e vengono inviate al backend
+        dopo 5 secondi senza altre modifiche.
       </DebugNotice>
       {skillsQuery.isError ? (
         <DebugNotice tone="danger">
@@ -201,168 +517,25 @@ export function SkillsPanel({
       ) : null}
       <View style={styles.grid}>
         {entries.map(entry => (
-          <View
+          <SkillRow
             key={entry.slug}
-            style={[
-              styles.row,
-              {borderColor: theme.colors.line, backgroundColor: theme.colors.inputBg},
-            ]}>
-            <Text
-              numberOfLines={1}
-              style={[styles.name, {color: theme.colors.ink}]}>
-              {entry.name}
-            </Text>
-            <View style={styles.controls}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Diminuisci voto di ${entry.name}`}
-                disabled={
-                  busy ||
-                  offline ||
-                  entry.score === null ||
-                  entry.score <= 1
-                }
-                onPress={() => changeScore(entry.slug, -0.5)}
-                style={[
-                  styles.step,
-                  cursorPointer,
-                  {
-                    borderColor: theme.colors.borderStrong,
-                    opacity:
-                      busy ||
-                      offline ||
-                      entry.score === null ||
-                      entry.score <= 1
-                        ? 0.35
-                        : 1,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[styles.stepText, {color: theme.colors.ink}]}>
-                  −
-                </Text>
-              </Pressable>
-              <Text
-                style={[
-                  styles.score,
-                  {
-                    color:
-                      entry.score === null ? theme.colors.muted : theme.colors.ink,
-                  },
-                ]}>
-                {entry.score === null ? '—' : formatScore(entry.score)}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Aumenta voto di ${entry.name}`}
-                disabled={
-                  busy ||
-                  offline ||
-                  (entry.score !== null && entry.score >= 5)
-                }
-                onPress={() => changeScore(entry.slug, 0.5)}
-                style={[
-                  styles.step,
-                  cursorPointer,
-                  {
-                    borderColor: theme.colors.borderStrong,
-                    opacity:
-                      busy ||
-                      offline ||
-                      (entry.score !== null && entry.score >= 5)
-                        ? 0.35
-                        : 1,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[styles.stepText, {color: theme.colors.ink}]}>
-                  +
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Azzera voto di ${entry.name}`}
-                disabled={busy || offline || entry.score === null}
-                onPress={() => void save(entry.slug, {score: null})}
-                style={[
-                  styles.step,
-                  cursorPointer,
-                  {
-                    borderColor: theme.colors.borderStrong,
-                    opacity:
-                      busy || offline || entry.score === null ? 0.35 : 1,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[styles.stepText, {color: theme.colors.muted}]}>
-                  ×
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Descrizione di ${entry.name}`}
-                accessibilityState={{selected: Boolean(entry.description)}}
-                disabled={busy}
-                onPress={() => openDescription(entry.slug)}
-                style={[
-                  styles.step,
-                  cursorPointer,
-                  {
-                    borderColor: entry.description
-                      ? theme.colors.accentText
-                      : theme.colors.borderStrong,
-                    backgroundColor: entry.description
-                      ? theme.colors.accentSoft
-                      : 'transparent',
-                    opacity: busy ? 0.35 : 1,
-                  },
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[
-                    styles.stepText,
-                    {
-                      color: entry.description
-                        ? theme.colors.accentText
-                        : theme.colors.muted,
-                    },
-                  ]}>
-                  ≡
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  entry.favourite
-                    ? `Rimuovi ${entry.name} dai preferiti`
-                    : `Aggiungi ${entry.name} ai preferiti`
-                }
-                accessibilityState={{selected: entry.favourite}}
-                disabled={busy || offline}
-                onPress={() =>
-                  void save(entry.slug, {favourite: !entry.favourite})
-                }
-                style={[
-                  styles.favourite,
-                  cursorPointer,
-                  {opacity: busy || offline ? 0.35 : 1},
-                ]}>
-                <Text
-                  pointerEvents="none"
-                  style={[
-                    styles.favouriteText,
-                    {color: entry.favourite ? theme.colors.warn : theme.colors.muted},
-                  ]}>
-                  {entry.favourite ? '★' : '☆'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+            slug={entry.slug}
+            entry={entry}
+            offline={offline}
+            onScore={handleScore}
+            onClear={handleClear}
+            onToggleFavourite={handleToggleFavourite}
+            onOpenDescription={handleOpenDescription}
+          />
         ))}
       </View>
+      {saving ? (
+        <DebugNotice>Salvataggio in corso…</DebugNotice>
+      ) : dirty ? (
+        <DebugNotice>
+          Modifiche in locale: salvataggio automatico tra 5 secondi.
+        </DebugNotice>
+      ) : null}
       {feedback ? <DebugNotice>{feedback}</DebugNotice> : null}
     </Panel>
   );
