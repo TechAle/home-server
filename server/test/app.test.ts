@@ -248,6 +248,57 @@ test("POST /auth/logout invalidates only that session", async () => {
   assert.equal(stillValid.status, 200);
 });
 
+test("GET /skills is public, POST /skills needs the API key and CORS preflight works", async () => {
+  const publicSkills = await fetch(`${running.base}/skills`);
+  assert.equal(publicSkills.status, 200);
+  assert.equal(publicSkills.headers.get("access-control-allow-origin"), "*");
+  assert.deepEqual(await publicSkills.json(), {});
+
+  const anonymous = await fetch(`${running.base}/skills`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(anonymous.status, 401);
+
+  const preflight = await fetch(`${running.base}/skills`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://techale.github.io",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+  assert.match(preflight.headers.get("access-control-allow-methods") ?? "", /POST/);
+  assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /Authorization/i);
+
+  const syncPreflight = await fetch(`${running.base}/projects/sync`, {
+    method: "OPTIONS",
+    headers: { Origin: "https://techale.github.io", "Access-Control-Request-Method": "POST" },
+  });
+  assert.equal(syncPreflight.status, 204);
+  assert.equal(syncPreflight.headers.get("access-control-allow-origin"), "*");
+
+  const authorized = await fetch(`${running.base}/skills`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(authorized.status, 200);
+  assert.deepEqual(await authorized.json(), {});
+
+  const unknown = await fetch(`${running.base}/skills`, {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify({ python: { score: 5 } }),
+  });
+  assert.equal(unknown.status, 400);
+  const body = (await unknown.json()) as { error: string };
+  assert.match(body.error, /Unknown skill/);
+});
+
 test("GET /projects is public, POST /projects/sync needs the API key", async () => {
   const catalog = await fetch(`${running.base}/projects`);
   assert.equal(catalog.status, 200);

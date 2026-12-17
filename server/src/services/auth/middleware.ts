@@ -20,6 +20,8 @@ allow("POST", "/auth/register");
 allow("GET", "/anilist/oauth/callback");
 // The portfolio catalog is public; its sync endpoint is not.
 allow("GET", "/projects");
+// The portfolio reads skill ratings from another origin; editing is protected.
+allow("GET", "/skills");
 
 /** Express routes ignore case and a trailing slash; the guard must too. */
 function publicPath(path: string): string {

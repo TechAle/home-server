@@ -92,6 +92,35 @@ export async function createApp(
   });
   app.use(express.json({ limit: "16kb" }));
 
+  // The portfolio lives on another origin (GitHub Pages) and needs to read the
+  // catalog/skills, log in and POST updates (sync + ratings). Bearer tokens are
+  // used instead of cookies, so a wildcard origin is safe. Preflight OPTIONS is
+  // answered before the auth guard.
+  const corsPaths = new Set([
+    "/projects",
+    "/projects/sync",
+    "/skills",
+    "/auth/login",
+    "/auth/me",
+    "/auth/logout",
+  ]);
+  app.use((req, res, next) => {
+    const path = req.path.replace(/\/+$/, "").toLowerCase() || "/";
+    if (!corsPaths.has(path)) {
+      next();
+      return;
+    }
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Max-Age", "600");
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Throttle the only public write endpoints: without this a public server can
   // be brute-forced for passwords or registration keys.
   app.use(

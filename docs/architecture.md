@@ -103,6 +103,7 @@ flowchart LR
   subgraph Projects["Progetti"]
     P["GET /projects\npubblico"]
     PS["POST /projects/sync"]
+    SKILLS["GET/POST /skills"]
   end
 ```
 
@@ -149,10 +150,11 @@ Il diagramma Mermaid qui sopra è la fonte aggiornata delle rotte.
 
 ## 6b. Catalogo progetti
 
-`GET /projects` è l’unica API pubblica oltre a login/register: serve il
-catalogo del portfolio, salvato in `server/data/projects.db`. Durante la
-richiesta GitHub non viene mai contattato. La rotta è limitata a 120
-richieste/15 minuti per IP (`PROJECTS_RATE_LIMIT_MAX`).
+`GET /projects` e `GET /skills` sono le API pubbliche oltre a login/register:
+servono il catalogo e le valutazioni delle competenze, salvati in
+`server/data/projects.db`. Durante la richiesta GitHub non viene mai
+contattato. La rotta `/projects` è limitata a 120 richieste/15 minuti per IP
+(`PROJECTS_RATE_LIMIT_MAX`).
 
 Ogni repo pubblico, anche fork, aderisce con un `portfolio.md` nella root:
 frontmatter YAML (`name`, `tagline`, `description`, `highlight`, `stack`,

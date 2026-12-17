@@ -255,6 +255,35 @@ draft: false
   unauthenticated GitHub API. The catalog lives in `server/data/projects.db`
   (`PROJECTS_DATABASE_PATH` moves it).
 
+## Skills ratings
+
+`GET /skills` is public and returns every technology currently present in the
+project stacks and languages, keyed by slug:
+
+```json
+{
+  "python": { "name": "Python", "score": 5, "favourite": true },
+  "javascript": { "name": "JavaScript", "score": 4.5, "favourite": false },
+  "p5.js": { "name": "p5.js", "score": null, "favourite": false }
+}
+```
+
+- `score` is 1–5 in 0.5 steps, or `null` when not rated; `favourite` is a
+  boolean.
+- `POST /skills` is protected and accepts the same map shape. Only `score` and
+  `favourite` are read (`name` is ignored), so sending back the GET catalog
+  after editing works. Every entry is validated before anything is written;
+  invalid scores, wrong types and unknown slugs answer `400`. The response is
+  the full updated catalog.
+- Ratings live in the `skills` table of `projects.db`. The skills themselves
+  come from the normalized `stacks`/`languages` tables, so a new project adds
+  new skills automatically; if a skill disappears and later returns, its rating
+  is still there.
+- `GET /skills` is cacheable (`public, max-age=60`) with
+  `Access-Control-Allow-Origin: *`. CORS preflight is enabled for `/skills`,
+  `/projects/sync` and the auth routes so the portfolio (on another origin) can
+  log in, force a projects sync and save ratings with a Bearer token.
+
 ## Docker
 
 ```sh
@@ -357,11 +386,13 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
 | POST | `/foundry/restart` | FoundryManager |
 | GET | `/projects` | ProjectsManager (public) |
 | POST | `/projects/sync` | ProjectsManager |
+| GET | `/skills` | SkillsManager (public) |
+| POST | `/skills` | SkillsManager |
 
 Every row below `/admin` except the public routes (`/auth/login`,
-`/auth/register`, `/anilist/oauth/callback` and `GET /projects`) requires
-`Authorization: Bearer <token>`; the three HTML pages (`/`, `/unsubscribe`,
-`/admin`) stay public.
+`/auth/register`, `/anilist/oauth/callback`, `GET /projects` and `GET /skills`)
+requires `Authorization: Bearer <token>`; the three HTML pages (`/`,
+`/unsubscribe`, `/admin`) stay public.
 
 ## TypeScript
 
