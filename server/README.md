@@ -233,8 +233,7 @@ draft: false
 - `languages` lists the programming languages (`TypeScript`, `JavaScript`,
   `Python`, …). If the stack contains a `linguaggi`/`languages` category, its
   technologies are merged into `languages` (explicit values first, then the
-  category, without duplicates) and the category is removed from `stack` and
-  `stack_groups`.
+  category, without duplicates) and the category is removed from `stack`.
 - `start_date` and `end_date` are editorial dates (`YYYY`, `YYYY-MM` or
   `YYYY-MM-DD`); leave `end_date` empty while the project is ongoing.
 - `url` is the project link: absent, it is the repository root; a path such as
