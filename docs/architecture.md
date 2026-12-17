@@ -103,7 +103,9 @@ flowchart LR
   subgraph Projects["Progetti"]
     P["GET /projects\npubblico"]
     PS["POST /projects/sync"]
-    SKILLS["GET/POST /skills"]
+    SKILLS["GET /skills\nsolo valutate"]
+    SKILLSALL["GET /skills/all"]
+    SKILLSUPD["POST /skills"]
   end
 ```
 

@@ -88,6 +88,20 @@ test("lists every stack and language with an unrated default", async () => {
   });
 });
 
+test("listRated omits unrated skills, even favourites", async () => {
+  await withStores(({ projects, skills }) => {
+    projects.replaceAll([project()]);
+    assert.deepEqual(skills.listRated(), {});
+    skills.update({
+      python: { score: 5 },
+      javascript: { favourite: true },
+    });
+    assert.deepEqual(Object.keys(skills.listRated()), ["python"]);
+    skills.update({ python: { score: null } });
+    assert.deepEqual(skills.listRated(), {});
+  });
+});
+
 test("updates score, favourite and description, preserves partial updates and persists", async () => {
   const dir = await mkdtemp(join(tmpdir(), "home-server-skills-"));
   const path = join(dir, "projects.db");

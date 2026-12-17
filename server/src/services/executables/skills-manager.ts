@@ -33,8 +33,11 @@ export default class SkillsManager {
   skills = route("/skills", ["GET"])(async (_req, res) => {
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.setHeader("Access-Control-Allow-Origin", "*");
-    return this.require().list();
+    return this.require().listRated();
   });
+
+  /** Full catalog (unrated included) for the authenticated editor. */
+  all = route("/skills/all", ["GET"])(async () => this.require().list());
 
   update = route("/skills", ["POST"])(async (req) => {
     return this.require().update(readBody(req));

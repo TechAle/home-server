@@ -254,6 +254,15 @@ test("GET /skills is public, POST /skills needs the API key and CORS preflight w
   assert.equal(publicSkills.headers.get("access-control-allow-origin"), "*");
   assert.deepEqual(await publicSkills.json(), {});
 
+  const allAnonymous = await fetch(`${running.base}/skills/all`);
+  assert.equal(allAnonymous.status, 401);
+
+  const allAuthorized = await fetch(`${running.base}/skills/all`, {
+    headers: authHeaders(),
+  });
+  assert.equal(allAuthorized.status, 200);
+  assert.deepEqual(await allAuthorized.json(), {});
+
   const anonymous = await fetch(`${running.base}/skills`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

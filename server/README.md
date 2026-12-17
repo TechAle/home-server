@@ -256,8 +256,10 @@ draft: false
 
 ## Skills ratings
 
-`GET /skills` is public and returns every technology currently present in the
-project stacks and languages, keyed by slug:
+`GET /skills` is public and returns every **rated** technology (score not
+`null`) from the project stacks and languages, keyed by slug. Unrated skills are
+omitted. The authenticated `GET /skills/all` returns the full catalog, including
+unrated skills, for the Home Server editor.
 
 ```json
 {
@@ -280,7 +282,8 @@ project stacks and languages, keyed by slug:
   `favourite` and `description` are read (`name` is ignored), so sending back
   the GET catalog after editing works. Every entry is validated before anything
   is written; invalid scores, wrong types, too-long descriptions and unknown
-  slugs answer `400`. The response is the full updated catalog.
+  slugs answer `400`. The response is the full updated catalog (unrated skills
+  included).
 - Ratings live in the `skills` table of `projects.db`. The skills themselves
   come from the normalized `stacks`/`languages` tables, so a new project adds
   new skills automatically; if a skill disappears and later returns, its rating
@@ -392,7 +395,8 @@ The unit, sudoers file and paths assume the `alessandro` user with the repo at
 | POST | `/foundry/restart` | FoundryManager |
 | GET | `/projects` | ProjectsManager (public) |
 | POST | `/projects/sync` | ProjectsManager |
-| GET | `/skills` | SkillsManager (public) |
+| GET | `/skills` | SkillsManager (public, rated only) |
+| GET | `/skills/all` | SkillsManager |
 | POST | `/skills` | SkillsManager |
 
 Every row below `/admin` except the public routes (`/auth/login`,

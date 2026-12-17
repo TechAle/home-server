@@ -10,9 +10,9 @@ export type SkillUpdates = Record<
   Partial<Pick<SkillEntry, 'score' | 'favourite' | 'description'>>
 >;
 
-/** Every current stack/language with its rating and favourite flag. */
+/** Every current stack/language (unrated included) for the Debug editor. */
 export function fetchSkills(): Promise<SkillsCatalog> {
-  return request<SkillsCatalog>('/skills');
+  return request<SkillsCatalog>('/skills/all');
 }
 
 /** Save one or more skill changes; the server returns the full catalog. */

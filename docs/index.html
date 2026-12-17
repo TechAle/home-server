@@ -770,7 +770,8 @@ ditto build/Build/Products/Release/Test.app "$HOME/Applications/Home Server.app"
             <tbody>
               <tr><td>GET</td><td><code>/projects</code></td><td><strong>pubblica</strong>; catalogo dal database, cache 5 min, rate limit 120/15 min per IP</td></tr>
               <tr><td>POST</td><td><code>/projects/sync</code></td><td>forza la sync da GitHub (richiede token)</td></tr>
-              <tr><td>GET</td><td><code>/skills</code></td><td><strong>pubblica</strong>; stack e linguaggi con <code>score</code> (1–5, step 0.5 o <code>null</code>), <code>favourite</code> e <code>description</code></td></tr>
+              <tr><td>GET</td><td><code>/skills</code></td><td><strong>pubblica</strong>; solo le competenze valutate, con <code>score</code> (1–5, step 0.5), <code>favourite</code> e <code>description</code></td></tr>
+              <tr><td>GET</td><td><code>/skills/all</code></td><td>catalogo completo, anche non valutate (richiede token; usato dall’editor)</td></tr>
               <tr><td>POST</td><td><code>/skills</code></td><td>aggiorna valutazioni, preferiti e descrizioni (richiede token) e restituisce il catalogo completo</td></tr>
             </tbody>
           </table>

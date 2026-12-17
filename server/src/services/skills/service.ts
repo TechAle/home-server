@@ -12,7 +12,10 @@ export interface SkillsServiceOptions {
 }
 
 export interface SkillsService {
+  /** Every current stack/language, including unrated ones (editor). */
   list(): SkillsCatalog;
+  /** Only skills with a score, for the public portfolio endpoint. */
+  listRated(): SkillsCatalog;
   update(input: unknown): SkillsCatalog;
   close(): void;
 }
@@ -77,6 +80,10 @@ export function createSkillsService({
     return toCatalog(store.list());
   }
 
+  function listRated(): SkillsCatalog {
+    return toCatalog(store.list().filter((skill) => skill.score !== null));
+  }
+
   function update(input: unknown): SkillsCatalog {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw badRequest("Body must be an object keyed by skill slug.");
@@ -118,6 +125,7 @@ export function createSkillsService({
 
   return {
     list,
+    listRated,
     update,
     close() {
       store.close();
