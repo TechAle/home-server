@@ -499,11 +499,6 @@ export function SkillsPanel({
         />
       }
       style={style}>
-      <DebugNotice>
-        Valuta ogni stack da 1 a 5 (passo 0,5), segna i preferiti e scrivi una
-        descrizione. Le modifiche restano locali e vengono inviate al backend
-        dopo 5 secondi senza altre modifiche.
-      </DebugNotice>
       {skillsQuery.isError ? (
         <DebugNotice tone="danger">
           {errorMessage(skillsQuery.error)}
